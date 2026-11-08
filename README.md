@@ -9,8 +9,8 @@ The registry records approved sender names, organisational identifiers, authoris
 
 ## Requirements
 
-- Node.js 22.13.0 or newer
-- pnpm 10.20.0 (via Corepack)
+- Node.js **26.13.0 LTS** (26.x)
+- **pnpm 12.18.0** (install directly with npm; Corepack is not bundled with Node.js 26)
 - Git
 
 ## Quick start (M0)
@@ -18,14 +18,13 @@ The registry records approved sender names, organisational identifiers, authoris
 ```bash
 git clone https://github.com/ricardsgrigonis/group8-verified-sender-id.git
 cd group8-verified-sender-id
-corepack enable
-corepack prepare pnpm@10.20.0 --activate
+npm install --global pnpm@12.18.0
 pnpm install
 pnpm contracts:build
 pnpm contracts:test
 ```
 
-No database, Docker daemon, external RPC endpoint, or private key is required for M0. Contract tests run against an in-memory Hardhat blockchain. Installation generates `pnpm-lock.yaml`; commit the generated lockfile once dependencies have been verified.
+No database, Docker daemon, external RPC endpoint, or private key is required for M0. Contract tests run against an in-memory Hardhat blockchain. Installation generates `pnpm-lock.yaml`; commit the generated lockfile once dependencies have been installed, compiled and tested successfully. Until then, CI uses `--no-frozen-lockfile` and dependency resolution is not yet reproducible.
 
 ### Deploy on a local simulated blockchain
 
@@ -34,6 +33,8 @@ pnpm --dir packages/contracts exec hardhat ignition deploy ignition/modules/Send
 ```
 
 This is a development deployment, not the four-node Besu network. Each new ephemeral local network starts with fresh state.
+
+Check the versions with `node --version` and `pnpm --version` before installing. The contract compiler is pinned to Solidity **0.8.38**, targeting the Shanghai EVM feature set to avoid introducing newer opcodes into the planned Besu network.
 
 ## Repository layout
 
