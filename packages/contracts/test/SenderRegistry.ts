@@ -34,7 +34,7 @@ describe("SenderRegistry", function () {
   it("registers a name using a canonical sender key and emits an event", async function () {
     const { registry, verifier, validUntil } =
       await networkHelpers.loadFixture(deployRegistry);
-    await expect(registry.connect(verifier).registerSender("CSDD", ORG_A, validUntil))
+    await expect(registry.connect(verifier).getFunction("registerSender")("CSDD", ORG_A, validUntil))
       .to.emit(registry, "SenderRegistered")
       .withArgs(keyOf("csdd"), ORG_A, "csdd", validUntil, verifier.address);
 
@@ -49,8 +49,8 @@ describe("SenderRegistry", function () {
   it("rejects conflicting case-insensitive duplicates, including another owner", async function () {
     const { registry, verifier, validUntil } =
       await networkHelpers.loadFixture(deployRegistry);
-    await registry.connect(verifier).registerSender("CSDD", ORG_A, validUntil);
-    await expect(registry.connect(verifier).registerSender("csdd", ORG_B, validUntil))
+    await registry.connect(verifier).getFunction("registerSender")("CSDD", ORG_A, validUntil);
+    await expect(registry.connect(verifier).getFunction("registerSender")("csdd", ORG_B, validUntil))
       .to.be.revertedWithCustomError(registry, "SenderIdAlreadyRegistered")
       .withArgs(keyOf("csdd"));
   });
@@ -60,13 +60,13 @@ describe("SenderRegistry", function () {
       await networkHelpers.loadFixture(deployRegistry);
     const role = await registry.VERIFIER_ROLE();
 
-    await expect(registry.connect(outsider).registerSender("CSDD", ORG_A, validUntil))
+    await expect(registry.connect(outsider).getFunction("registerSender")("CSDD", ORG_A, validUntil))
       .to.be.revertedWithCustomError(registry, "AccessControlUnauthorizedAccount")
       .withArgs(outsider.address, role);
-    await registry.connect(verifier).registerSender("CSDD", ORG_A, validUntil);
-    await expect(registry.connect(outsider).setAggregatorAuthorization("CSDD", AGG_A, true))
+    await registry.connect(verifier).getFunction("registerSender")("CSDD", ORG_A, validUntil);
+    await expect(registry.connect(outsider).getFunction("setAggregatorAuthorization")("CSDD", AGG_A, true))
       .to.be.revertedWithCustomError(registry, "AccessControlUnauthorizedAccount");
-    await expect(registry.connect(outsider).revokeSender("CSDD"))
+    await expect(registry.connect(outsider).getFunction("revokeSender")("CSDD"))
       .to.be.revertedWithCustomError(registry, "AccessControlUnauthorizedAccount");
   });
 
@@ -77,24 +77,24 @@ describe("SenderRegistry", function () {
       await expect(registry.senderIdKey(invalid))
         .to.be.revertedWithCustomError(registry, "InvalidSenderId");
     }
-    await expect(registry.connect(verifier).registerSender("CSDD", ZeroHash, validUntil))
+    await expect(registry.connect(verifier).getFunction("registerSender")("CSDD", ZeroHash, validUntil))
       .to.be.revertedWithCustomError(registry, "InvalidOrganisationId");
   });
 
   it("rejects expired or immediate-expiry registration validity", async function () {
     const { registry, verifier } = await networkHelpers.loadFixture(deployRegistry);
-    await expect(registry.connect(verifier).registerSender("CSDD", ORG_A, 1n))
+    await expect(registry.connect(verifier).getFunction("registerSender")("CSDD", ORG_A, 1n))
       .to.be.revertedWithCustomError(registry, "InvalidValidity");
   });
 
   it("allows only explicitly authorised aggregators for an active sender", async function () {
     const { registry, verifier, validUntil } =
       await networkHelpers.loadFixture(deployRegistry);
-    await registry.connect(verifier).registerSender("CSDD", ORG_A, validUntil);
+    await registry.connect(verifier).getFunction("registerSender")("CSDD", ORG_A, validUntil);
     expect(await registry.isAggregatorAuthorized("CSDD", AGG_A)).to.equal(false);
     expect(await registry.isAggregatorAuthorized("CSDD", AGG_B)).to.equal(false);
 
-    await expect(registry.connect(verifier).setAggregatorAuthorization("CSDD", AGG_A, true))
+    await expect(registry.connect(verifier).getFunction("setAggregatorAuthorization")("CSDD", AGG_A, true))
       .to.emit(registry, "AggregatorAuthorizationUpdated")
       .withArgs(keyOf("csdd"), AGG_A, true, verifier.address);
     expect(await registry.isAggregatorAuthorized("cSdD", AGG_A)).to.equal(true);
@@ -104,47 +104,47 @@ describe("SenderRegistry", function () {
   it("allows revocation of an aggregator permission", async function () {
     const { registry, verifier, validUntil } =
       await networkHelpers.loadFixture(deployRegistry);
-    await registry.connect(verifier).registerSender("CSDD", ORG_A, validUntil);
-    await registry.connect(verifier).setAggregatorAuthorization("CSDD", AGG_A, true);
-    await registry.connect(verifier).setAggregatorAuthorization("CSDD", AGG_A, false);
+    await registry.connect(verifier).getFunction("registerSender")("CSDD", ORG_A, validUntil);
+    await registry.connect(verifier).getFunction("setAggregatorAuthorization")("CSDD", AGG_A, true);
+    await registry.connect(verifier).getFunction("setAggregatorAuthorization")("CSDD", AGG_A, false);
     expect(await registry.isAggregatorAuthorized("CSDD", AGG_A)).to.equal(false);
   });
 
   it("rejects an aggregator ID of all zero bytes", async function () {
     const { registry, verifier, validUntil } =
       await networkHelpers.loadFixture(deployRegistry);
-    await registry.connect(verifier).registerSender("CSDD", ORG_A, validUntil);
-    await expect(registry.connect(verifier).setAggregatorAuthorization("CSDD", ZeroHash, true))
+    await registry.connect(verifier).getFunction("registerSender")("CSDD", ORG_A, validUntil);
+    await expect(registry.connect(verifier).getFunction("setAggregatorAuthorization")("CSDD", ZeroHash, true))
       .to.be.revertedWithCustomError(registry, "InvalidAggregatorId");
   });
 
   it("handles expiry on read even when stored status remains ACTIVE", async function () {
     const { registry, verifier, validUntil } =
       await networkHelpers.loadFixture(deployRegistry);
-    await registry.connect(verifier).registerSender("CSDD", ORG_A, validUntil);
-    await registry.connect(verifier).setAggregatorAuthorization("CSDD", AGG_A, true);
+    await registry.connect(verifier).getFunction("registerSender")("CSDD", ORG_A, validUntil);
+    await registry.connect(verifier).getFunction("setAggregatorAuthorization")("CSDD", AGG_A, true);
     await networkHelpers.time.increaseTo(validUntil + 1n);
 
     expect(await registry.isActive("CSDD")).to.equal(false);
     expect(await registry.isAggregatorAuthorized("CSDD", AGG_A)).to.equal(false);
     expect((await registry.getRegistration("CSDD")).status).to.equal(1n);
-    await expect(registry.connect(verifier).setAggregatorAuthorization("CSDD", AGG_B, true))
+    await expect(registry.connect(verifier).getFunction("setAggregatorAuthorization")("CSDD", AGG_B, true))
       .to.be.revertedWithCustomError(registry, "SenderIdNotActive");
   });
 
   it("revokes a sender permanently and emits the revocation event", async function () {
     const { registry, verifier, validUntil } =
       await networkHelpers.loadFixture(deployRegistry);
-    await registry.connect(verifier).registerSender("CSDD", ORG_A, validUntil);
-    await registry.connect(verifier).setAggregatorAuthorization("CSDD", AGG_A, true);
+    await registry.connect(verifier).getFunction("registerSender")("CSDD", ORG_A, validUntil);
+    await registry.connect(verifier).getFunction("setAggregatorAuthorization")("CSDD", AGG_A, true);
 
-    await expect(registry.connect(verifier).revokeSender("CsDd"))
+    await expect(registry.connect(verifier).getFunction("revokeSender")("CsDd"))
       .to.emit(registry, "SenderRevoked")
       .withArgs(keyOf("csdd"), verifier.address);
     expect(await registry.isActive("CSDD")).to.equal(false);
     expect(await registry.isAggregatorAuthorized("CSDD", AGG_A)).to.equal(false);
     expect((await registry.getRegistration("CSDD")).status).to.equal(2n);
-    await expect(registry.connect(verifier).registerSender("csdd", ORG_B, validUntil))
+    await expect(registry.connect(verifier).getFunction("registerSender")("csdd", ORG_B, validUntil))
       .to.be.revertedWithCustomError(registry, "SenderIdAlreadyRegistered");
   });
 
@@ -153,12 +153,12 @@ describe("SenderRegistry", function () {
       await networkHelpers.loadFixture(deployRegistry);
     await expect(registry.getRegistration("CSDD"))
       .to.be.revertedWithCustomError(registry, "SenderIdNotRegistered");
-    await expect(registry.connect(verifier).setAggregatorAuthorization("CSDD", AGG_A, true))
+    await expect(registry.connect(verifier).getFunction("setAggregatorAuthorization")("CSDD", AGG_A, true))
       .to.be.revertedWithCustomError(registry, "SenderIdNotActive");
 
-    await registry.connect(verifier).registerSender("CSDD", ORG_A, validUntil);
-    await registry.connect(verifier).revokeSender("CSDD");
-    await expect(registry.connect(verifier).revokeSender("CSDD"))
+    await registry.connect(verifier).getFunction("registerSender")("CSDD", ORG_A, validUntil);
+    await registry.connect(verifier).getFunction("revokeSender")("CSDD");
+    await expect(registry.connect(verifier).getFunction("revokeSender")("CSDD"))
       .to.be.revertedWithCustomError(registry, "SenderIdNotActive");
   });
 });
