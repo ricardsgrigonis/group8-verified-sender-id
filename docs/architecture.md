@@ -4,6 +4,8 @@
 
 `SenderRegistry.sol` is the common registry smart contract. It stores canonical Sender ID, opaque organisation ID, validity timestamp, lifecycle status and per-Sender ID aggregator permissions. Events are emitted for registration, route changes and revocation. Off-chain identity verification, case-sensitive spelling variants and reviews are not written to this contract.
 
+M0 can run in the Node 26 Docker image via Compose: a long-running local Hardhat JSON-RPC development node, a one-off contract test/typecheck service and a one-off deploy service. The blockchain is ephemeral and is lost on node restart/recreation. Docker is the default local bring-up route for every milestone.
+
 M0 tests use an ephemeral Hardhat EVM. **Four-node Besu QBFT, PostgreSQL, NestJS and React are not yet installed.**
 
 ## Planned business workflow

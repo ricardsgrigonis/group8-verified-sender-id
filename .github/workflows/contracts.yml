@@ -33,3 +33,25 @@ jobs:
         run: pnpm contracts:test
       - name: Type-check contract tooling
         run: pnpm --dir packages/contracts exec tsc --noEmit
+
+  docker-compose-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Validate Docker Compose configuration
+        run: docker compose config --quiet
+      - name: Build Docker contract image
+        run: docker compose build hardhat-node contract-tests contract-deploy
+      - name: Compile and test inside Docker
+        run: docker compose run --rm contract-tests
+      - name: Start Hardhat development node
+        run: docker compose up -d --wait hardhat-node
+      - name: Deploy registry to the running node
+        run: docker compose run --rm contract-deploy
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail=150
+      - name: Stop containers
+        if: always()
+        run: docker compose down --remove-orphans

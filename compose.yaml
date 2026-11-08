@@ -1,0 +1,52 @@
+name: trusted-sender-registry
+
+x-contracts-image: &contracts-image
+  image: trusted-sender-contracts:dev
+  build:
+    context: .
+    dockerfile: infra/docker/contracts.Dockerfile
+
+services:
+  # M0: one disposable local Ethereum-style JSON-RPC node, NOT Besu/QBFT.
+  hardhat-node:
+    <<: *contracts-image
+    command:
+      - sh
+      - -ec
+      - pnpm contracts:build && pnpm --dir packages/contracts exec hardhat node --hostname 0.0.0.0 --port 8545
+    ports:
+      - "127.0.0.1:${HARDHAT_RPC_PORT:-8545}:8545"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8545', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({jsonrpc:'2.0',id:1,method:'eth_chainId',params:[]})}).then(r=>r.json()).then(j=>process.exit(j.result?0:1)).catch(()=>process.exit(1))"
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 30s
+    restart: unless-stopped
+
+  # Explicit one-off test service. Does not start with regular "docker compose up".
+  contract-tests:
+    <<: *contracts-image
+    profiles: [test]
+    command:
+      - sh
+      - -ec
+      - pnpm contracts:build && pnpm contracts:test && pnpm --dir packages/contracts exec tsc --noEmit
+
+  # Explicit one-off deployment to the running local node.
+  contract-deploy:
+    <<: *contracts-image
+    profiles: [tools]
+    environment:
+      HARDHAT_RPC_URL: http://hardhat-node:8545
+    depends_on:
+      hardhat-node:
+        condition: service_healthy
+    command:
+      - sh
+      - -ec
+      - pnpm contracts:build && pnpm --dir packages/contracts exec hardhat ignition deploy ignition/modules/SenderRegistry.ts --network localhost

@@ -7,13 +7,39 @@ A permissioned blockchain registry proof of concept for alphanumeric SMS Sender 
 
 The registry records approved sender names, organisational identifiers, authorised SMS aggregators, expiration timestamps, and revocations. It does **not** verify company identity, inspect SMS content, or authenticate an aggregator's customers.
 
-## Requirements
+## Requirements for native development
 
 - Node.js **26.13.0 LTS** (26.x)
 - **pnpm 12.18.0** (install directly with npm; Corepack is not bundled with Node.js 26)
 - Git
 
-## Quick start (M0)
+## Docker quick start (recommended)
+
+M0 has a containerised local **Hardhat node**, a one-off contract test service and a one-off contract deploy service. Install **Docker Engine or Docker Desktop with Docker Compose v2**; you do not need Node.js or pnpm on the host.
+
+```bash
+git clone https://github.com/ricardsgrigonis/group8-verified-sender-id.git
+cd group8-verified-sender-id
+
+docker compose config --quiet
+docker compose up --build -d hardhat-node
+docker compose ps
+docker compose run --rm contract-tests
+docker compose run --rm contract-deploy
+```
+
+The node exposes JSON-RPC at `http://127.0.0.1:8545` and is reachable **only on the local computer**. The deployment command prints the deployed registry address. Only the node starts by default: the tests and deployment commands run when explicitly requested. To see node logs or stop the stack:
+
+```bash
+docker compose logs -f hardhat-node
+docker compose down
+```
+
+The M0 local blockchain is **ephemeral**. After `docker compose down`, deleting/recreating the node or restarting it, deploy the contract again; do not assume earlier transactions or registration data survive. The four persistent QBFT Besu validators and PostgreSQL are future M1 components.
+
+The first image build requires internet access to retrieve the Node image, npm packages and Solidity compiler. Until the generated `pnpm-lock.yaml` has been validated and committed, dependencies are not fully reproducible. To change the host RPC port, copy `.env.example` to `.env` and set `HARDHAT_RPC_PORT` (for example `18545`); the service still listens on port 8545 inside Docker. Read [docs/docker-setup.md](docs/docker-setup.md) for troubleshooting and later milestones.
+
+## Native development (optional)
 
 ```bash
 git clone https://github.com/ricardsgrigonis/group8-verified-sender-id.git
@@ -24,7 +50,7 @@ pnpm contracts:build
 pnpm contracts:test
 ```
 
-No database, Docker daemon, external RPC endpoint, or private key is required for M0. Contract tests run against an in-memory Hardhat blockchain. Installation generates `pnpm-lock.yaml`; commit the generated lockfile once dependencies have been installed, compiled and tested successfully. Until then, CI uses `--no-frozen-lockfile` and dependency resolution is not yet reproducible.
+For native M0 tests, no database, Docker daemon, external RPC endpoint, or private key is required. Contract tests run against an in-memory Hardhat blockchain. Installation generates `pnpm-lock.yaml`; commit the generated lockfile once dependencies have been installed, compiled and tested successfully. Until then, CI uses `--no-frozen-lockfile` and dependency resolution is not yet reproducible.
 
 ### Deploy on a local simulated blockchain
 
@@ -59,11 +85,11 @@ Check the versions with `node --version` and `pnpm --version` before installing.
 
 ## Next milestones
 
-M1 connects the contract to a four-validator Hyperledger Besu QBFT development network, NestJS, PostgreSQL and local operator registry snapshots. M2 adds application reviews, look-alike detection and appeals. M3 adds React screens, and M4 delivers reproducible Docker-based integration tests and the full demo. See [docs/roadmap.md](docs/roadmap.md).
+Docker Compose remains the primary bring-up path from M0 onward. M1 connects the contract to a four-validator Hyperledger Besu QBFT development network, NestJS, PostgreSQL and local operator registry snapshots. M2 adds application reviews, look-alike detection and appeals. M3 adds React screens, and M4 delivers reproducible Docker-based integration tests and the full demo. See [docs/roadmap.md](docs/roadmap.md).
 
 ## Configuration examples
 
-M0 needs no `.env`. For later milestones, copy `.env.example` to `.env` and change all sample values. **Never commit `.env`, credentials, private keys or production identity evidence.** Database connection samples are included early for clarity but are not yet consumed by M0 code.
+M0 runs without `.env`; `HARDHAT_RPC_PORT` is optional. Future milestones will require copying `.env.example` to `.env` and replacing example database and service settings. **Never commit `.env`, credentials, private keys or production identity evidence.** Database connection samples are included early for clarity but are not yet consumed by M0 code.
 
 ## Boundaries
 

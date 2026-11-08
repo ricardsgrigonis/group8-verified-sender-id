@@ -2,11 +2,15 @@
 
 | Milestone | Deliverable | Status |
 | --- | --- | --- |
-| M0 | Hardhat project, SenderRegistry contract, on-chain roles, uniqueness, permissions, expiry, revocation, automated tests | Source committed; install/compile/test execution pending |
+| M0 | Hardhat contract and tests plus Docker Compose boot/test/deploy path | Source committed; container boot, install/compile/test execution pending |
 | M1 | Four-node Besu QBFT, NestJS, PostgreSQL, separate operator snapshots, route + client authentication, simulated SMS | Planned |
 | M2 | Applications, mock KYB, protected names, similarity review, rejection and appeals | Planned |
 | M3 | React application, verifier and applicant screens, live demo workflow | Planned |
-| M4 | Docker Compose, CI hardening, error scenarios, setup instructions and end-to-end test suite | Planned |
+| M4 | Complete multi-service Compose integration, CI hardening, failure scenarios, setup instructions and end-to-end test suite | Planned |
+
+## Always-startable development policy
+
+Docker Compose is the primary setup and verification path from M0 onward. Every new milestone must update `compose.yaml`, example settings, README instructions and a corresponding Docker smoke test. Currently only the ephemeral Hardhat node and one-off contract tasks exist; the complete consortium / API / web stack will be introduced incrementally.
 
 ## Acceptance rules
 

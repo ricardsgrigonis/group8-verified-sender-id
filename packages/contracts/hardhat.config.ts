@@ -3,6 +3,14 @@ import hardhatToolboxMochaEthers from "@nomicfoundation/hardhat-toolbox-mocha-et
 
 export default defineConfig({
   plugins: [hardhatToolboxMochaEthers],
+  networks: {
+    localhost: {
+      type: "http",
+      chainType: "l1",
+      url: process.env.HARDHAT_RPC_URL ?? "http://127.0.0.1:8545",
+      accounts: "remote",
+    },
+  },
   solidity: {
     version: "0.8.38",
     settings: {
