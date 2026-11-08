@@ -41,7 +41,7 @@ The deployment prints an address. The running node binds only to `127.0.0.1:8545
 - Only `hardhat-node` is started with `docker compose up`. Tool services are behind Compose profiles and run only when targeted.
 - No database or sensitive identity documents are needed at M0. Future database settings belong in a complete `.env.example` and not in the image.
 - If a package or compiler download fails, check DNS/Internet/proxy connectivity inside Docker. Do not bypass dependency validation by disabling peer checks.
-- Without a committed `pnpm-lock.yaml`, image builds still resolve package dependencies at install time. Once a verified lockfile exists, the Dockerfile automatically switches to frozen installation.
+- A `pnpm-lock.yaml` is committed. Docker always runs `pnpm install --frozen-lockfile` and fails if dependency manifests no longer match the lockfile; update it intentionally when dependencies change.
 
 ## Troubleshooting: pnpm lockfile permissions
 
@@ -79,7 +79,7 @@ If another dependency is reported, review the package and its required script be
 
 ## CI expectations
 
-The application repository includes a native contract-test workflow and a Docker Compose smoke job that should check configuration, build the image, run contract tests, start the node and deploy the contract. **Neither workflow should be reported as passing unless GitHub Actions confirms a successful run.**
+The application repository includes a native contract-test workflow and a Docker Compose smoke job that should check configuration, build the image, run contract tests, start the node and deploy the contract. **Neither workflow should be reported as passing unless GitHub Actions confirms a successful run.** CI checks `main` and `milestone/**` pushes plus pull requests, and uses frozen pnpm installs.
 
 ## Milestone expansion
 
