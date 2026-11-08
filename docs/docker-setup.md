@@ -43,6 +43,19 @@ The deployment prints an address. The running node binds only to `127.0.0.1:8545
 - If a package or compiler download fails, check DNS/Internet/proxy connectivity inside Docker. Do not bypass dependency validation by disabling peer checks.
 - Without a committed `pnpm-lock.yaml`, image builds still resolve package dependencies at install time. Once a verified lockfile exists, the Dockerfile automatically switches to frozen installation.
 
+## Troubleshooting: pnpm lockfile permissions
+
+If a Docker image build fails with `ERR_PNPM_LOCKFILE_WRITE_FILE` and `Permission denied (os error 13)` at `pnpm install`, update your checkout to include the fixed Dockerfile (commit `ae56698caea9a03b859bb9f647d0f62a95bc1a62`). The image intentionally runs pnpm as the non-root `node` user; the `/workspace` directory must also be owned by `node`. After pulling:
+
+```bash
+git pull --ff-only
+docker compose build --no-cache hardhat-node
+docker compose up -d hardhat-node
+docker compose run --rm contract-tests
+```
+
+Do not work around this failure with world-writable permissions, `sudo pnpm` or a permanently root-run container. If installation progresses but fails on a **different** dependency or compiler error, capture that output separately.
+
 ## CI expectations
 
 The application repository includes a native contract-test workflow and a Docker Compose smoke job that should check configuration, build the image, run contract tests, start the node and deploy the contract. **Neither workflow should be reported as passing unless GitHub Actions confirms a successful run.**
