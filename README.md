@@ -41,6 +41,18 @@ The M0 local blockchain is **ephemeral**. After `docker compose down`, deleting/
 
 The first image build requires internet access to retrieve the Node image, npm packages and Solidity compiler. The committed `pnpm-lock.yaml` is used with `--frozen-lockfile` by Docker and CI; dependency changes require an explicitly reviewed lockfile update. The reported WSL Docker build and tests passed with the lockfile, while a successful CI run still needs confirmation. To change the host RPC port, copy `.env.example` to `.env` and set `HARDHAT_RPC_PORT` (for example `18545`); the service still listens on port 8545 inside Docker. Read [docs/docker-setup.md](docs/docker-setup.md) for troubleshooting and later milestones.
 
+## M1: four-validator Besu QBFT network (development)
+
+The optional M1 infrastructure includes four Dockerised Hyperledger Besu validators, persistent blockchain data volumes and an RPC consensus smoke test. It runs separately from the M0 Hardhat services:
+
+```bash
+bash scripts/besu-init.sh
+docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml --profile besu up -d --wait besu-lmt besu-tele2 besu-bite besu-verifier
+docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml --profile besu run --rm besu-smoke
+```
+
+The development RPC endpoint is `http://127.0.0.1:18545`. The four nodes represent hypothetical LMT, Tele2, Bite and independent verifier validators. The Besu deployment, backend and SMS checks are not implemented yet. For setup, diagnostics, restart semantics and security limitations, see [docs/besu-qbft.md](docs/besu-qbft.md).
+
 ## Native development (optional)
 
 ```bash
