@@ -64,6 +64,18 @@ docker compose run --rm policy-demo
 
 The demo shows authorised and unauthorised aggregator/client cases, a revocation observed by LMT before Tele2, and fail-closed expiry of an out-of-date operator snapshot. Events, principals and grants in this demo are **synthetic**; they are not real Besu transactions or real customer authentication. See [docs/sms-policy.md](docs/sms-policy.md) for trust boundaries and what is still missing.
 
+## M1: optional PostgreSQL development database
+
+A PostgreSQL 18 development database can be started independently of the Hardhat and Besu services. It contains initial tables for per-operator snapshots, scan cursors and off-chain client grants:
+
+```bash
+bash scripts/db-init.sh
+docker compose --env-file .env.db -f compose.yaml -f compose.postgres.yaml --profile db up -d --wait postgres
+docker compose --env-file .env.db -f compose.yaml -f compose.postgres.yaml --profile db run --rm db-smoke
+```
+
+The database is bound to localhost port `15432` and uses a generated local password that must not be committed. There is no NestJS persistence or live Besu event ingestion yet; the SQL smoke test checks the schema using synthetic data and rolls back its transaction. See [docs/postgres-setup.md](docs/postgres-setup.md).
+
 ## Native development (optional)
 
 ```bash
