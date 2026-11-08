@@ -21,20 +21,21 @@ services:
     networks:
       besu-lab:
         ipv4_address: 172.29.188.11
-    command: >-
-      exec /opt/besu/bin/besu
-      --data-path=/var/lib/besu
-      --genesis-file=/config/genesis.json
-      --node-private-key-file=/keys/key
-      --network-id=13378
-      --p2p-host=$$(hostname -i)
-      --p2p-port=30303
-      --rpc-http-enabled=true
-      --rpc-http-host=0.0.0.0
-      --rpc-http-port=8545
-      --rpc-http-api=ETH,NET,WEB3,QBFT
-      --host-allowlist=localhost,127.0.0.1,besu-lmt,besu-tele2,besu-bite,besu-verifier
-      --min-gas-price=0
+    command:
+      - >-
+        exec /opt/besu/bin/besu
+        --data-path=/var/lib/besu
+        --genesis-file=/config/genesis.json
+        --node-private-key-file=/keys/key
+        --network-id=13378
+        --p2p-host=$$(hostname -i)
+        --p2p-port=30303
+        --rpc-http-enabled=true
+        --rpc-http-host=0.0.0.0
+        --rpc-http-port=8545
+        --rpc-http-api=ETH,NET,WEB3,QBFT
+        --host-allowlist=localhost,127.0.0.1,besu-lmt,besu-tele2,besu-bite,besu-verifier
+        --min-gas-price=0
     volumes:
       - ./infra/besu/generated/genesis.json:/config/genesis.json:ro
       - ./infra/besu/generated/validators/lmt/key:/keys/key:ro
@@ -50,21 +51,22 @@ services:
     depends_on:
       besu-lmt:
         condition: service_healthy
-    command: >-
-      exec /opt/besu/bin/besu
-      --data-path=/var/lib/besu
-      --genesis-file=/config/genesis.json
-      --node-private-key-file=/keys/key
-      --network-id=13378
-      --p2p-host=$$(hostname -i)
-      --p2p-port=30303
-      --bootnodes="$${BESU_BOOTNODE_ENODE}"
-      --rpc-http-enabled=true
-      --rpc-http-host=0.0.0.0
-      --rpc-http-port=8545
-      --rpc-http-api=ETH,NET,WEB3,QBFT
-      --host-allowlist=localhost,127.0.0.1,besu-lmt,besu-tele2,besu-bite,besu-verifier
-      --min-gas-price=0
+    command:
+      - >-
+        exec /opt/besu/bin/besu
+        --data-path=/var/lib/besu
+        --genesis-file=/config/genesis.json
+        --node-private-key-file=/keys/key
+        --network-id=13378
+        --p2p-host=$$(hostname -i)
+        --p2p-port=30303
+        --bootnodes="$${BESU_BOOTNODE_ENODE}"
+        --rpc-http-enabled=true
+        --rpc-http-host=0.0.0.0
+        --rpc-http-port=8545
+        --rpc-http-api=ETH,NET,WEB3,QBFT
+        --host-allowlist=localhost,127.0.0.1,besu-lmt,besu-tele2,besu-bite,besu-verifier
+        --min-gas-price=0
     volumes:
       - ./infra/besu/generated/genesis.json:/config/genesis.json:ro
       - ./infra/besu/generated/validators/tele2/key:/keys/key:ro
@@ -78,21 +80,22 @@ services:
     depends_on:
       besu-lmt:
         condition: service_healthy
-    command: >-
-      exec /opt/besu/bin/besu
-      --data-path=/var/lib/besu
-      --genesis-file=/config/genesis.json
-      --node-private-key-file=/keys/key
-      --network-id=13378
-      --p2p-host=$$(hostname -i)
-      --p2p-port=30303
-      --bootnodes="$${BESU_BOOTNODE_ENODE}"
-      --rpc-http-enabled=true
-      --rpc-http-host=0.0.0.0
-      --rpc-http-port=8545
-      --rpc-http-api=ETH,NET,WEB3,QBFT
-      --host-allowlist=localhost,127.0.0.1,besu-lmt,besu-tele2,besu-bite,besu-verifier
-      --min-gas-price=0
+    command:
+      - >-
+        exec /opt/besu/bin/besu
+        --data-path=/var/lib/besu
+        --genesis-file=/config/genesis.json
+        --node-private-key-file=/keys/key
+        --network-id=13378
+        --p2p-host=$$(hostname -i)
+        --p2p-port=30303
+        --bootnodes="$${BESU_BOOTNODE_ENODE}"
+        --rpc-http-enabled=true
+        --rpc-http-host=0.0.0.0
+        --rpc-http-port=8545
+        --rpc-http-api=ETH,NET,WEB3,QBFT
+        --host-allowlist=localhost,127.0.0.1,besu-lmt,besu-tele2,besu-bite,besu-verifier
+        --min-gas-price=0
     volumes:
       - ./infra/besu/generated/genesis.json:/config/genesis.json:ro
       - ./infra/besu/generated/validators/bite/key:/keys/key:ro
@@ -106,21 +109,22 @@ services:
     depends_on:
       besu-lmt:
         condition: service_healthy
-    command: >-
-      exec /opt/besu/bin/besu
-      --data-path=/var/lib/besu
-      --genesis-file=/config/genesis.json
-      --node-private-key-file=/keys/key
-      --network-id=13378
-      --p2p-host=$$(hostname -i)
-      --p2p-port=30303
-      --bootnodes="$${BESU_BOOTNODE_ENODE}"
-      --rpc-http-enabled=true
-      --rpc-http-host=0.0.0.0
-      --rpc-http-port=8545
-      --rpc-http-api=ETH,NET,WEB3,QBFT
-      --host-allowlist=localhost,127.0.0.1,besu-lmt,besu-tele2,besu-bite,besu-verifier
-      --min-gas-price=0
+    command:
+      - >-
+        exec /opt/besu/bin/besu
+        --data-path=/var/lib/besu
+        --genesis-file=/config/genesis.json
+        --node-private-key-file=/keys/key
+        --network-id=13378
+        --p2p-host=$$(hostname -i)
+        --p2p-port=30303
+        --bootnodes="$${BESU_BOOTNODE_ENODE}"
+        --rpc-http-enabled=true
+        --rpc-http-host=0.0.0.0
+        --rpc-http-port=8545
+        --rpc-http-api=ETH,NET,WEB3,QBFT
+        --host-allowlist=localhost,127.0.0.1,besu-lmt,besu-tele2,besu-bite,besu-verifier
+        --min-gas-price=0
     volumes:
       - ./infra/besu/generated/genesis.json:/config/genesis.json:ro
       - ./infra/besu/generated/validators/verifier/key:/keys/key:ro
