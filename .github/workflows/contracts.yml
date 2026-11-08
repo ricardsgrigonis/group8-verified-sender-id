@@ -55,3 +55,37 @@ jobs:
       - name: Stop containers
         if: always()
         run: docker compose down --remove-orphans
+
+  besu-qbft-smoke:
+    # M1 only: keep the stable M0 main branch on its existing test matrix.
+    if: github.ref == 'refs/heads/milestone/m1' || (github.event_name == 'pull_request' && github.base_ref == 'milestone/m1')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Generate local QBFT genesis and validator keys
+        run: bash scripts/besu-init.sh
+      - name: Validate combined Compose configuration
+        run: docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml config --quiet
+      - name: Start the four QBFT validators
+        run: |
+          docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml \
+            --profile besu up -d --wait \
+            besu-lmt besu-tele2 besu-bite besu-verifier
+      - name: Verify validator set, P2P and growing common chain
+        run: |
+          docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml \
+            --profile besu run --rm besu-smoke
+      - name: Show validator logs on failure
+        if: failure()
+        run: |
+          docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml \
+            logs --no-color --tail=160 besu-lmt besu-tele2 besu-bite besu-verifier
+      - name: Stop validators
+        if: always()
+        run: |
+          if [ -f .env.besu ]; then
+            docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml \
+              down --remove-orphans
+          fi
