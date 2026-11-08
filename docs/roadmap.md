@@ -8,10 +8,6 @@
 | M3 | React application, verifier and applicant screens, live demo workflow | Planned |
 | M4 | Complete multi-service Compose integration, CI hardening, failure scenarios, setup instructions and end-to-end test suite | Planned |
 
-## Branching policy
-
-Keep `main` stable. Do larger M1 work in `milestone/m1`, using short-lived feature branches/PRs into that milestone. Merge `milestone/m1` into `main` only after the relevant Docker smoke tests and acceptance scenarios pass. Apply the same strategy to later milestones. See `docs/contributing.md`.
-
 ## Always-startable development policy
 
 Docker Compose is the primary setup and verification path from M0 onward. Every new milestone must update `compose.yaml`, example settings, README instructions and a corresponding Docker smoke test. Currently only the ephemeral Hardhat node and one-off contract tasks exist; the complete consortium / API / web stack will be introduced incrementally.
