@@ -1,0 +1,142 @@
+# Optional M1 validator stack. Run together with compose.yaml; leave M0 unchanged.
+# Before using, run: bash scripts/besu-init.sh
+x-besu-node: &besu-node
+  image: hyperledger/besu:26.11.0
+  profiles: [besu]
+  restart: unless-stopped
+  networks: [besu-lab]
+  env_file: [.env.besu]
+  entrypoint: ["/bin/sh", "-ec"]
+  healthcheck:
+    test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8545'"]
+    interval: 5s
+    timeout: 5s
+    retries: 24
+    start_period: 45s
+  stop_grace_period: 30s
+
+services:
+  besu-lmt:
+    <<: *besu-node
+    command: >-
+      exec /opt/besu/bin/besu
+      --data-path=/var/lib/besu
+      --genesis-file=/config/genesis.json
+      --node-private-key-file=/keys/key
+      --network-id=13378
+      --p2p-host=$$(hostname -i)
+      --p2p-port=30303
+      --rpc-http-enabled=true
+      --rpc-http-host=0.0.0.0
+      --rpc-http-port=8545
+      --rpc-http-api=ETH,NET,WEB3,QBFT
+      --host-allowlist=localhost,127.0.0.1,besu-lmt,besu-tele2,besu-bite,besu-verifier
+      --min-gas-price=0
+    volumes:
+      - ./infra/besu/generated/genesis.json:/config/genesis.json:ro
+      - ./infra/besu/generated/validators/lmt/key:/keys/key:ro
+      - besu-lmt-data:/var/lib/besu
+    ports:
+      - "127.0.0.1:${BESU_RPC_PORT:-18545}:8545"
+
+  besu-tele2:
+    <<: *besu-node
+    depends_on:
+      besu-lmt:
+        condition: service_healthy
+    command: >-
+      exec /opt/besu/bin/besu
+      --data-path=/var/lib/besu
+      --genesis-file=/config/genesis.json
+      --node-private-key-file=/keys/key
+      --network-id=13378
+      --p2p-host=$$(hostname -i)
+      --p2p-port=30303
+      --bootnodes="$${BESU_BOOTNODE_ENODE}"
+      --rpc-http-enabled=true
+      --rpc-http-host=0.0.0.0
+      --rpc-http-port=8545
+      --rpc-http-api=ETH,NET,WEB3,QBFT
+      --host-allowlist=localhost,127.0.0.1,besu-lmt,besu-tele2,besu-bite,besu-verifier
+      --min-gas-price=0
+    volumes:
+      - ./infra/besu/generated/genesis.json:/config/genesis.json:ro
+      - ./infra/besu/generated/validators/tele2/key:/keys/key:ro
+      - besu-tele2-data:/var/lib/besu
+
+  besu-bite:
+    <<: *besu-node
+    depends_on:
+      besu-lmt:
+        condition: service_healthy
+    command: >-
+      exec /opt/besu/bin/besu
+      --data-path=/var/lib/besu
+      --genesis-file=/config/genesis.json
+      --node-private-key-file=/keys/key
+      --network-id=13378
+      --p2p-host=$$(hostname -i)
+      --p2p-port=30303
+      --bootnodes="$${BESU_BOOTNODE_ENODE}"
+      --rpc-http-enabled=true
+      --rpc-http-host=0.0.0.0
+      --rpc-http-port=8545
+      --rpc-http-api=ETH,NET,WEB3,QBFT
+      --host-allowlist=localhost,127.0.0.1,besu-lmt,besu-tele2,besu-bite,besu-verifier
+      --min-gas-price=0
+    volumes:
+      - ./infra/besu/generated/genesis.json:/config/genesis.json:ro
+      - ./infra/besu/generated/validators/bite/key:/keys/key:ro
+      - besu-bite-data:/var/lib/besu
+
+  besu-verifier:
+    <<: *besu-node
+    depends_on:
+      besu-lmt:
+        condition: service_healthy
+    command: >-
+      exec /opt/besu/bin/besu
+      --data-path=/var/lib/besu
+      --genesis-file=/config/genesis.json
+      --node-private-key-file=/keys/key
+      --network-id=13378
+      --p2p-host=$$(hostname -i)
+      --p2p-port=30303
+      --bootnodes="$${BESU_BOOTNODE_ENODE}"
+      --rpc-http-enabled=true
+      --rpc-http-host=0.0.0.0
+      --rpc-http-port=8545
+      --rpc-http-api=ETH,NET,WEB3,QBFT
+      --host-allowlist=localhost,127.0.0.1,besu-lmt,besu-tele2,besu-bite,besu-verifier
+      --min-gas-price=0
+    volumes:
+      - ./infra/besu/generated/genesis.json:/config/genesis.json:ro
+      - ./infra/besu/generated/validators/verifier/key:/keys/key:ro
+      - besu-verifier-data:/var/lib/besu
+
+  besu-smoke:
+    image: node:26.13.0-bookworm-slim
+    profiles: [besu]
+    networks: [besu-lab]
+    restart: "no"
+    depends_on:
+      besu-lmt:
+        condition: service_healthy
+      besu-tele2:
+        condition: service_healthy
+      besu-bite:
+        condition: service_healthy
+      besu-verifier:
+        condition: service_healthy
+    volumes:
+      - ./scripts/besu-smoke.mjs:/scripts/besu-smoke.mjs:ro
+    command: ["node", "/scripts/besu-smoke.mjs"]
+
+networks:
+  besu-lab:
+
+volumes:
+  besu-lmt-data:
+  besu-tele2-data:
+  besu-bite-data:
+  besu-verifier-data:
