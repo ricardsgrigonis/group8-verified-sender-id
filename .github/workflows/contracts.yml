@@ -2,7 +2,7 @@ name: Contract tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'milestone/**']
   pull_request:
 
 permissions:
@@ -23,10 +23,10 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          package-manager-cache: false
-      # No lockfile yet. Switch to --frozen-lockfile and enable caching after validation.
+          cache: pnpm
+      # Use the checked-in dependency lockfile on every supported branch.
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
       - name: Compile contracts
         run: pnpm contracts:build
       - name: Run contract tests
