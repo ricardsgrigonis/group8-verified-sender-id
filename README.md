@@ -89,10 +89,6 @@ Check the versions with `node --version` and `pnpm --version` before installing.
 
 Docker Compose remains the primary bring-up path from M0 onward. M1 connects the contract to a four-validator Hyperledger Besu QBFT development network, NestJS, PostgreSQL and local operator registry snapshots. M2 adds application reviews, look-alike detection and appeals. M3 adds React screens, and M4 delivers reproducible Docker-based integration tests and the full demo. See [docs/roadmap.md](docs/roadmap.md).
 
-## Development branches
-
-`main` holds the stable verified milestone. New milestone work is integrated into `milestone/m1`, `milestone/m2`, and so forth; focused branches such as `feature/m1-besu-network` should target the current milestone branch in pull requests. When milestone acceptance and Docker smoke tests pass, merge the milestone branch into `main`. GitHub Actions checks pushes to `main` and `milestone/**`, as well as pull requests. See [docs/contributing.md](docs/contributing.md).
-
 ## Configuration examples
 
 M0 runs without `.env`; `HARDHAT_RPC_PORT` is optional. Future milestones will require copying `.env.example` to `.env` and replacing example database and service settings. **Never commit `.env`, credentials, private keys or production identity evidence.** Database connection samples are included early for clarity but are not yet consumed by M0 code.
