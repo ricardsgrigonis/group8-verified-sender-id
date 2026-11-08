@@ -10,6 +10,8 @@
   "scripts": {
     "contracts:build": "pnpm --dir packages/contracts build",
     "contracts:test": "pnpm --dir packages/contracts test",
-    "test": "pnpm contracts:test"
+    "test": "pnpm contracts:test && pnpm policy:test",
+    "policy:test": "node --experimental-strip-types --test packages/sms-policy/test/*.test.mts",
+    "policy:typecheck": "pnpm --dir packages/contracts exec tsc --project ../../packages/sms-policy/tsconfig.json"
   }
 }
