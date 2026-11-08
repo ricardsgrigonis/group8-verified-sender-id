@@ -103,3 +103,40 @@ jobs:
             docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml \
               down --remove-orphans
           fi
+
+  postgres-schema-smoke:
+    # PostgreSQL schema is M1-only until the full application migration is accepted.
+    if: github.ref == 'refs/heads/milestone/m1' || (github.event_name == 'pull_request' && github.base_ref == 'milestone/m1')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Check local DB setup script syntax
+        run: bash -n scripts/db-init.sh
+      - name: Create development DB credentials
+        run: bash scripts/db-init.sh
+      - name: Validate combined DB Compose configuration
+        run: docker compose --env-file .env.db -f compose.yaml -f compose.postgres.yaml config --quiet
+      - name: Start PostgreSQL
+        run: |
+          docker compose --env-file .env.db -f compose.yaml -f compose.postgres.yaml \
+            --profile db up -d --wait postgres
+      - name: Verify initial SQL schema and grants
+        run: |
+          docker compose --env-file .env.db -f compose.yaml -f compose.postgres.yaml \
+            --profile db run --rm db-smoke
+      - name: Show DB logs on failure
+        if: failure()
+        run: |
+          if [ -f .env.db ]; then
+            docker compose --env-file .env.db -f compose.yaml -f compose.postgres.yaml \
+              logs --no-color --tail=100 postgres
+          fi
+      - name: Stop database
+        if: always()
+        run: |
+          if [ -f .env.db ]; then
+            docker compose --env-file .env.db -f compose.yaml -f compose.postgres.yaml \
+              down --remove-orphans
+          fi
