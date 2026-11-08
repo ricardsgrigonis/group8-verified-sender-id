@@ -3,6 +3,10 @@
 x-besu-node: &besu-node
   image: hyperledger/besu:26.11.0
   profiles: [besu]
+  # Keep four JVMs within typical WSL and private GitHub runner memory budgets.
+  mem_limit: 1400m
+  environment:
+    JAVA_TOOL_OPTIONS: "-Xms128m -Xmx512m"
   restart: unless-stopped
   networks: [besu-lab]
   env_file: [.env.besu]
