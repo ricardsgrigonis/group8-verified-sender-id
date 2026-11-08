@@ -53,6 +53,17 @@ docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml --profi
 
 The development RPC endpoint is `http://127.0.0.1:18545`. The four nodes represent hypothetical LMT, Tele2, Bite and independent verifier validators. The Besu deployment, backend and SMS checks are not implemented yet. For setup, diagnostics, restart semantics and security limitations, see [docs/besu-qbft.md](docs/besu-qbft.md).
 
+## M1: standalone SMS policy and operator snapshots
+
+The M1 development branch also includes a **standalone, deterministic SMS policy** and an **event-to-operator snapshot projection**. These checks do not require a running blockchain, SMS provider, NestJS API or database:
+
+```bash
+docker compose run --rm policy-tests
+docker compose run --rm policy-demo
+```
+
+The demo shows authorised and unauthorised aggregator/client cases, a revocation observed by LMT before Tele2, and fail-closed expiry of an out-of-date operator snapshot. Events, principals and grants in this demo are **synthetic**; they are not real Besu transactions or real customer authentication. See [docs/sms-policy.md](docs/sms-policy.md) for trust boundaries and what is still missing.
+
 ## Native development (optional)
 
 ```bash
