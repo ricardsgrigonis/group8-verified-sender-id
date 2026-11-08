@@ -64,6 +64,10 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v7
+      - name: Check Besu setup scripts
+        run: |
+          bash -n scripts/besu-init.sh
+          node --check scripts/besu-smoke.mjs
       - name: Generate local QBFT genesis and validator keys
         run: bash scripts/besu-init.sh
       - name: Validate combined Compose configuration
