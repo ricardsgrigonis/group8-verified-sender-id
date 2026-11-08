@@ -3,18 +3,18 @@
 | Milestone | Deliverable | Status |
 | --- | --- | --- |
 | M0 | Hardhat contract and tests plus Docker Compose boot/test/deploy path | **Functional verification passed in WSL/Docker (2026-11-09): 12 tests, typecheck, healthy node and deployment. Lockfile committed and frozen installs configured; green CI run remains unconfirmed.** |
-| M1 | Four-node Besu QBFT, NestJS, PostgreSQL, separate operator snapshots, route + client authentication, simulated SMS | Four-validator QBFT Docker bootstrap and consensus smoke check committed on `milestone/m1`; **runtime validation pending**, backend and simulator not started |
+| M1 | Four-node Besu QBFT, NestJS, PostgreSQL, separate operator snapshots, route + client authentication, simulated SMS | QBFT Docker bootstrap committed (**runtime validation pending**). Standalone SMS policy, event projection and synthetic propagation demo implemented; **33 local tests passed**. Live chain sync, persistent database, API and real authentication not yet implemented |
 | M2 | Applications, mock KYB, protected names, similarity review, rejection and appeals | Planned |
 | M3 | React application, verifier and applicant screens, live demo workflow | Planned |
 | M4 | Complete multi-service Compose integration, CI hardening, failure scenarios, setup instructions and end-to-end test suite | Planned |
 
 ## Always-startable development policy
 
-Docker Compose is the primary setup and verification path from M0 onward. Every new milestone must update `compose.yaml`, example settings, README instructions and a corresponding Docker smoke test. Currently only the ephemeral Hardhat node and one-off contract tasks exist; the complete consortium / API / web stack will be introduced incrementally.
+Docker Compose is the primary setup and verification path from M0 onward. Every new milestone must update `compose.yaml`, example settings, README instructions and a corresponding Docker smoke test. The M0 ephemeral Hardhat node remains available. M1 adds an optional four-node Besu Compose stack and a separate synthetic SMS policy demo; the database, API, and live event ingestion will be introduced incrementally.
 
 ## Acceptance rules
 
-M0 functional acceptance was demonstrated in WSL/Docker on 2026-11-09: clean image build after dependency/permission fixes, Solidity compilation, all 12 Mocha tests passing, successful TypeScript check, healthy JSON-RPC node, and Hardhat Ignition deployment. A validated `pnpm-lock.yaml` and independently confirmed GitHub Actions run are still required for reproducibility/CI hardening.
+M0 functional acceptance was demonstrated in WSL/Docker on 2026-11-09: clean image build after dependency/permission fixes, Solidity compilation, all 12 Mocha tests passing, successful TypeScript check, healthy JSON-RPC node, and Hardhat Ignition deployment. The validated `pnpm-lock.yaml` is committed and frozen installs are configured, but a successful GitHub Actions run has not yet been independently confirmed.
 
 M1 must include two separate negative SMS cases: unauthorised aggregator and unauthorised customer using an otherwise authorised aggregator. It must also show revocation sync delay and stale-cache behavior.
 
