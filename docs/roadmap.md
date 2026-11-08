@@ -3,14 +3,14 @@
 | Milestone | Deliverable | Status |
 | --- | --- | --- |
 | M0 | Hardhat contract and tests plus Docker Compose boot/test/deploy path | **Functional verification passed in WSL/Docker (2026-11-09): 12 tests, typecheck, healthy node and deployment. Lockfile committed and frozen installs configured; green CI run remains unconfirmed.** |
-| M1 | Four-node Besu QBFT, NestJS, PostgreSQL, separate operator snapshots, route + client authentication, simulated SMS | QBFT Docker bootstrap committed (**runtime validation pending**). Standalone SMS policy, event projection and synthetic propagation demo implemented; **33 local tests passed**. Live chain sync, persistent database, API and real authentication not yet implemented |
+| M1 | Four-node Besu QBFT, NestJS, PostgreSQL, separate operator snapshots, route + client authentication, simulated SMS | QBFT Docker bootstrap and optional persistent PostgreSQL schema committed (**runtime checks pending**). Standalone SMS policy, event projection and synthetic propagation demo implemented; **33 local tests passed**. Live chain sync, API and authenticated SMS ingress not yet implemented |
 | M2 | Applications, mock KYB, protected names, similarity review, rejection and appeals | Planned |
 | M3 | React application, verifier and applicant screens, live demo workflow | Planned |
 | M4 | Complete multi-service Compose integration, CI hardening, failure scenarios, setup instructions and end-to-end test suite | Planned |
 
 ## Always-startable development policy
 
-Docker Compose is the primary setup and verification path from M0 onward. Every new milestone must update `compose.yaml`, example settings, README instructions and a corresponding Docker smoke test. The M0 ephemeral Hardhat node remains available. M1 adds an optional four-node Besu Compose stack and a separate synthetic SMS policy demo; the database, API, and live event ingestion will be introduced incrementally.
+Docker Compose is the primary setup and verification path from M0 onward. Every new milestone must update `compose.yaml`, example settings, README instructions and a corresponding Docker smoke test. The M0 ephemeral Hardhat node remains available. M1 adds an optional four-node Besu Compose stack and a separate synthetic SMS policy demo; an optional PostgreSQL schema/volume is present; the API, DB persistence adapter and live event ingestion will be introduced incrementally.
 
 ## Acceptance rules
 
