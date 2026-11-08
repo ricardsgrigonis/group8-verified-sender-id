@@ -9,9 +9,9 @@ CREATE TABLE operator_directory (
 );
 
 INSERT INTO operator_directory (operator_id, display_name) VALUES
-  ('lmt', 'LMT (simulated)'),
-  ('tele2', 'Tele2 (simulated)'),
-  ('bite', 'Bite (simulated)');
+  ('LMT', 'LMT (simulated)'),
+  ('Tele2', 'Tele2 (simulated)'),
+  ('Bite', 'Bite (simulated)');
 
 CREATE TABLE operator_scan_cursors (
   operator_id TEXT PRIMARY KEY REFERENCES operator_directory(operator_id),
