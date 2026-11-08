@@ -1,3 +1,8 @@
 packages:
   - "packages/*"
   - "apps/*"
+
+# Run only explicitly reviewed dependency install scripts.
+# Required by Hardhat's esbuild toolchain with pnpm 12.
+allowBuilds:
+  esbuild: true
