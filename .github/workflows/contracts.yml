@@ -31,3 +31,5 @@ jobs:
         run: pnpm contracts:build
       - name: Run contract tests
         run: pnpm contracts:test
+      - name: Type-check contract tooling
+        run: pnpm --dir packages/contracts exec tsc --noEmit
