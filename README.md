@@ -3,7 +3,7 @@
 A permissioned blockchain registry proof of concept for alphanumeric SMS Sender IDs in Latvia.
 
 **Project:** University of Latvia — Blockchain for Business, Group 8  
-**Status:** Milestone M0 — smart contract and automated contract tests
+**Status:** M0 functional demo verified in WSL/Docker (2026-11-09); lockfile and CI validation pending
 
 The registry records approved sender names, organisational identifiers, authorised SMS aggregators, expiration timestamps, and revocations. It does **not** verify company identity, inspect SMS content, or authenticate an aggregator's customers.
 
@@ -34,6 +34,8 @@ The node exposes JSON-RPC at `http://127.0.0.1:8545` and is reachable **only on 
 docker compose logs -f hardhat-node
 docker compose down
 ```
+
+**M0 verification (2026-11-09):** WSL/Docker successfully built the contracts with Solidity 0.8.38 (Shanghai), passed all 12 Mocha tests and the TypeScript check, reported a healthy Hardhat node, and deployed `SenderRegistry` using Ignition. The reported local deployment address is deliberately not a fixed configuration value. A committed, validated `pnpm-lock.yaml` and independently confirmed CI run remain outstanding.
 
 The M0 local blockchain is **ephemeral**. After `docker compose down`, deleting/recreating the node or restarting it, deploy the contract again; do not assume earlier transactions or registration data survive. The four persistent QBFT Besu validators and PostgreSQL are future M1 components.
 

@@ -2,7 +2,7 @@
 
 | Milestone | Deliverable | Status |
 | --- | --- | --- |
-| M0 | Hardhat contract and tests plus Docker Compose boot/test/deploy path | Source committed; container boot, install/compile/test execution pending |
+| M0 | Hardhat contract and tests plus Docker Compose boot/test/deploy path | **Functional verification passed in WSL/Docker (2026-11-09): 12 tests, typecheck, healthy node and deployment. Lockfile and CI validation remain outstanding.** |
 | M1 | Four-node Besu QBFT, NestJS, PostgreSQL, separate operator snapshots, route + client authentication, simulated SMS | Planned |
 | M2 | Applications, mock KYB, protected names, similarity review, rejection and appeals | Planned |
 | M3 | React application, verifier and applicant screens, live demo workflow | Planned |
@@ -14,7 +14,7 @@ Docker Compose is the primary setup and verification path from M0 onward. Every 
 
 ## Acceptance rules
 
-M0 requires a successful local dependency install, Solidity compile and the automated contract test suite. The M0 commit alone is not proof the tests passed.
+M0 functional acceptance was demonstrated in WSL/Docker on 2026-11-09: clean image build after dependency/permission fixes, Solidity compilation, all 12 Mocha tests passing, successful TypeScript check, healthy JSON-RPC node, and Hardhat Ignition deployment. A validated `pnpm-lock.yaml` and independently confirmed GitHub Actions run are still required for reproducibility/CI hardening.
 
 M1 must include two separate negative SMS cases: unauthorised aggregator and unauthorised customer using an otherwise authorised aggregator. It must also show revocation sync delay and stale-cache behavior.
 
