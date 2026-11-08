@@ -10,8 +10,8 @@ The application uses **Node.js 26 LTS** and pinned pnpm and contract-tool versio
 - ethers: 6.17.0; Mocha: 12.0.3; Chai: 5.3.3.
 - TypeScript: 7.0.2; `@types/node`: 26.6.6.
 
-These are **selected versions, not yet evidence of a successful installation**. TypeScript 7 is a new native compiler, and its compatibility with the project must be confirmed by a real typecheck and Hardhat test run. Do not mistake a dependency list or a green-looking workflow file for verified compatibility.
+These versions were exercised in the contributor's WSL/Docker M0 run: Solidity compiled, 12 Mocha contract tests passed, the TypeScript typecheck completed, and Ignition deployed the contract on the local Hardhat chain. This is not yet evidence of an independently verified green CI run.
 
-A verified `pnpm-lock.yaml` must be committed when a network-enabled environment has run `pnpm install`, `pnpm contracts:build`, `pnpm contracts:test` successfully. Then change CI to `pnpm install --frozen-lockfile` and enable package-manager caching.
+The `pnpm-lock.yaml` was generated and committed by a contributor after a successful Docker rebuild and contract tests. Docker and CI now enforce `pnpm install --frozen-lockfile`; CI also enables pnpm caching. GitHub Actions run results have **not** yet been independently verified.
 
 No real database connection is required for M0. See `.env.example` for documented future Postgres/Besu placeholders; keep all secrets in untracked `.env` files.
