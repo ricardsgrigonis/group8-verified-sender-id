@@ -1,0 +1,42 @@
+# Optional M1 PostgreSQL development database. Does not affect the M0 Hardhat stack.
+# Run bash scripts/db-init.sh and pass --env-file .env.db with this overlay.
+services:
+  postgres:
+    image: postgres:18.6-alpine3.24
+    profiles: [db]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?run bash scripts/db-init.sh}
+      POSTGRES_DB: ${POSTGRES_DB:?run bash scripts/db-init.sh}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run bash scripts/db-init.sh}
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-15432}:5432"
+    volumes:
+      - postgres18-data:/var/lib/postgresql
+      - ./infra/postgres/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 25s
+
+  db-smoke:
+    image: postgres:18.6-alpine3.24
+    profiles: [db]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:?run bash scripts/db-init.sh}
+      PGDATABASE: ${POSTGRES_DB:?run bash scripts/db-init.sh}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?run bash scripts/db-init.sh}
+    volumes:
+      - ./infra/postgres/smoke.sql:/smoke.sql:ro
+    command: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "/smoke.sql"]
+
+volumes:
+  postgres18-data:
