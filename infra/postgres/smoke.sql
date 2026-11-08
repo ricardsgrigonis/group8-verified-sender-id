@@ -15,7 +15,7 @@ INSERT INTO operator_scan_cursors (
   operator_id, chain_id, registry_address,
   last_scanned_block, last_scanned_block_hash, last_synced_at
 ) VALUES (
-  'lmt', 13378, '0xcccccccccccccccccccccccccccccccccccccccc',
+  'LMT', 13378, '0xcccccccccccccccccccccccccccccccccccccccc',
   2, '0x2222222222222222222222222222222222222222222222222222222222222222', CURRENT_TIMESTAMP
 );
 
@@ -23,14 +23,14 @@ INSERT INTO operator_registry (
   operator_id, sender_id_key, canonical_sender_id,
   organisation_id, status, valid_until
 ) VALUES (
-  'lmt', '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  'LMT', '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
   'csdd', '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
   'ACTIVE', CURRENT_TIMESTAMP + INTERVAL '1 day'
 );
 
 INSERT INTO operator_authorised_aggregators (operator_id, sender_id_key, aggregator_id)
 VALUES (
-  'lmt',
+  'LMT',
   '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
   '0xdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd'
 );
@@ -39,7 +39,7 @@ INSERT INTO operator_ingested_logs (
   operator_id, chain_id, registry_address, block_number, log_index,
   block_hash, event_kind, event_payload
 ) VALUES (
-  'lmt', 13378, '0xcccccccccccccccccccccccccccccccccccccccc',
+  'LMT', 13378, '0xcccccccccccccccccccccccccccccccccccccccc',
   2, 0, '0x2222222222222222222222222222222222222222222222222222222222222222',
   'AggregatorAuthorizationUpdated',
   '{"senderIdKey":"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","authorised":true}'::jsonb
@@ -81,14 +81,14 @@ BEGIN
       ON c.client_account_id = g.client_account_id
      AND c.aggregator_id = g.aggregator_id
      AND c.organisation_id = g.organisation_id
-    WHERE r.operator_id = 'lmt' AND r.canonical_sender_id = 'csdd'
+    WHERE r.operator_id = 'LMT' AND r.canonical_sender_id = 'csdd'
       AND r.status = 'ACTIVE' AND r.valid_until > CURRENT_TIMESTAMP
       AND g.active AND c.active
   ) THEN
     RAISE EXCEPTION 'Expected authorised operator/route/client data model join';
   END IF;
 
-  IF (SELECT count(*) FROM operator_ingested_logs WHERE operator_id = 'lmt') <> 1 THEN
+  IF (SELECT count(*) FROM operator_ingested_logs WHERE operator_id = 'LMT') <> 1 THEN
     RAISE EXCEPTION 'Expected one local chain event entry';
   END IF;
 END
