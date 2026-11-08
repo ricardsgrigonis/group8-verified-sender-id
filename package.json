@@ -1,0 +1,13 @@
+{
+  "name": "trusted-sender-names",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.20.0",
+  "engines": { "node": ">=22.13.0" },
+  "scripts": {
+    "contracts:build": "pnpm --dir packages/contracts build",
+    "contracts:test": "pnpm --dir packages/contracts test",
+    "test": "pnpm contracts:test"
+  }
+}

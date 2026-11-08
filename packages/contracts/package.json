@@ -1,0 +1,26 @@
+{
+  "name": "@trusted-sender/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13.0" },
+  "scripts": {
+    "build": "hardhat build",
+    "test": "hardhat test mocha",
+    "test:all": "hardhat test"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "5.6.1"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox-mocha-ethers": "4.0.0",
+    "@types/chai": "^5.2.0",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^22.15.0",
+    "chai": "^5.2.0",
+    "ethers": "^6.15.0",
+    "hardhat": "3.18.0",
+    "mocha": "^11.7.0",
+    "typescript": "^5.9.3"
+  }
+}
