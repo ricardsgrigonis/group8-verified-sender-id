@@ -24,3 +24,6 @@ coverage/
 .DS_Store
 .idea/
 .vscode/
+
+# Local Docker diagnostic output
+docker-build*.log
