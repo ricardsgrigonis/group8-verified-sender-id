@@ -65,6 +65,7 @@ for i in "${!names[@]}"; do
 done
 
 # Enode IDs use the uncompressed public key without 0x prefix.
+# The first validator has a fixed IP in the isolated Compose network; no DNS extension is needed.
 public_key="$(tr -d '\r\n[:space:]' < "$OUTPUT/validators/lmt/key.pub")"
 public_key="${public_key#0x}"
 # Accept both 64-byte X||Y and 65-byte 04||X||Y public key encodings.
@@ -77,7 +78,7 @@ if [[ ! "$public_key" =~ ^[a-fA-F0-9]{128}$ ]]; then
 fi
 
 {
-  printf 'BESU_BOOTNODE_ENODE=enode://%s@besu-lmt:30303\n' "$public_key"
+  printf 'BESU_BOOTNODE_ENODE=enode://%s@172.29.188.11:30303\n' "$public_key"
   printf 'BESU_RPC_PORT=18545\n'
 } > "$ENV_FILE"
 
