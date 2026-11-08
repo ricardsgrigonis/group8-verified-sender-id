@@ -30,6 +30,7 @@ mkdir -p "$OUTPUT"
 echo "Generating QBFT genesis and validator keys with $IMAGE..."
 docker run --rm \
   --user "$(id -u):$(id -g)" \
+  --entrypoint /opt/besu/bin/besu \
   --volume "$BESU_DIR:/network:rw" \
   --workdir /network \
   "$IMAGE" operator generate-blockchain-config \
