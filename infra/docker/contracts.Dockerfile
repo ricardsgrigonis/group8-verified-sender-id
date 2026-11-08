@@ -16,12 +16,7 @@ USER node
 # Fail early if ownership regresses.
 RUN test -w /workspace
 
-# Until pnpm-lock.yaml exists, allow initial resolution. Once committed,
-# Docker enforces the exact lockfile with --frozen-lockfile.
-RUN if [ -f pnpm-lock.yaml ]; then \
-      pnpm install --frozen-lockfile; \
-    else \
-      pnpm install --no-frozen-lockfile; \
-    fi
+# Fail if the dependency manifests and committed lockfile diverge.
+RUN pnpm install --frozen-lockfile
 
 CMD ["pnpm", "contracts:test"]
