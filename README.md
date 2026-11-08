@@ -39,7 +39,7 @@ docker compose down
 
 The M0 local blockchain is **ephemeral**. After `docker compose down`, deleting/recreating the node or restarting it, deploy the contract again; do not assume earlier transactions or registration data survive. The four persistent QBFT Besu validators and PostgreSQL are future M1 components.
 
-The first image build requires internet access to retrieve the Node image, npm packages and Solidity compiler. Until the generated `pnpm-lock.yaml` has been validated and committed, dependencies are not fully reproducible. To change the host RPC port, copy `.env.example` to `.env` and set `HARDHAT_RPC_PORT` (for example `18545`); the service still listens on port 8545 inside Docker. Read [docs/docker-setup.md](docs/docker-setup.md) for troubleshooting and later milestones.
+The first image build requires internet access to retrieve the Node image, npm packages and Solidity compiler. The committed `pnpm-lock.yaml` is used with `--frozen-lockfile` by Docker and CI; dependency changes require an explicitly reviewed lockfile update. The reported WSL Docker build and tests passed with the lockfile, while a successful CI run still needs confirmation. To change the host RPC port, copy `.env.example` to `.env` and set `HARDHAT_RPC_PORT` (for example `18545`); the service still listens on port 8545 inside Docker. Read [docs/docker-setup.md](docs/docker-setup.md) for troubleshooting and later milestones.
 
 ## Native development (optional)
 
@@ -47,12 +47,12 @@ The first image build requires internet access to retrieve the Node image, npm p
 git clone https://github.com/ricardsgrigonis/group8-verified-sender-id.git
 cd group8-verified-sender-id
 npm install --global pnpm@12.18.0
-pnpm install
+pnpm install --frozen-lockfile
 pnpm contracts:build
 pnpm contracts:test
 ```
 
-For native M0 tests, no database, Docker daemon, external RPC endpoint, or private key is required. Contract tests run against an in-memory Hardhat blockchain. Installation generates `pnpm-lock.yaml`; commit the generated lockfile once dependencies have been installed, compiled and tested successfully. Until then, CI uses `--no-frozen-lockfile` and dependency resolution is not yet reproducible.
+For native M0 tests, no database, Docker daemon, external RPC endpoint, or private key is required. Contract tests run against an in-memory Hardhat blockchain. The `pnpm-lock.yaml` is already committed. Use `pnpm install --frozen-lockfile` to install the reviewed dependency graph; update the lockfile intentionally only when changing dependencies.
 
 ### Deploy on a local simulated blockchain
 
@@ -88,6 +88,10 @@ Check the versions with `node --version` and `pnpm --version` before installing.
 ## Next milestones
 
 Docker Compose remains the primary bring-up path from M0 onward. M1 connects the contract to a four-validator Hyperledger Besu QBFT development network, NestJS, PostgreSQL and local operator registry snapshots. M2 adds application reviews, look-alike detection and appeals. M3 adds React screens, and M4 delivers reproducible Docker-based integration tests and the full demo. See [docs/roadmap.md](docs/roadmap.md).
+
+## Development branches
+
+`main` holds the stable verified milestone. New milestone work is integrated into `milestone/m1`, `milestone/m2`, and so forth; focused branches such as `feature/m1-besu-network` should target the current milestone branch in pull requests. When milestone acceptance and Docker smoke tests pass, merge the milestone branch into `main`. GitHub Actions checks pushes to `main` and `milestone/**`, as well as pull requests. See [docs/contributing.md](docs/contributing.md).
 
 ## Configuration examples
 
