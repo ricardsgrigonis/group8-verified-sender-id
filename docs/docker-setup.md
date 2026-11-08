@@ -56,6 +56,27 @@ docker compose run --rm contract-tests
 
 Do not work around this failure with world-writable permissions, `sudo pnpm` or a permanently root-run container. If installation progresses but fails on a **different** dependency or compiler error, capture that output separately.
 
+## Troubleshooting: pnpm dependency build approval
+
+If Docker installation fails with `ERR_PNPM_IGNORED_BUILDS` and reports `Ignored build scripts: esbuild@0.28.2`, the strict pnpm 12 dependency-script policy is working as designed. Since the project uses esbuild in its contract tooling, `pnpm-workspace.yaml` explicitly includes:
+
+```yaml
+allowBuilds:
+  esbuild: true
+```
+
+This narrowly approves esbuild's install script. Do **not** disable strict dependency-build checks or enable `dangerouslyAllowAllBuilds`. Pull the latest changes and rebuild:
+
+```bash
+git pull --ff-only
+docker compose build --no-cache hardhat-node
+docker compose up -d hardhat-node
+docker compose run --rm contract-tests
+docker compose run --rm contract-deploy
+```
+
+If another dependency is reported, review the package and its required script before granting any further approval. This repair is separate from the earlier `ERR_PNPM_LOCKFILE_WRITE_FILE` filesystem permissions issue.
+
 ## CI expectations
 
 The application repository includes a native contract-test workflow and a Docker Compose smoke job that should check configuration, build the image, run contract tests, start the node and deploy the contract. **Neither workflow should be reported as passing unless GitHub Actions confirms a successful run.**
