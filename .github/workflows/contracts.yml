@@ -33,6 +33,10 @@ jobs:
         run: pnpm contracts:test
       - name: Type-check contract tooling
         run: pnpm --dir packages/contracts exec tsc --noEmit
+      - name: Type-check SMS policy
+        run: pnpm policy:typecheck
+      - name: Test local SMS policy
+        run: pnpm policy:test
 
   docker-compose-smoke:
     runs-on: ubuntu-latest
@@ -45,6 +49,8 @@ jobs:
         run: docker compose build hardhat-node contract-tests contract-deploy
       - name: Compile and test inside Docker
         run: docker compose run --rm contract-tests
+      - name: Check SMS policy inside Docker
+        run: docker compose run --rm policy-tests
       - name: Start Hardhat development node
         run: docker compose up -d --wait hardhat-node
       - name: Deploy registry to the running node
