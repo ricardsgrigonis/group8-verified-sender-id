@@ -20,3 +20,7 @@ node_modules
 
 # Local Docker diagnostic output
 docker-build*.log
+
+# Locally generated QBFT genesis and private validator identities
+infra/besu/generated/
+.env.besu
