@@ -64,6 +64,15 @@ for i in "${!names[@]}"; do
   printf '%s validator: %s\n' "$name" "$(basename "$source_dir")"
 done
 
+# The official Besu Docker entrypoint starts the node as UID/GID 1000.
+# A GitHub-hosted runner may use a different UID; keep keys private but readable
+# by the node without requiring host sudo. On a normal WSL UID 1000, no action is needed.
+if [[ "$(id -u)" != "1000" || "$(id -g)" != "1000" ]]; then
+  docker run --rm --user 0:0 --entrypoint /bin/sh \
+    --volume "$OUTPUT/validators:/validator-keys:rw" \
+    "$IMAGE" -ec 'for f in /validator-keys/*/key; do chown 1000:1000 "$f"; chmod 600 "$f"; done'
+fi
+
 # Enode IDs use the uncompressed public key without 0x prefix.
 # The first validator has a fixed IP in the isolated Compose network; no DNS extension is needed.
 public_key="$(tr -d '\r\n[:space:]' < "$OUTPUT/validators/lmt/key.pub")"
