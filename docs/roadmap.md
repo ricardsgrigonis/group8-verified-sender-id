@@ -3,7 +3,7 @@
 | Milestone | Deliverable | Status |
 | --- | --- | --- |
 | M0 | Hardhat contract and tests plus Docker Compose boot/test/deploy path | **Functional verification passed in WSL/Docker (2026-11-09): 12 tests, typecheck, healthy node and deployment. Lockfile committed and frozen installs configured; green CI run remains unconfirmed.** |
-| M1 | Four-node Besu QBFT, NestJS, PostgreSQL, separate operator snapshots, route + client authentication, simulated SMS | Planned |
+| M1 | Four-node Besu QBFT, NestJS, PostgreSQL, separate operator snapshots, route + client authentication, simulated SMS | Four-validator QBFT Docker bootstrap and consensus smoke check committed on `milestone/m1`; **runtime validation pending**, backend and simulator not started |
 | M2 | Applications, mock KYB, protected names, similarity review, rejection and appeals | Planned |
 | M3 | React application, verifier and applicant screens, live demo workflow | Planned |
 | M4 | Complete multi-service Compose integration, CI hardening, failure scenarios, setup instructions and end-to-end test suite | Planned |
