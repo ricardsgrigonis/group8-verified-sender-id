@@ -46,6 +46,12 @@ services:
       - -ec
       - pnpm policy:typecheck && pnpm policy:test
 
+  # M1 synthetic SMS walkthrough using independent operator snapshots.
+  policy-demo:
+    <<: *contracts-image
+    profiles: [tools]
+    command: [pnpm, "policy:demo"]
+
   # Explicit one-off deployment to the running local node.
   contract-deploy:
     <<: *contracts-image
