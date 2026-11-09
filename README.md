@@ -165,6 +165,29 @@ Compose commands, local-image build, migration, recovery and testing.
 **Implementation is committed but Docker runtime verification remains pending**.
 This does not yet implement the NestJS API or authenticated SMS ingress.
 
+## M1: database-backed SMS ingress simulator (development)
+
+The optional `compose.api.yaml` adds a local-only SMS HTTP endpoint backed by
+the **persisted LMT, Tele2 and Bite PostgreSQL snapshots**, together with
+one-off real Besu fixture seeding and API acceptance tests. An active
+synthetic Sender ID is registered on the live QBFT network; off-chain demo
+client accounts/grants and separate local aggregator/client credential
+allowlists are created under gitignored `infra/besu/generated/api/`.
+
+The gateway uses the existing pure SMS policy and authenticates the simulated
+aggregator and customer account through **two separate server-verified bearer
+credentials** (no identity claims accepted from the SMS JSON). The smoke test
+covers ALLOW for all three operator snapshots and independent BLOCK cases
+for unauthorised routes, ungranted clients and missing/invalid credentials.
+No per-SMS blockchain transaction is performed.
+
+**Implementation is committed, but live Docker acceptance is pending.** The
+present HTTP adapter uses Node.js built-in HTTP and the existing `psql`
+client, deliberately avoiding changes to the validated pnpm lockfile.
+**It is not yet NestJS**; replacing the HTTP adapter with the agreed NestJS
+API, after pinning and verifying its dependency tree, is still an M1 task.
+See [docs/sms-gateway.md](docs/sms-gateway.md) for setup and security limits.
+
 ## Native development (optional)
 
 ```bash
