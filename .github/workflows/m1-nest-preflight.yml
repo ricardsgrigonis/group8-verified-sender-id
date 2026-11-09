@@ -66,7 +66,7 @@ jobs:
           fi
           test -s integrations/nest-api/pnpm-lock.yaml
           grep -Fq "'@nestjs/common@12.4.0':" integrations/nest-api/pnpm-lock.yaml
-          grep -Fq "'pg@8.23.1':" integrations/nest-api/pnpm-lock.yaml
+          grep -Fq "pg@8.23.1:" integrations/nest-api/pnpm-lock.yaml
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           branch="feature/m1-reviewed-nest-lock-${GITHUB_RUN_ID}"
