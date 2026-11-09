@@ -85,6 +85,44 @@ events and reconstructs independent in-memory operator registry snapshots. These
 require real Docker validation. See [docs/besu-contract-deploy.md](docs/besu-contract-deploy.md)
 for secure handling, failures and restart behaviour.
 
+## M1: live Besu → durable PostgreSQL operator snapshots (development)
+
+The optional M1 synchronization overlay includes three independent logical
+operator workers, an existing-volume-safe SQL migration, and a real RPC/DB
+verification service. The workers commit registry events, denormalised registry
+state and an independently tracked scan cursor **atomically** in PostgreSQL.
+This is a **new implementation requiring WSL/Docker verification**; it is
+not yet a NestJS API or authenticated SMS ingress.
+
+```bash
+# Keep your existing Besu genesis/keys, deployment.json, .env.besu and .env.db.
+# Rebuild the contract tools image first, then the worker with PostgreSQL CLI.
+docker compose build hardhat-node
+docker buildx build --load -f infra/docker/sync.Dockerfile -t trusted-sender-sync:dev .
+
+docker compose --env-file .env.besu --env-file .env.db \
+  -f compose.yaml -f compose.besu.yaml -f compose.postgres.yaml -f compose.sync.yaml \
+  --profile besu --profile db --profile sync run --rm db-migrate-sync
+
+docker compose --env-file .env.besu --env-file .env.db \
+  -f compose.yaml -f compose.besu.yaml -f compose.postgres.yaml -f compose.sync.yaml \
+  --profile besu --profile db --profile sync up -d --wait sync-lmt sync-tele2 sync-bite
+
+docker compose --env-file .env.besu --env-file .env.db \
+  -f compose.yaml -f compose.besu.yaml -f compose.postgres.yaml -f compose.sync.yaml \
+  --profile besu --profile db --profile sync run --rm sync-db-smoke
+```
+
+On corporate HTTPS-intercepting networks, build the contract tools image using
+the local approved CA BuildKit secret described in
+[docs/besu-postgres-sync.md](docs/besu-postgres-sync.md). The main README commands
+above assume trusted public TLS and all needed images. The second migration is
+applied explicitly for *existing* database volumes (the official PostgreSQL
+entrypoint runs new files automatically only on a brand-new database).
+
+See [docs/besu-postgres-sync.md](docs/besu-postgres-sync.md) for safe startup,
+SQL migration, restart checks, logs and known limitations.
+
 ## M1: standalone SMS policy and operator snapshots
 
 The M1 development branch also includes a **standalone, deterministic SMS policy** and an **event-to-operator snapshot projection**. These checks do not require a running blockchain, SMS provider, NestJS API or database:
