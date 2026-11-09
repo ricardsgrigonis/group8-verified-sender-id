@@ -61,6 +61,40 @@ services:
       start_period: 15s
     command: [node, --experimental-strip-types, apps/sms-gateway/server.mjs]
 
+  # Three-stage asynchronous revocation test. This one-shot tester alone
+  # receives the disposable verifier key and raw test tokens. sms-api does NOT.
+  # Run prepare -> stop sync-tele2 -> revoke -> start sync-tele2 -> recover.
+  api-revocation-smoke:
+    image: trusted-sender-sync:dev
+    profiles: [api]
+    restart: "no"
+    depends_on:
+      besu-lmt:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      sms-api:
+        condition: service_healthy
+    environment:
+      BESU_RPC_URL: http://besu-lmt:8545
+      BESU_EXPECTED_CHAIN_ID: "13378"
+      BESU_DEPLOYMENT_FILE: /fixture/deployment.json
+      BESU_VERIFIER_KEY_FILE: /roles/verifier.key
+      SMS_API_URL: http://sms-api:3000
+      SMS_FIXTURE_DIR: /fixture/api
+      MAX_SNAPSHOT_AGE_SECONDS: ${MAX_SNAPSHOT_AGE_SECONDS:-60}
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: ${POSTGRES_USER:?run scripts/db-init.sh}
+      PGDATABASE: ${POSTGRES_DB:?run scripts/db-init.sh}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?run scripts/db-init.sh}
+    volumes:
+      - ./infra/besu/generated:/fixture:rw
+      - ./infra/besu/generated/roles:/roles:ro
+    networks: [default, besu-lab]
+    entrypoint: [node, --experimental-strip-types, apps/sms-gateway/revocation-smoke.mjs]
+    command: [prepare]
+
   # Only this one-shot acceptance container may see the raw local demo tokens.
   api-smoke:
     image: trusted-sender-sync:dev
