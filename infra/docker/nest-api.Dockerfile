@@ -4,9 +4,7 @@
 FROM node:26.13.0-bookworm-slim
 WORKDIR /workspace
 
-RUN --mount=type=secret,id=work_ca,required=false,mode=0444 \
-    if [ -s /run/secrets/work_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/work_ca; fi; \
-    npm install --global pnpm@12.18.0
+RUN npm install --global pnpm@12.18.0
 
 COPY --chown=node:node integrations/nest-api/package.json \
   integrations/nest-api/pnpm-workspace.yaml \
@@ -21,9 +19,7 @@ COPY --chown=node:node packages/sms-policy/src/evaluate.mts \
 RUN chown node:node /workspace
 USER node
 
-RUN --mount=type=secret,id=work_ca,required=false,mode=0444 \
-    if [ -s /run/secrets/work_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/work_ca; fi; \
-    pnpm --dir integrations/nest-api install --frozen-lockfile \
+RUN pnpm --dir integrations/nest-api install --frozen-lockfile \
     && pnpm --dir integrations/nest-api build \
     && test -s integrations/nest-api/dist/main.js
 
