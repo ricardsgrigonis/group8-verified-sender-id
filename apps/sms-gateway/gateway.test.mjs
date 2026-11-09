@@ -94,6 +94,57 @@ test("stale and missing operator snapshots fail closed", async () => {
     "SNAPSHOT_UNAVAILABLE");
 });
 
+test("on-chain revocation already synced to this operator blocks delivery", async () => {
+  const revoked = {
+    ...snapshot,
+    registrations: [{ ...snapshot.registrations[0], status: "REVOKED" }],
+  };
+  const decision = await evaluate(headers(), { senderId: "Swedbank" }, revoked);
+  assert.equal(decision.body.action, "BLOCK");
+  assert.equal(decision.body.reason, "SENDER_REVOKED");
+});
+
+test("expired Sender ID cannot be used even with both valid principals", async () => {
+  const expired = {
+    ...snapshot,
+    registrations: [{ ...snapshot.registrations[0], validUntilEpochSeconds: now - 1 }],
+  };
+  assert.equal((await evaluate(headers(), undefined, expired)).body.reason, "SENDER_EXPIRED");
+});
+
+test("an unrelated Sender ID is not silently inherited from an allowed route", async () => {
+  assert.equal((await evaluate(headers(), { senderId: "Swedbnk" })).body.reason,
+    "SENDER_NOT_REGISTERED");
+});
+
+test("an inactive customer grant or a mismatched organisation fails closed", async () => {
+  const inactive = {
+    ...snapshot,
+    clientGrants: [{ ...snapshot.clientGrants[0], active: false }],
+  };
+  assert.equal((await evaluate(headers(), undefined, inactive)).body.reason,
+    "CLIENT_NOT_AUTHORISED");
+  const otherOrg = {
+    ...snapshot,
+    clientGrants: [{ ...snapshot.clientGrants[0], organisationId: "0x" + "4".repeat(64) }],
+  };
+  assert.equal((await evaluate(headers(), undefined, otherOrg)).body.reason,
+    "CLIENT_NOT_AUTHORISED");
+});
+
+test("an operator's cache can ALLOW before sync, then BLOCK after revocation", async () => {
+  const before = await evaluate(headers(), undefined, snapshot);
+  const after = await evaluate(headers(), undefined, {
+    ...snapshot,
+    blockNumber: snapshot.blockNumber + 6,
+    registrations: [{ ...snapshot.registrations[0], status: "REVOKED" }],
+  });
+  assert.equal(before.body.action, "ALLOW");
+  assert.equal(after.body.action, "BLOCK");
+  assert.equal(after.body.reason, "SENDER_REVOKED");
+  assert.equal(after.body.snapshotBlockNumber, snapshot.blockNumber + 6);
+});
+
 test("malformed identity configuration and bearer strings are rejected", () => {
   assert.equal(bearerToken("Basic AAA"), null);
   assert.equal(bearerToken("Bearer too-short"), null);
