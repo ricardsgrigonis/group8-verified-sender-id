@@ -8,9 +8,13 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 generated="$root/infra/besu/generated"
 api_dir="$generated/api"
 
-if [[ ! -f "$generated/deployment.json" ||
-      ! -f "$generated/roles/verifier.key" ]]; then
-  echo "First deploy SenderRegistry to Besu and create local verifier keys." >&2
+# Only test host-readable deployment metadata here. On GitHub Actions the
+# role-key directory is intentionally mode 0700 and owned by container UID
+# 1000, while the host runner has a different UID. A host-side -f test on
+# verifier.key would incorrectly report the key missing (permission denied).
+# The seed container validates the mounted verifier key under UID 1000.
+if [[ ! -f "$generated/deployment.json" ]]; then
+  echo "First deploy SenderRegistry to Besu (deployment.json is missing)." >&2
   exit 1
 fi
 
