@@ -63,7 +63,7 @@ network uses independent, untracked admin and verifier signing keys:
 # Reapply zero-fee transaction-pool flags to existing nodes; preserves volumes.
 docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml --profile besu up -d --wait besu-lmt besu-tele2 besu-bite besu-verifier
 bash scripts/besu-roles-init.sh
-# On ordinary networks; see docs/besu-contract-deploy.md for corporate CA builds:
+# Build the Docker contracts tooling image:
 docker compose build hardhat-node
 docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml --profile besu run --rm besu-deploy
 docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml --profile besu run --rm besu-contract-smoke
@@ -71,10 +71,7 @@ docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml --profi
 ```
 
 The shared Docker image compiles the Solidity contract during **image build**, so
-the one-shot Besu tasks no longer fetch compiler metadata at runtime. When
-running behind a corporate HTTPS inspection CA, build with the optional
-`work_ca` BuildKit secret described in [docs/besu-contract-deploy.md](docs/besu-contract-deploy.md)
-instead of disabling TLS verification.
+the one-shot Besu tasks no longer fetch compiler metadata at runtime..
 
 The deployer verifies the chain ID and persists the live Besu contract address,
 transaction hash and public role addresses in a local gitignored
@@ -113,12 +110,9 @@ docker compose --env-file .env.besu --env-file .env.db \
   --profile besu --profile db --profile sync run --rm sync-db-smoke
 ```
 
-On corporate HTTPS-intercepting networks, build the contract tools image using
-the local approved CA BuildKit secret described in
-[docs/besu-postgres-sync.md](docs/besu-postgres-sync.md). The main README commands
-above assume trusted public TLS and all needed images. The second migration is
-applied explicitly for *existing* database volumes (the official PostgreSQL
-entrypoint runs new files automatically only on a brand-new database).
+The second migration is applied explicitly for *existing* database volumes
+(the official PostgreSQL entrypoint runs new files automatically only on a
+brand-new database).
 
 See [docs/besu-postgres-sync.md](docs/besu-postgres-sync.md) for safe startup,
 SQL migration, restart checks, logs and known limitations.
