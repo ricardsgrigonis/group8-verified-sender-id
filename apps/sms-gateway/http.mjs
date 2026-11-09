@@ -45,10 +45,12 @@ async function jsonRequest(req) {
 export function createSmsHttpHandler({
   credentials, loadSnapshot, maxSnapshotAgeSeconds = 60,
   nowEpochSeconds = () => Math.floor(Date.now() / 1000),
+  logError = console.error,
 }) {
   if (!credentials || typeof loadSnapshot !== "function" ||
       !Number.isSafeInteger(maxSnapshotAgeSeconds) ||
-      maxSnapshotAgeSeconds < 1 || maxSnapshotAgeSeconds > 3600) {
+      maxSnapshotAgeSeconds < 1 || maxSnapshotAgeSeconds > 3600 ||
+      typeof logError !== "function") {
     throw new Error("Invalid trusted SMS HTTP configuration");
   }
   return async (req, res) => {
@@ -80,7 +82,7 @@ export function createSmsHttpHandler({
       }
       // DB/adapter errors fail CLOSED, even if an authenticated caller could
       // otherwise pass the sender policy. Never print auth token/header values.
-      console.error("[sms-api] local snapshot read failed:", error?.message ?? "Unknown error");
+      logError("[sms-api] local snapshot read failed:", error?.message ?? "Unknown error");
       jsonReply(res, 503, {
         action: "BLOCK",
         reason: "SNAPSHOT_UNAVAILABLE",
