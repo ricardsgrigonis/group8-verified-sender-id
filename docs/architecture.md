@@ -17,6 +17,13 @@ M0 tests use an ephemeral Hardhat EVM. **Four-node Besu QBFT, PostgreSQL, NestJS
 5. SMS gateway simulation checks the operator's **local** registry snapshot, plus independently authenticated aggregator and client-account permissions.
 6. Revocation emits an event; operator copies update asynchronously and may temporarily differ.
 
+## Event transport: current M1 and accepted future target
+
+- **Implemented M1:** Besu HTTP JSON-RPC polling (`getBlockNumber`, `getLogs`) drives three independent logical operator PostgreSQL projections. SMS decisions still use only local snapshots, not chain requests.
+- **Accepted final target (planned M3/M4):** WebSocket subscriptions notify the operator workers about chain updates. Notifications trigger validated, contiguous event processing; they do not replace persisted scan cursors, replay/backfill after disconnect, atomic PostgreSQL commits or bounded snapshot freshness.
+- **Reliability:** recover missed subscription events via historical RPC log scans from the last committed block. Preserve the HTTP polling/reconciliation path as fallback and test disconnected/lagging operators and revocation.
+- The group may change the WebSocket target only after documenting a clearly better alternative and checking the same consistency and recovery guarantees. **No WebSocket service is shipped in the accepted M1 baseline.**
+
 ## Trust boundaries
 
 - Smart contract uniqueness is enforced on canonical ASCII keys. It does not establish true legal ownership.

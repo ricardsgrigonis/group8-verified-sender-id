@@ -8,6 +8,12 @@
 | M3 | React application, verifier and applicant screens, live demo workflow | Planned |
 | M4 | Complete multi-service Compose integration, CI hardening, failure scenarios, setup instructions and end-to-end test suite | Planned |
 
+## Accepted target architecture: WebSocket event notifications
+
+**Planned for M3/M4 integration, not implemented in M1.** The accepted final architecture uses **WebSocket subscriptions** to notify operator synchronizers promptly about new Besu registry changes. The M1 `besu-db-sync.mjs` implementation instead uses HTTP JSON-RPC polling; this was an incremental choice to verify durable state and recovery first, not a commitment to polling as the final transport.
+
+A WebSocket stream is not a durable event queue. Keep existing per-operator PostgreSQL cursors, block-hash/source checks, atomic event/snapshot commits, historical log backfill over JSON-RPC, reconnect handling and fail-closed snapshot freshness. Historical polling/backfill remains available for recovery and reconciliation. Future integration tests must prove authorization/revocation propagation, dropped-connection replay and equivalent SMS decisions. The group may revisit the WebSocket target **only if a demonstrably better architecture is explicitly accepted and documented**. Live UI updates may also use WebSocket, but this does not change local operator SMS admission boundaries.
+
 ## Always-startable development policy
 
 Docker Compose is the primary setup and verification path from M0 onward. Every new milestone must update `compose.yaml`, example settings, README instructions and a corresponding Docker smoke test. The M0 ephemeral Hardhat node remains available. M1 has a live four-node Besu QBFT consortium simulation, durable operator-specific PostgreSQL projections, and a verified locally authenticated SMS Node HTTP demo. A parallel NestJS adapter with committed frozen dependencies passed its CI build and live SMS admission parity; it remains a separate overlay after milestone acceptance.
