@@ -1,0 +1,58 @@
+# Candidate only: generates a reviewable, separate NestJS lockfile and checks
+# the frozen Nest image. This is NOT equivalent to overall M1 acceptance.
+name: M1 NestJS candidate preflight
+
+on:
+  push:
+    branches: [milestone/m1]
+    paths:
+      - 'integrations/nest-api/**'
+      - 'infra/docker/nest-*.Dockerfile'
+      - 'apps/sms-gateway/gateway.mjs'
+      - 'apps/sms-gateway/gateway.d.mts'
+      - 'packages/sms-policy/src/evaluate.mts'
+      - '.github/workflows/m1-nest-preflight.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-nest-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Generate an isolated pnpm lockfile (not the root lockfile)
+        run: |
+          docker buildx build \
+            --target nest-lock \
+            --output type=local,dest=./integrations/nest-api \
+            -f infra/docker/nest-lock.Dockerfile .
+          test -s integrations/nest-api/pnpm-lock.yaml
+          test "$(git status --porcelain pnpm-lock.yaml | wc -l)" -eq 0
+      - name: Build NestJS with frozen dependencies and TypeScript
+        run: |
+          docker buildx build --load \
+            -f infra/docker/nest-api.Dockerfile \
+            -t trusted-sender-nest:dev .
+      - name: Verify the compiled NestJS adapter and security boundaries
+        run: |
+          docker run --rm --network none --entrypoint /bin/sh \
+            trusted-sender-nest:dev -ec '
+              test -s integrations/nest-api/dist/main.js
+              test -s apps/sms-gateway/gateway.mjs
+              test -s packages/sms-policy/src/evaluate.mts
+              node --check integrations/nest-api/dist/main.js
+              node --check apps/sms-gateway/gateway.mjs
+              echo "PASS: isolated NestJS candidate compiled using frozen dependencies."
+            '
+      - name: Upload generated lockfile for explicit review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nest-lockfile-candidate
+          path: integrations/nest-api/pnpm-lock.yaml
+          if-no-files-found: ignore
+          retention-days: 14
