@@ -26,8 +26,9 @@ services:
       PGDATABASE: ${POSTGRES_DB:?run scripts/db-init.sh}
       PGPASSWORD: ${POSTGRES_PASSWORD:?run scripts/db-init.sh}
     volumes:
-      - ./infra/besu/generated:/fixture:rw
-      - ./infra/besu/generated/roles:/roles:ro
+      - ./infra/besu/generated/deployment.json:/deployment/deployment.json:ro
+      - ./infra/besu/generated/roles/verifier.key:/roles/verifier.key:ro
+      - ./infra/besu/generated/api:/fixture/api:rw
     networks: [default, besu-lab]
     command: [node, --experimental-strip-types, apps/sms-gateway/seed-fixture.mjs]
 
@@ -78,7 +79,7 @@ services:
     environment:
       BESU_RPC_URL: http://besu-lmt:8545
       BESU_EXPECTED_CHAIN_ID: "13378"
-      BESU_DEPLOYMENT_FILE: /fixture/deployment.json
+      BESU_DEPLOYMENT_FILE: /deployment/deployment.json
       BESU_VERIFIER_KEY_FILE: /roles/verifier.key
       SMS_API_URL: http://sms-api:3000
       SMS_FIXTURE_DIR: /fixture/api
@@ -89,8 +90,9 @@ services:
       PGDATABASE: ${POSTGRES_DB:?run scripts/db-init.sh}
       PGPASSWORD: ${POSTGRES_PASSWORD:?run scripts/db-init.sh}
     volumes:
-      - ./infra/besu/generated:/fixture:rw
-      - ./infra/besu/generated/roles:/roles:ro
+      - ./infra/besu/generated/deployment.json:/deployment/deployment.json:ro
+      - ./infra/besu/generated/roles/verifier.key:/roles/verifier.key:ro
+      - ./infra/besu/generated/api:/fixture/api:rw
     networks: [default, besu-lab]
     entrypoint: [node, --experimental-strip-types, apps/sms-gateway/revocation-smoke.mjs]
     command: [prepare]
