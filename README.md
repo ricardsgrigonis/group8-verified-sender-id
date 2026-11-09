@@ -147,6 +147,24 @@ docker compose --env-file .env.db -f compose.yaml -f compose.postgres.yaml --pro
 
 The database is bound to localhost port `15432` and uses a generated local password that must not be committed. There is no NestJS persistence or live Besu event ingestion yet; the SQL smoke test checks the schema using synthetic data and rolls back its transaction. See [docs/postgres-setup.md](docs/postgres-setup.md).
 
+## M1: durable Besu → PostgreSQL operator synchronizer (integration in progress)
+
+The optional `compose.sync.yaml` overlay adds **three separate local sync
+workers** (LMT, Tele2 and Bite). Each reads real SenderRegistry contract events,
+checks the block/contract origin, replays the deterministic operator reducer and
+atomically stores event logs, registry snapshots and each operator's last
+scanned block in the existing PostgreSQL database.
+
+The new `002_operator_sync.sql` migration is **not automatically applied** to
+an existing PostgreSQL volume. Run the dedicated `db-migrate-sync` container
+before starting the workers. The one-off `sync-db-smoke` confirms that all
+three persisted cursors and event projections agree with live Besu.
+
+See [docs/besu-postgres-sync.md](docs/besu-postgres-sync.md) for full combined
+Compose commands, local-image build, migration, recovery and testing.
+**Implementation is committed but Docker runtime verification remains pending**.
+This does not yet implement the NestJS API or authenticated SMS ingress.
+
 ## Native development (optional)
 
 ```bash
