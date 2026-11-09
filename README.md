@@ -51,7 +51,30 @@ docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml --profi
 docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml --profile besu run --rm besu-smoke
 ```
 
-The development RPC endpoint is `http://127.0.0.1:18545`. The four nodes represent hypothetical LMT, Tele2, Bite and independent verifier validators. The Besu deployment, backend and SMS checks are not implemented yet. For setup, diagnostics, restart semantics and security limitations, see [docs/besu-qbft.md](docs/besu-qbft.md).
+The development RPC endpoint is `http://127.0.0.1:18545`. The four nodes represent hypothetical LMT, Tele2, Bite and independent verifier validators. The live Besu contract deployment scripts are included as a separate, still-to-be-verified M1 task; the NestJS backend and integrated SMS checks remain to be implemented. For setup, diagnostics, restart semantics and security limitations, see [docs/besu-qbft.md](docs/besu-qbft.md).
+
+## M1: deploying the registry to live Besu (development)
+
+After the four-node `besu-smoke` passes, the Besu contract deployment and on-chain
+lifecycle smoke are available as separate Docker tasks. The zero-fee test
+network uses independent, untracked admin and verifier signing keys:
+
+```bash
+# Reapply zero-fee transaction-pool flags to existing nodes; preserves volumes.
+docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml --profile besu up -d --wait besu-lmt besu-tele2 besu-bite besu-verifier
+bash scripts/besu-roles-init.sh
+docker compose build hardhat-node
+docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml --profile besu run --rm besu-deploy
+docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml --profile besu run --rm besu-contract-smoke
+```
+
+The deployer verifies the chain ID and persists the live Besu contract address,
+transaction hash and public role addresses in a local gitignored
+`infra/besu/generated/deployment.json`. The smoke test sends real
+transactions for registration, aggregator permission and revocation, with
+negative role/duplicate tests. These tasks have been implemented but still
+require real Docker validation. See [docs/besu-contract-deploy.md](docs/besu-contract-deploy.md)
+for secure handling, failures and restart behaviour.
 
 ## M1: standalone SMS policy and operator snapshots
 
