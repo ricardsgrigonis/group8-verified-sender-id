@@ -1,5 +1,6 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
-import { Pool } from "pg";
+import pg from "pg";
+const { Pool } = pg;
 import { SNAPSHOT_QUERY } from "./snapshot-query.js";
 
 type Snapshot = {
@@ -24,7 +25,7 @@ function requiredEnv(key: string): string {
  */
 @Injectable()
 export class SnapshotService implements OnModuleInit, OnModuleDestroy {
-  private readonly pool: Pool;
+  private readonly pool: InstanceType<typeof Pool>;
 
   constructor() {
     const port = Number(process.env.PGPORT ?? "5432");
