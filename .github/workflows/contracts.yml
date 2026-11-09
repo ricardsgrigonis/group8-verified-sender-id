@@ -81,6 +81,7 @@ jobs:
           node --check scripts/besu-smoke.mjs
           node --check packages/contracts/scripts/besu-deploy.mjs
           node --check packages/contracts/scripts/besu-contract-smoke.mjs
+          node --check packages/contracts/scripts/besu-projection-smoke.mjs
       - name: Generate local QBFT genesis and validator keys
         run: bash scripts/besu-init.sh
       - name: Validate combined Compose configuration
@@ -106,6 +107,10 @@ jobs:
         run: |
           docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml \
             --profile besu run --rm besu-contract-smoke
+      - name: Replay live chain events into per-operator snapshots
+        run: |
+          docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml \
+            --profile besu run --rm besu-projection-smoke
       - name: Show validator logs on failure
         if: failure()
         run: |
