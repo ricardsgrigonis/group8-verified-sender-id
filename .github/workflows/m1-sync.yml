@@ -123,6 +123,29 @@ jobs:
             -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml \
             --profile besu --profile db --profile sync --profile api \
             run --rm api-smoke
+      - name: Require committed reviewed frozen NestJS lockfile (release gate)
+        run: |
+          git ls-files --error-unmatch integrations/nest-api/pnpm-lock.yaml
+          test -s integrations/nest-api/pnpm-lock.yaml
+      - name: Build the pinned NestJS API with a bounded pg pool
+        run: |
+          docker buildx build --load \
+            -f infra/docker/nest-api.Dockerfile \
+            -t trusted-sender-nest:dev .
+      - name: Run NestJS readiness and live operator admission parity
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml \
+            -f compose.api.yaml -f compose.nest.yaml \
+            --profile besu --profile db --profile sync --profile api --profile nest \
+            up -d --wait sms-api-nest
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml \
+            -f compose.api.yaml -f compose.nest.yaml \
+            --profile besu --profile db --profile sync --profile api --profile nest \
+            run --rm nest-api-smoke
       - name: Prepare a separate active sender for revocation propagation
         run: |
           docker compose --env-file .env.besu --env-file .env.db \
@@ -165,7 +188,9 @@ jobs:
           if [ -f .env.besu ] && [ -f .env.db ]; then
             docker compose --env-file .env.besu --env-file .env.db \
               -f compose.yaml -f compose.besu.yaml \
-              -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml \
+              -f compose.postgres.yaml -f compose.sync.yaml \
+              -f compose.api.yaml -f compose.nest.yaml \
+              --profile besu --profile db --profile sync --profile api --profile nest \
               logs --no-color --tail=120
           fi
       - name: Stop test containers
@@ -174,5 +199,6 @@ jobs:
           if [ -f .env.besu ] && [ -f .env.db ]; then
             docker compose --env-file .env.besu --env-file .env.db \
               -f compose.yaml -f compose.besu.yaml \
-              -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml down
+              -f compose.postgres.yaml -f compose.sync.yaml \
+            -f compose.api.yaml -f compose.nest.yaml down
           fi
