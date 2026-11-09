@@ -37,6 +37,8 @@ services:
       - --rpc-http-api=ETH,NET,WEB3,QBFT
       - --host-allowlist=localhost,127.0.0.1,besu-lmt,besu-tele2,besu-bite,besu-verifier
       - --min-gas-price=0
+      # Free-gas academic chain: allow zero-balance test signers in the tx pool.
+      - --tx-pool-enable-balance-check=false
     volumes:
       - ./infra/besu/generated/genesis.json:/config/genesis.json:ro
       - ./infra/besu/generated/validators/lmt/key:/keys/key:ro
@@ -66,6 +68,8 @@ services:
       - --rpc-http-api=ETH,NET,WEB3,QBFT
       - --host-allowlist=localhost,127.0.0.1,besu-lmt,besu-tele2,besu-bite,besu-verifier
       - --min-gas-price=0
+      # Free-gas academic chain: allow zero-balance test signers in the tx pool.
+      - --tx-pool-enable-balance-check=false
     volumes:
       - ./infra/besu/generated/genesis.json:/config/genesis.json:ro
       - ./infra/besu/generated/validators/tele2/key:/keys/key:ro
@@ -93,6 +97,8 @@ services:
       - --rpc-http-api=ETH,NET,WEB3,QBFT
       - --host-allowlist=localhost,127.0.0.1,besu-lmt,besu-tele2,besu-bite,besu-verifier
       - --min-gas-price=0
+      # Free-gas academic chain: allow zero-balance test signers in the tx pool.
+      - --tx-pool-enable-balance-check=false
     volumes:
       - ./infra/besu/generated/genesis.json:/config/genesis.json:ro
       - ./infra/besu/generated/validators/bite/key:/keys/key:ro
@@ -120,10 +126,53 @@ services:
       - --rpc-http-api=ETH,NET,WEB3,QBFT
       - --host-allowlist=localhost,127.0.0.1,besu-lmt,besu-tele2,besu-bite,besu-verifier
       - --min-gas-price=0
+      # Free-gas academic chain: allow zero-balance test signers in the tx pool.
+      - --tx-pool-enable-balance-check=false
     volumes:
       - ./infra/besu/generated/genesis.json:/config/genesis.json:ro
       - ./infra/besu/generated/validators/verifier/key:/keys/key:ro
       - besu-verifier-data:/var/lib/besu
+
+  # One-shot deployment with isolated, locally generated test identities.
+  # Build/rebuild trusted-sender-contracts:dev separately when changing source.
+  besu-deploy:
+    image: trusted-sender-contracts:dev
+    profiles: [besu]
+    networks: [besu-lab]
+    restart: "no"
+    depends_on:
+      besu-lmt:
+        condition: service_healthy
+    environment:
+      BESU_RPC_URL: http://besu-lmt:8545
+      BESU_EXPECTED_CHAIN_ID: "13378"
+      BESU_ADMIN_KEY_FILE: /roles/admin.key
+      BESU_VERIFIER_KEY_FILE: /roles/verifier.key
+      BESU_DEPLOYMENT_FILE: /deployment/deployment.json
+    volumes:
+      - ./infra/besu/generated/roles:/roles:ro
+      - ./infra/besu/generated:/deployment:rw
+    command: [sh, -ec, "pnpm contracts:build && node packages/contracts/scripts/besu-deploy.mjs"]
+
+  # Separate live-contract test. Does not mutate the network unless explicitly run.
+  besu-contract-smoke:
+    image: trusted-sender-contracts:dev
+    profiles: [besu]
+    networks: [besu-lab]
+    restart: "no"
+    depends_on:
+      besu-lmt:
+        condition: service_healthy
+    environment:
+      BESU_RPC_URL: http://besu-lmt:8545
+      BESU_EXPECTED_CHAIN_ID: "13378"
+      BESU_ADMIN_KEY_FILE: /roles/admin.key
+      BESU_VERIFIER_KEY_FILE: /roles/verifier.key
+      BESU_DEPLOYMENT_FILE: /deployment/deployment.json
+    volumes:
+      - ./infra/besu/generated/roles:/roles:ro
+      - ./infra/besu/generated:/deployment:ro
+    command: [node, packages/contracts/scripts/besu-contract-smoke.mjs]
 
   besu-smoke:
     image: node:26.13.0-bookworm-slim
