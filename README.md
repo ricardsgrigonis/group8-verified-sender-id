@@ -3,7 +3,7 @@
 A permissioned blockchain registry proof of concept for alphanumeric SMS Sender IDs in Latvia.
 
 **Project:** University of Latvia — Blockchain for Business, Group 8  
-**Status:** M0 functional demo verified in WSL/Docker (2026-11-09); lockfile and CI validation pending
+**Status:** M0 verified in WSL/Docker; M1 QBFT consensus, PostgreSQL schema and standalone SMS policy verified (2026-11-09). Live Besu contract integration committed; runtime validation pending. GitHub Actions outcome unconfirmed.
 
 The registry records approved sender names, organisational identifiers, authorised SMS aggregators, expiration timestamps, and revocations. It does **not** verify company identity, inspect SMS content, or authenticate an aggregator's customers.
 
@@ -35,9 +35,9 @@ docker compose logs -f hardhat-node
 docker compose down
 ```
 
-**M0 verification (2026-11-09):** WSL/Docker successfully built the contracts with Solidity 0.8.38 (Shanghai), passed all 12 Mocha tests and the TypeScript check, reported a healthy Hardhat node, and deployed `SenderRegistry` using Ignition. The reported local deployment address is deliberately not a fixed configuration value. A committed, validated `pnpm-lock.yaml` and independently confirmed CI run remain outstanding.
+**M0 verification (2026-11-09):** WSL/Docker successfully built the contracts with Solidity 0.8.38 (Shanghai), passed all 12 Mocha tests and the TypeScript check, reported a healthy Hardhat node, and deployed `SenderRegistry` using Ignition. The reported local deployment address is deliberately not a fixed configuration value. The reviewed `pnpm-lock.yaml` is committed and used with `--frozen-lockfile`; a successful CI run still needs independent confirmation.
 
-The M0 local blockchain is **ephemeral**. After `docker compose down`, deleting/recreating the node or restarting it, deploy the contract again; do not assume earlier transactions or registration data survive. The four persistent QBFT Besu validators and PostgreSQL are future M1 components.
+The M0 local blockchain is **ephemeral**. After `docker compose down`, deleting/recreating the node or restarting it, deploy the contract again; do not assume earlier transactions or registration data survive. The four-validator QBFT lab and persistent PostgreSQL database are available as optional M1 Compose overlays.
 
 The first image build requires internet access to retrieve the Node image, npm packages and Solidity compiler. The committed `pnpm-lock.yaml` is used with `--frozen-lockfile` by Docker and CI; dependency changes require an explicitly reviewed lockfile update. The reported WSL Docker build and tests passed with the lockfile, while a successful CI run still needs confirmation. To change the host RPC port, copy `.env.example` to `.env` and set `HARDHAT_RPC_PORT` (for example `18545`); the service still listens on port 8545 inside Docker. Read [docs/docker-setup.md](docs/docker-setup.md) for troubleshooting and later milestones.
 
