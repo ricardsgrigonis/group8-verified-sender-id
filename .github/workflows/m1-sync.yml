@@ -26,6 +26,7 @@ jobs:
           node --check apps/sms-gateway/server.mjs
           node --check apps/sms-gateway/seed-fixture.mjs
           node --check apps/sms-gateway/smoke.mjs
+          node --check apps/sms-gateway/revocation-smoke.mjs
           node --check apps/sms-gateway/gateway.test.mjs
           bash -n scripts/besu-init.sh scripts/db-init.sh scripts/besu-roles-init.sh
       - name: Generate disposable local validator and database identities
@@ -81,6 +82,13 @@ jobs:
             -f compose.yaml -f compose.besu.yaml \
             -f compose.postgres.yaml -f compose.sync.yaml \
             --profile besu --profile db --profile sync run --rm sync-db-smoke
+      - name: Verify SQL constraint failure rolls back event log and cursor
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml \
+            --profile besu --profile db --profile sync --profile api \
+            run --rm db-rollback-smoke
       - name: Test gateway credentials and policy without external services
         run: |
           docker run --rm --network none trusted-sender-contracts:dev \
@@ -106,6 +114,42 @@ jobs:
             -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml \
             --profile besu --profile db --profile sync --profile api \
             run --rm api-smoke
+      - name: Prepare a separate active sender for revocation propagation
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml \
+            --profile besu --profile db --profile sync --profile api \
+            run --rm api-revocation-smoke prepare
+      - name: Freeze only the Tele2 operator snapshot
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml \
+            --profile besu --profile db --profile sync --profile api \
+            stop sync-tele2
+      - name: Revoke on real Besu and verify stale Tele2 fails closed
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml \
+            --profile besu --profile db --profile sync --profile api \
+            run --rm api-revocation-smoke revoke
+      - name: Resume Tele2 from its persisted checkpoint
+        if: always()
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml \
+            --profile besu --profile db --profile sync --profile api \
+            start sync-tele2
+      - name: Verify Tele2 eventually blocks the revoked sender
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml \
+            --profile besu --profile db --profile sync --profile api \
+            run --rm api-revocation-smoke recover
       - name: Show service logs if verification fails
         if: failure()
         run: |
