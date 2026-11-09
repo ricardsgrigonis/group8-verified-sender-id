@@ -63,11 +63,18 @@ network uses independent, untracked admin and verifier signing keys:
 # Reapply zero-fee transaction-pool flags to existing nodes; preserves volumes.
 docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml --profile besu up -d --wait besu-lmt besu-tele2 besu-bite besu-verifier
 bash scripts/besu-roles-init.sh
+# On ordinary networks; see docs/besu-contract-deploy.md for corporate CA builds:
 docker compose build hardhat-node
 docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml --profile besu run --rm besu-deploy
 docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml --profile besu run --rm besu-contract-smoke
 docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml --profile besu run --rm besu-projection-smoke
 ```
+
+The shared Docker image compiles the Solidity contract during **image build**, so
+the one-shot Besu tasks no longer fetch compiler metadata at runtime. When
+running behind a corporate HTTPS inspection CA, build with the optional
+`work_ca` BuildKit secret described in [docs/besu-contract-deploy.md](docs/besu-contract-deploy.md)
+instead of disabling TLS verification.
 
 The deployer verifies the chain ID and persists the live Besu contract address,
 transaction hash and public role addresses in a local gitignored
