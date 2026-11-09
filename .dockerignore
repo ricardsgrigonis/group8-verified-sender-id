@@ -1,3 +1,4 @@
+# Files never needed for application image builds; avoid secret/key disclosure.
 .git
 .github
 .env
@@ -5,7 +6,6 @@
 !.env.example
 **/.env
 **/.env.*
-!**/.env.example
 node_modules
 **/node_modules
 **/artifacts
@@ -21,6 +21,10 @@ node_modules
 # Local Docker diagnostic output
 docker-build*.log
 
-# Locally generated QBFT genesis and private validator identities
-infra/besu/generated/
+# One-time QBFT genesis, validator signing keys, API tokens, and role keys.
+# Exclude the directory itself (before BuildKit attempts to traverse
+# inaccessible 0700 files on GitHub-hosted runners). No nested exception for
+# **/.env.example: it can force traversal back into excluded paths.
+infra/besu/generated
+infra/besu/generated/**
 .env.besu
