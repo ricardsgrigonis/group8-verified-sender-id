@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # only trusted milestone/m1 pushes; needed for a review-only candidate branch
 
 jobs:
   isolated-nest-build:
@@ -56,3 +56,22 @@ jobs:
           path: integrations/nest-api/pnpm-lock.yaml
           if-no-files-found: ignore
           retention-days: 14
+
+      - name: Publish generated lockfile to isolated review branch
+        if: github.ref == 'refs/heads/milestone/m1'
+        run: |
+          if git ls-files --error-unmatch integrations/nest-api/pnpm-lock.yaml >/dev/null 2>&1; then
+            echo "Nest lockfile already tracked; no candidate branch needed."
+            exit 0
+          fi
+          test -s integrations/nest-api/pnpm-lock.yaml
+          grep -Fq "'@nestjs/common@12.4.0':" integrations/nest-api/pnpm-lock.yaml
+          grep -Fq "'pg@8.23.1':" integrations/nest-api/pnpm-lock.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          branch="feature/m1-reviewed-nest-lock-${GITHUB_RUN_ID}"
+          git switch -c "$branch"
+          git add integrations/nest-api/pnpm-lock.yaml
+          git commit -m "build: record generated NestJS dependency lockfile for review"
+          git push origin "$branch"
+          echo "Lockfile candidate available on branch $branch; do not merge automatically."
