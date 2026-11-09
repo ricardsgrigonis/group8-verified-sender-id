@@ -37,6 +37,21 @@ services:
       - -ec
       - pnpm contracts:build && pnpm contracts:test && pnpm --dir packages/contracts exec tsc --noEmit
 
+  # Standalone M1 SMS policy tests and TypeScript check: no RPC or database required.
+  policy-tests:
+    <<: *contracts-image
+    profiles: [test]
+    command:
+      - sh
+      - -ec
+      - pnpm policy:typecheck && pnpm policy:test
+
+  # M1 synthetic SMS walkthrough using independent operator snapshots.
+  policy-demo:
+    <<: *contracts-image
+    profiles: [tools]
+    command: [pnpm, "policy:demo"]
+
   # Explicit one-off deployment to the running local node.
   contract-deploy:
     <<: *contracts-image

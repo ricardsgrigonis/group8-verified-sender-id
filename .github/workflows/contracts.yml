@@ -33,6 +33,12 @@ jobs:
         run: pnpm contracts:test
       - name: Type-check contract tooling
         run: pnpm --dir packages/contracts exec tsc --noEmit
+      - name: Type-check SMS policy
+        run: pnpm policy:typecheck
+      - name: Test local SMS policy
+        run: pnpm policy:test
+      - name: Demonstrate operator snapshot propagation
+        run: pnpm policy:demo
 
   docker-compose-smoke:
     runs-on: ubuntu-latest
@@ -45,6 +51,10 @@ jobs:
         run: docker compose build hardhat-node contract-tests contract-deploy
       - name: Compile and test inside Docker
         run: docker compose run --rm contract-tests
+      - name: Check SMS policy inside Docker
+        run: docker compose run --rm policy-tests
+      - name: Run SMS walkthrough inside Docker
+        run: docker compose run --rm policy-demo
       - name: Start Hardhat development node
         run: docker compose up -d --wait hardhat-node
       - name: Deploy registry to the running node
@@ -55,3 +65,187 @@ jobs:
       - name: Stop containers
         if: always()
         run: docker compose down --remove-orphans
+
+  besu-qbft-smoke:
+    # M1 only: keep the stable M0 main branch on its existing test matrix.
+    if: github.ref == 'refs/heads/milestone/m1' || (github.event_name == 'pull_request' && github.base_ref == 'milestone/m1')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Check Besu setup scripts
+        run: |
+          bash -n scripts/besu-init.sh
+          bash -n scripts/besu-roles-init.sh
+          node --check scripts/besu-smoke.mjs
+          node --check packages/contracts/scripts/besu-deploy.mjs
+          node --check packages/contracts/scripts/besu-contract-smoke.mjs
+          node --check packages/contracts/scripts/besu-projection-smoke.mjs
+      - name: Generate local QBFT genesis and validator keys
+        run: bash scripts/besu-init.sh
+      - name: Validate combined Compose configuration
+        run: docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml config --quiet
+      - name: Start the four QBFT validators
+        run: |
+          docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml \
+            --profile besu up -d --wait \
+            besu-lmt besu-tele2 besu-bite besu-verifier
+      - name: Verify validator set, P2P and growing common chain
+        run: |
+          docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml \
+            --profile besu run --rm besu-smoke
+      - name: Create local Besu admin and verifier signing identities
+        run: bash scripts/besu-roles-init.sh
+      - name: Build contract tool image
+        run: docker compose build hardhat-node
+      - name: Deploy SenderRegistry through signed Besu transaction
+        run: |
+          docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml \
+            --profile besu run --rm besu-deploy
+      - name: Verify contract lifecycle on real Besu QBFT
+        run: |
+          docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml \
+            --profile besu run --rm besu-contract-smoke
+      - name: Replay live chain events into per-operator snapshots
+        run: |
+          docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml \
+            --profile besu run --rm besu-projection-smoke
+      - name: Show validator logs on failure
+        if: failure()
+        run: |
+          docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml \
+            logs --no-color --tail=160 besu-lmt besu-tele2 besu-bite besu-verifier
+      - name: Stop validators
+        if: always()
+        run: |
+          if [ -f .env.besu ]; then
+            docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml \
+              down --remove-orphans
+          fi
+
+  besu-postgres-sync-smoke:
+    # Separate M1 integration check; never assumes mocked logs prove DB state.
+    if: github.ref == 'refs/heads/milestone/m1' || (github.event_name == 'pull_request' && github.base_ref == 'milestone/m1')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Validate sync sources
+        run: |
+          node --check packages/contracts/scripts/besu-db-sync.mjs
+          node --check packages/contracts/scripts/besu-db-sync-smoke.mjs
+          bash -n scripts/besu-init.sh
+          bash -n scripts/besu-roles-init.sh
+          bash -n scripts/db-init.sh
+      - name: Create local network identities and database credentials
+        run: |
+          bash scripts/besu-init.sh
+          bash scripts/besu-roles-init.sh
+          bash scripts/db-init.sh
+      - name: Validate combined integration Compose
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml -f compose.postgres.yaml -f compose.sync.yaml config --quiet
+      - name: Build contract and PostgreSQL worker images
+        run: |
+          docker compose build hardhat-node
+          docker build -f infra/docker/sync.Dockerfile -t trusted-sender-sync:dev .
+      - name: Start Besu consortium and PostgreSQL
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml -f compose.postgres.yaml -f compose.sync.yaml \
+            --profile besu --profile db --profile sync \
+            up -d --wait besu-lmt besu-tele2 besu-bite besu-verifier postgres
+      - name: Check QBFT and deploy live sender registry
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml -f compose.postgres.yaml -f compose.sync.yaml \
+            --profile besu --profile db --profile sync run --rm besu-smoke
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml -f compose.postgres.yaml -f compose.sync.yaml \
+            --profile besu --profile db --profile sync run --rm besu-deploy
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml -f compose.postgres.yaml -f compose.sync.yaml \
+            --profile besu --profile db --profile sync run --rm besu-contract-smoke
+      - name: Apply versioned sync migration to persistent-capable DB
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml -f compose.postgres.yaml -f compose.sync.yaml \
+            --profile besu --profile db --profile sync run --rm db-migrate-sync
+      - name: Catch up three independent operator cursors
+        run: |
+          for service in sync-lmt sync-tele2 sync-bite; do
+            docker compose --env-file .env.besu --env-file .env.db \
+              -f compose.yaml -f compose.besu.yaml -f compose.postgres.yaml -f compose.sync.yaml \
+              --profile besu --profile db --profile sync \
+              run --rm -e SYNC_ONCE=1 "$service"
+          done
+      - name: Verify committed PostgreSQL projections against Besu
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml -f compose.postgres.yaml -f compose.sync.yaml \
+            --profile besu --profile db --profile sync run --rm sync-db-smoke
+      - name: Verify restart-safe cursor resume without duplicate logs
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml -f compose.postgres.yaml -f compose.sync.yaml \
+            --profile besu --profile db --profile sync \
+            run --rm -e SYNC_ONCE=1 sync-lmt
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml -f compose.postgres.yaml -f compose.sync.yaml \
+            --profile besu --profile db --profile sync run --rm sync-db-smoke
+      - name: Show integration logs on failure
+        if: failure()
+        run: |
+          if [ -f .env.besu ] && [ -f .env.db ]; then
+            docker compose --env-file .env.besu --env-file .env.db \
+              -f compose.yaml -f compose.besu.yaml -f compose.postgres.yaml -f compose.sync.yaml \
+              logs --no-color --tail=120 besu-lmt besu-tele2 besu-bite besu-verifier postgres sync-lmt sync-tele2 sync-bite
+          fi
+      - name: Stop isolated CI network
+        if: always()
+        run: |
+          if [ -f .env.besu ] && [ -f .env.db ]; then
+            docker compose --env-file .env.besu --env-file .env.db \
+              -f compose.yaml -f compose.besu.yaml -f compose.postgres.yaml -f compose.sync.yaml \
+              down --remove-orphans
+          fi
+
+  postgres-schema-smoke:
+    # PostgreSQL schema is M1-only until the full application migration is accepted.
+    if: github.ref == 'refs/heads/milestone/m1' || (github.event_name == 'pull_request' && github.base_ref == 'milestone/m1')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Check local DB setup script syntax
+        run: bash -n scripts/db-init.sh
+      - name: Create development DB credentials
+        run: bash scripts/db-init.sh
+      - name: Validate combined DB Compose configuration
+        run: docker compose --env-file .env.db -f compose.yaml -f compose.postgres.yaml config --quiet
+      - name: Start PostgreSQL
+        run: |
+          docker compose --env-file .env.db -f compose.yaml -f compose.postgres.yaml \
+            --profile db up -d --wait postgres
+      - name: Verify initial SQL schema and grants
+        run: |
+          docker compose --env-file .env.db -f compose.yaml -f compose.postgres.yaml \
+            --profile db run --rm db-smoke
+      - name: Show DB logs on failure
+        if: failure()
+        run: |
+          if [ -f .env.db ]; then
+            docker compose --env-file .env.db -f compose.yaml -f compose.postgres.yaml \
+              logs --no-color --tail=100 postgres
+          fi
+      - name: Stop database
+        if: always()
+        run: |
+          if [ -f .env.db ]; then
+            docker compose --env-file .env.db -f compose.yaml -f compose.postgres.yaml \
+              down --remove-orphans
+          fi

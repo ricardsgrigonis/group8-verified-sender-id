@@ -1,0 +1,204 @@
+name: M1 Besu PostgreSQL integration
+
+on:
+  push:
+    branches: ['milestone/m1']
+  pull_request:
+    branches: ['milestone/m1']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-registry-postgres-sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+      - name: Check worker script syntax
+        run: |
+          node --check packages/contracts/scripts/besu-db-sync.mjs
+          node --check packages/contracts/scripts/besu-db-sync-smoke.mjs
+          node --check apps/sms-gateway/gateway.mjs
+          node --check apps/sms-gateway/postgres.mjs
+          node --check apps/sms-gateway/server.mjs
+          node --check apps/sms-gateway/chain-ethers.mjs
+          node --check apps/sms-gateway/seed-fixture.mjs
+          node --check apps/sms-gateway/smoke.mjs
+          node --check apps/sms-gateway/revocation-smoke.mjs
+          node --check apps/sms-gateway/gateway.test.mjs
+          node --check apps/sms-gateway/http.mjs
+          node --check apps/sms-gateway/http.test.mjs
+          bash -n scripts/besu-init.sh scripts/db-init.sh scripts/besu-roles-init.sh scripts/api-fixture-init.sh
+      - name: Generate disposable local validator and database identities
+        run: |
+          bash scripts/besu-init.sh
+          bash scripts/db-init.sh
+          bash scripts/besu-roles-init.sh
+      - name: Check integrated Docker configuration
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml config --quiet
+      - name: Build local tools and sync images
+        run: |
+          docker compose build hardhat-node
+          docker buildx build --load \
+            -f infra/docker/sync.Dockerfile -t trusted-sender-sync:dev .
+      - name: Verify fixture ethers resolution inside built Docker image
+        run: |
+          docker run --rm --network none trusted-sender-sync:dev \
+            node --input-type=module -e 'import("./apps/sms-gateway/chain-ethers.mjs").then(m => { if (!m.version.startsWith("6.")) throw new Error("Unexpected ethers version"); console.log("PASS: fixture ethers resolves from contracts workspace"); })'
+      - name: Start real Besu and persistent PostgreSQL
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml \
+            --profile besu --profile db --profile sync up -d --wait \
+            besu-lmt besu-tele2 besu-bite besu-verifier postgres
+      - name: Deploy live Besu registry and write real synthetic events
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml \
+            --profile besu --profile db --profile sync run --rm besu-deploy
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml \
+            --profile besu --profile db --profile sync run --rm besu-contract-smoke
+      - name: Ensure migration 002 also works on an initialized database
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml \
+            --profile besu --profile db --profile sync run --rm db-migrate-sync
+      - name: Persist chain state to all three independent operator snapshots
+        run: |
+          for operator in sync-lmt sync-tele2 sync-bite; do
+            docker compose --env-file .env.besu --env-file .env.db \
+              -f compose.yaml -f compose.besu.yaml \
+              -f compose.postgres.yaml -f compose.sync.yaml \
+              --profile besu --profile db --profile sync \
+              run --rm -e SYNC_ONCE=1 "$operator"
+          done
+      - name: Verify persisted cursors and registry rows agree with live chain
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml \
+            --profile besu --profile db --profile sync run --rm sync-db-smoke
+      - name: Verify SQL constraint failure rolls back event log and cursor
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml \
+            --profile besu --profile db --profile sync --profile api \
+            run --rm db-rollback-smoke
+      - name: Test gateway credentials and policy without external services
+        run: |
+          docker run --rm --network none trusted-sender-contracts:dev \
+            node --experimental-strip-types --test apps/sms-gateway/*.test.mjs
+      - name: Prepare isolated API fixture directory without validator mounts
+        run: bash scripts/api-fixture-init.sh
+      - name: Seed active real Besu Sender ID and off-chain client accounts
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml \
+            --profile besu --profile db --profile sync --profile api \
+            run --rm api-fixture-seed
+      - name: Start three operator workers and SMS HTTP API
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml \
+            --profile besu --profile db --profile sync --profile api \
+            up -d --wait sync-lmt sync-tele2 sync-bite sms-api
+      - name: Check locally authenticated aggregator/client SMS cases
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml \
+            --profile besu --profile db --profile sync --profile api \
+            run --rm api-smoke
+      - name: Require committed reviewed frozen NestJS lockfile (release gate)
+        run: |
+          git ls-files --error-unmatch integrations/nest-api/pnpm-lock.yaml
+          test -s integrations/nest-api/pnpm-lock.yaml
+      - name: Build the pinned NestJS API with a bounded pg pool
+        run: |
+          docker buildx build --load \
+            -f infra/docker/nest-api.Dockerfile \
+            -t trusted-sender-nest:dev .
+      - name: Run NestJS readiness and live operator admission parity
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml \
+            -f compose.api.yaml -f compose.nest.yaml \
+            --profile besu --profile db --profile sync --profile api --profile nest \
+            up -d --wait sms-api-nest
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml \
+            -f compose.api.yaml -f compose.nest.yaml \
+            --profile besu --profile db --profile sync --profile api --profile nest \
+            run --rm nest-api-smoke
+      - name: Prepare a separate active sender for revocation propagation
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml \
+            --profile besu --profile db --profile sync --profile api \
+            run --rm api-revocation-smoke prepare
+      - name: Freeze only the Tele2 operator snapshot
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml \
+            --profile besu --profile db --profile sync --profile api \
+            stop sync-tele2
+      - name: Revoke on real Besu and verify stale Tele2 fails closed
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml \
+            --profile besu --profile db --profile sync --profile api \
+            run --rm api-revocation-smoke revoke
+      - name: Resume Tele2 from its persisted checkpoint
+        if: always()
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml \
+            --profile besu --profile db --profile sync --profile api \
+            start sync-tele2
+      - name: Verify Tele2 eventually blocks the revoked sender
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml \
+            --profile besu --profile db --profile sync --profile api \
+            run --rm api-revocation-smoke recover
+      - name: Show service logs if verification fails
+        if: failure()
+        run: |
+          if [ -f .env.besu ] && [ -f .env.db ]; then
+            docker compose --env-file .env.besu --env-file .env.db \
+              -f compose.yaml -f compose.besu.yaml \
+              -f compose.postgres.yaml -f compose.sync.yaml \
+              -f compose.api.yaml -f compose.nest.yaml \
+              --profile besu --profile db --profile sync --profile api --profile nest \
+              logs --no-color --tail=120
+          fi
+      - name: Stop test containers
+        if: always()
+        run: |
+          if [ -f .env.besu ] && [ -f .env.db ]; then
+            docker compose --env-file .env.besu --env-file .env.db \
+              -f compose.yaml -f compose.besu.yaml \
+              -f compose.postgres.yaml -f compose.sync.yaml \
+            -f compose.api.yaml -f compose.nest.yaml down
+          fi
