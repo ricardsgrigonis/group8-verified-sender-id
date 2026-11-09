@@ -79,7 +79,7 @@ docker compose --env-file .env.besu --env-file .env.db \
 docker compose --env-file .env.besu --env-file .env.db \
   -f compose.yaml -f compose.besu.yaml \
   -f compose.postgres.yaml -f compose.sync.yaml \
-  --profile sync run --rm db-migrate-sync
+  --profile besu --profile db --profile sync run --rm db-migrate-sync
 ```
 
 Successful migration output should include `CREATE TABLE`, `CREATE FUNCTION`
@@ -100,7 +100,7 @@ A failed batch never advances the committed cursor.
 docker compose --env-file .env.besu --env-file .env.db \
   -f compose.yaml -f compose.besu.yaml \
   -f compose.postgres.yaml -f compose.sync.yaml \
-  --profile sync up -d --wait sync-lmt sync-tele2 sync-bite
+  --profile besu --profile db --profile sync up -d --wait sync-lmt sync-tele2 sync-bite
 ```
 
 Each worker polls the Besu RPC over the Docker network, checks the configured
@@ -129,7 +129,7 @@ Run the live database/RPC smoke after the three workers are running:
 docker compose --env-file .env.besu --env-file .env.db \
   -f compose.yaml -f compose.besu.yaml \
   -f compose.postgres.yaml -f compose.sync.yaml \
-  --profile sync run --rm sync-db-smoke
+  --profile besu --profile db --profile sync run --rm sync-db-smoke
 ```
 
 The checker waits for each operator to commit historical registration, route
@@ -157,7 +157,7 @@ Tele2:
 docker compose --env-file .env.besu --env-file .env.db \
   -f compose.yaml -f compose.besu.yaml \
   -f compose.postgres.yaml -f compose.sync.yaml \
-  --profile sync up -d --wait sync-tele2
+  --profile besu --profile db --profile sync up -d --wait sync-tele2
 ```
 
 The Tele2 worker should resume at the saved cursor + 1, not rescan from zero
