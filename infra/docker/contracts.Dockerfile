@@ -25,6 +25,7 @@ RUN test -w /workspace
 RUN --mount=type=secret,id=work_ca,required=false,mode=0444 \
     if [ -s /run/secrets/work_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/work_ca; fi; \
     pnpm install --frozen-lockfile && pnpm contracts:build && \
-    test -s packages/contracts/artifacts/contracts/SenderRegistry.sol/SenderRegistry.json
+    test -s packages/contracts/artifacts/contracts/SenderRegistry.sol/SenderRegistry.json && \
+    node --input-type=module -e "import('./apps/sms-gateway/chain-ethers.mjs').then(m => { if (!m.version.startsWith('6.')) throw new Error('Unexpected ethers version'); })"
 
 CMD ["pnpm", "contracts:test"]
