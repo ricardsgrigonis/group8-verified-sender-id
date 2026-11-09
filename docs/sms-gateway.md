@@ -163,6 +163,63 @@ For offline policy/credential tests (no Docker, network or database needed):
 node --experimental-strip-types --test apps/sms-gateway/gateway.test.mjs
 ```
 
+## 5. Live revocation, propagation delay, stale-cache and recovery
+
+This is a **separate** synthetic Sender ID from the active sender used in the
+regular `api-smoke`. Running the revocation test does not revoke the main
+working SMS fixture. It uses the same locally generated test identities and
+is designed to demonstrate the presentation's asynchronous operator behavior.
+
+**Only after `api-smoke` passes**, run these from WSL:
+
+```bash
+DC=(docker compose --env-file .env.besu --env-file .env.db \
+  -f compose.yaml -f compose.besu.yaml \
+  -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml \
+  --profile besu --profile db --profile sync --profile api)
+
+# Register a separate ACTIVE R8... Sender ID on real Besu. Wait until all
+# three operators independently answer ALLOW for the granted client.
+"${DC[@]}" run --rm api-revocation-smoke prepare
+
+# Freeze ONLY Tele2's local registry view; LMT and Bite keep synchronising.
+"${DC[@]}" stop sync-tele2
+
+# Real on-chain revocation:
+# - LMT and Bite must eventually BLOCK / SENDER_REVOKED.
+# - Stopped Tele2 briefly ALLOWs on its old snapshot.
+# - After the freshness timeout, stopped Tele2 BLOCKs / SNAPSHOT_STALE.
+"${DC[@]}" run --rm api-revocation-smoke revoke
+
+# Restart only Tele2 and verify it catches up from its persisted block and
+# switches to BLOCK / SENDER_REVOKED.
+"${DC[@]}" start sync-tele2
+"${DC[@]}" run --rm api-revocation-smoke recover
+```
+
+The stale-cache phase takes at least the remaining freshness period (normally
+**up to 60 seconds**). The `revoke` phase requires Tele2's cache to be
+fresh when stopped, so run it immediately after `stop sync-tele2`.
+If it fails before the revocation transaction because Tele2 was already
+stale, restart/catch up Tele2, then stop it again; **do not regenerate**
+validator state or credentials.
+
+If `revoke` fails after a successful on-chain revocation, do not blindly run
+it again. Its local `revocation-test.json` records the irreversible test
+transaction. Inspect logs and recovery instead. All files stay in the
+gitignored development fixture directory.
+
+Successful output is:
+
+```text
+PASS: separate active revocation-test sender ... authorised on all three operator caches.
+PASS: actual chain revocation propagated to two operators; stopped Tele2 eventually failed closed.
+PASS: stopped operator recovered its persisted cursor and rejects revoked Sender ID.
+```
+
+This checks actual **temporal divergence and fail-closed caching**, not
+synchronous cross-operator revocation or real telecom SMS delivery.
+
 ## Limits / next steps
 
 - **Transport:** this is a working dependency-free Node HTTP adapter; the
