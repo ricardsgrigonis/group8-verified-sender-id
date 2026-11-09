@@ -3,9 +3,19 @@
 A permissioned blockchain registry proof of concept for alphanumeric SMS Sender IDs in Latvia.
 
 **Project:** University of Latvia — Blockchain for Business, Group 8  
-**Status:** M0 verified in WSL/Docker; M1 QBFT consensus, PostgreSQL schema and standalone SMS policy verified (2026-11-09). Live Besu contract integration committed; runtime validation pending. GitHub Actions outcome unconfirmed.
+**Status (2026-11-09):** M0 verified. M1 live Besu QBFT registry, persistent PostgreSQL operator synchronization, simulated independent aggregator/customer SMS authorization, database rollback and revocation/stale-cache recovery **all passed in WSL Docker**. M1 remains **open** pending NestJS frozen-lock integration and verified full CI.
 
 The registry records approved sender names, organisational identifiers, authorised SMS aggregators, expiration timestamps, and revocations. It does **not** verify company identity, inspect SMS content, or authenticate an aggregator's customers.
+
+## M1 reviewer quick links
+
+- **[M1 acceptance tests and business interpretation](docs/m1-acceptance-and-business-guide.md)** — canonical ordered commands, exact `PASS` conditions, negative cases, failure handling, release checklist, and **why each check matters to a business**.
+- [NestJS and pooled PostgreSQL migration](docs/nest-migration.md) — parallel service, separate dependency lockfile, non-destructive testing and remaining release gates.
+- [Roadmap and evidence status](docs/roadmap.md) — verified M1 slices versus unverified code.
+
+Do not equate a healthy container with full acceptance. The real operator
+networks, customer onboarding, KYB and SMS providers are **simulated**;
+the prototype makes no production security or delivery guarantee.
 
 ## Requirements for native development
 
@@ -51,7 +61,7 @@ docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml --profi
 docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml --profile besu run --rm besu-smoke
 ```
 
-The development RPC endpoint is `http://127.0.0.1:18545`. The four nodes represent hypothetical LMT, Tele2, Bite and independent verifier validators. The live Besu contract deployment scripts are included as a separate, still-to-be-verified M1 task; the NestJS backend and integrated SMS checks remain to be implemented. For setup, diagnostics, restart semantics and security limitations, see [docs/besu-qbft.md](docs/besu-qbft.md).
+The development RPC endpoint is `http://127.0.0.1:18545`. The four nodes represent hypothetical LMT, Tele2, Bite and independent verifier validators. The live Besu contract and end-to-end local SMS integration have since passed in WSL Docker. A parallel NestJS candidate is being prepared; its frozen dependency lock and final acceptance are still pending. For setup, diagnostics, restart semantics and security limitations, see [docs/besu-qbft.md](docs/besu-qbft.md).
 
 ## M1: deploying the registry to live Besu (development)
 
@@ -78,8 +88,7 @@ transaction hash and public role addresses in a local gitignored
 `infra/besu/generated/deployment.json`. The contract smoke test sends real
 transactions for registration, aggregator permission and revocation, with
 negative role/duplicate tests. The separate projection smoke reads real Besu
-events and reconstructs independent in-memory operator registry snapshots. These tasks have been implemented but still
-require real Docker validation. See [docs/besu-contract-deploy.md](docs/besu-contract-deploy.md)
+events and reconstructs independent in-memory operator registry snapshots. These tasks have now passed real Besu Docker validation in WSL. See [docs/besu-contract-deploy.md](docs/besu-contract-deploy.md)
 for secure handling, failures and restart behaviour.
 
 ## M1: live Besu → durable PostgreSQL operator snapshots (development)
