@@ -16,6 +16,8 @@ DECLARE
   test_key TEXT := '0x' || repeat('f', 64);
   test_org TEXT := '0x' || repeat('e', 64);
   captured_constraint_failure BOOLEAN := false;
+  failed_table TEXT;
+  failed_constraint TEXT;
 BEGIN
   -- A separate worker may be running. Lock THIS operator first to construct
   -- the simulated next scan against its current stable cursor.
@@ -83,6 +85,14 @@ BEGIN
     -- status. The exception block rolls back the entire nested transaction.
     PERFORM apply_operator_registry_scan(payload);
   EXCEPTION WHEN check_violation THEN
+    GET STACKED DIAGNOSTICS failed_table = TABLE_NAME,
+      failed_constraint = CONSTRAINT_NAME;
+    -- A failure in an earlier log INSERT would not prove atomic rollback
+    -- after writing an audit event; require the LATER registry status check.
+    IF failed_table IS DISTINCT FROM 'operator_registry'
+       OR failed_constraint NOT LIKE '%status%' THEN
+      RAISE EXCEPTION 'Wrong fault injection: %.%', failed_table, failed_constraint;
+    END IF;
     captured_constraint_failure := true;
   END;
 
