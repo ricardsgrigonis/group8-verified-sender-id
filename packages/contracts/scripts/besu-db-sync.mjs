@@ -127,9 +127,9 @@ async function loadState(registryAddress) {
   return state;
 }
 
-async function scanOne(provider, iface, registryAddress, state) {
+async function scanOne(provider, iface, registryAddress, state, targetBlock = null) {
   const fromBlock = state.lastScannedBlock + 1;
-  const height = await provider.getBlockNumber();
+  const height = targetBlock === null ? await provider.getBlockNumber() : targetBlock;
   if (fromBlock > height) return null;
 
   if (state.lastScannedBlock >= 0) {
@@ -202,14 +202,17 @@ async function main() {
 
   console.log(`[${OPERATOR}] starting Besu → PostgreSQL sync: chain ${CHAIN}, contract ${registryAddress}`);
   let state = await loadState(registryAddress);
+  // One-shot mode catches up to a fixed starting head. If it only processed
+  // one 500-block batch, a long-running chain could never pass the smoke test.
+  const fixedTarget = ONCE ? await provider.getBlockNumber() : null;
   let stopped = false;
   process.once("SIGTERM", () => { stopped = true; });
   process.once("SIGINT", () => { stopped = true; });
-  do {
-    const next = await scanOne(provider, iface, registryAddress, state);
+  while (!stopped && (fixedTarget === null || state.lastScannedBlock < fixedTarget)) {
+    const next = await scanOne(provider, iface, registryAddress, state, fixedTarget);
     if (next) state = next;
     if (!ONCE && !stopped) await sleep(next ? 100 : INTERVAL_MS);
-  } while (!ONCE && !stopped);
+  }
   console.log(`[${OPERATOR}] stopped at committed block ${state.lastScannedBlock}`);
 }
 
