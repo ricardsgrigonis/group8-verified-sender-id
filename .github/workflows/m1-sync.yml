@@ -24,6 +24,7 @@ jobs:
           node --check apps/sms-gateway/gateway.mjs
           node --check apps/sms-gateway/postgres.mjs
           node --check apps/sms-gateway/server.mjs
+          node --check apps/sms-gateway/chain-ethers.mjs
           node --check apps/sms-gateway/seed-fixture.mjs
           node --check apps/sms-gateway/smoke.mjs
           node --check apps/sms-gateway/revocation-smoke.mjs
@@ -46,6 +47,10 @@ jobs:
           docker compose build hardhat-node
           docker buildx build --load \
             -f infra/docker/sync.Dockerfile -t trusted-sender-sync:dev .
+      - name: Verify fixture ethers resolution inside built Docker image
+        run: |
+          docker run --rm --network none trusted-sender-sync:dev \
+            node --input-type=module -e 'import("./apps/sms-gateway/chain-ethers.mjs").then(m => { if (!m.version.startsWith("6.")) throw new Error("Unexpected ethers version"); console.log("PASS: fixture ethers resolves from contracts workspace"); })'
       - name: Start real Besu and persistent PostgreSQL
         run: |
           docker compose --env-file .env.besu --env-file .env.db \
