@@ -33,10 +33,13 @@ export function validateCredentialConfig(input) {
       return { id: row.id.toLowerCase(), digest: Buffer.from(row.sha256, "hex") };
     });
   };
-  return {
-    aggregators: validateGroup(input.aggregators, AGGREGATOR_ID, "aggregator"),
-    clients: validateGroup(input.clients, CLIENT_ID, "client"),
-  };
+  const aggregators = validateGroup(input.aggregators, AGGREGATOR_ID, "aggregator");
+  const clients = validateGroup(input.clients, CLIENT_ID, "client");
+  const aggregatorHashes = new Set(aggregators.map((entry) => entry.digest.toString("hex")));
+  if (clients.some((entry) => aggregatorHashes.has(entry.digest.toString("hex")))) {
+    throw new Error("One bearer credential must never authenticate both identity types");
+  }
+  return { aggregators, clients };
 }
 
 export function bearerToken(header) {
