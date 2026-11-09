@@ -58,6 +58,7 @@ The development RPC endpoint is `http://127.0.0.1:18545`. The four nodes represe
 The M1 development branch also includes a **standalone, deterministic SMS policy** and an **event-to-operator snapshot projection**. These checks do not require a running blockchain, SMS provider, NestJS API or database:
 
 ```bash
+docker compose build hardhat-node
 docker compose run --rm policy-tests
 docker compose run --rm policy-demo
 ```
