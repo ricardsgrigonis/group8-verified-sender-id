@@ -82,7 +82,9 @@ jobs:
             -f compose.postgres.yaml -f compose.sync.yaml \
             --profile besu --profile db --profile sync run --rm sync-db-smoke
       - name: Test gateway credentials and policy without external services
-        run: node --experimental-strip-types --test apps/sms-gateway/gateway.test.mjs
+        run: |
+          docker run --rm --network none trusted-sender-contracts:dev \
+            node --experimental-strip-types --test apps/sms-gateway/gateway.test.mjs
       - name: Seed active real Besu Sender ID and off-chain client accounts
         run: |
           docker compose --env-file .env.besu --env-file .env.db \
