@@ -48,7 +48,7 @@ async function observedRows() {
                          WHERE r.operator_id = d.operator_id AND r.status = 'REVOKED'),
         'snapshotRows', (SELECT count(*) FROM operator_registry r
                          WHERE r.operator_id = d.operator_id),
-        'jsonRows', jsonb_object_length(s.registrations_by_key)
+        'jsonRows', (SELECT count(*) FROM jsonb_object_keys(s.registrations_by_key))
       ) ORDER BY d.operator_id), '[]'::jsonb)
     FROM operator_directory d
     LEFT JOIN operator_scan_cursors c USING (operator_id)
