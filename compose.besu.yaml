@@ -174,6 +174,23 @@ services:
       - ./infra/besu/generated:/deployment:ro
     command: [sh, -ec, "pnpm contracts:build && node packages/contracts/scripts/besu-contract-smoke.mjs"]
 
+  # Read-only verification of real registry logs using the local snapshot reducer.
+  besu-projection-smoke:
+    image: trusted-sender-contracts:dev
+    profiles: [besu]
+    networks: [besu-lab]
+    restart: "no"
+    depends_on:
+      besu-lmt:
+        condition: service_healthy
+    environment:
+      BESU_RPC_URL: http://besu-lmt:8545
+      BESU_EXPECTED_CHAIN_ID: "13378"
+      BESU_DEPLOYMENT_FILE: /deployment/deployment.json
+    volumes:
+      - ./infra/besu/generated:/deployment:ro
+    command: [sh, -ec, "pnpm contracts:build && node --experimental-strip-types packages/contracts/scripts/besu-projection-smoke.mjs"]
+
   besu-smoke:
     image: node:26.13.0-bookworm-slim
     profiles: [besu]
