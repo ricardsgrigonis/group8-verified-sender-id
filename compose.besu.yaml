@@ -135,6 +135,8 @@ services:
 
   # One-shot deployment with isolated, locally generated test identities.
   # Build/rebuild trusted-sender-contracts:dev separately when changing source.
+  # The image already contains the compiled Solidity artifact; no npm/Hardhat
+  # downloads are needed inside these ephemeral Besu RPC task containers.
   besu-deploy:
     image: trusted-sender-contracts:dev
     profiles: [besu]
@@ -152,7 +154,7 @@ services:
     volumes:
       - ./infra/besu/generated/roles:/roles:ro
       - ./infra/besu/generated:/deployment:rw
-    command: [sh, -ec, "pnpm contracts:build && node packages/contracts/scripts/besu-deploy.mjs"]
+    command: [node, packages/contracts/scripts/besu-deploy.mjs]
 
   # Separate live-contract test. Does not mutate the network unless explicitly run.
   besu-contract-smoke:
@@ -172,7 +174,7 @@ services:
     volumes:
       - ./infra/besu/generated/roles:/roles:ro
       - ./infra/besu/generated:/deployment:ro
-    command: [sh, -ec, "pnpm contracts:build && node packages/contracts/scripts/besu-contract-smoke.mjs"]
+    command: [node, packages/contracts/scripts/besu-contract-smoke.mjs]
 
   # Read-only verification of real registry logs using the local snapshot reducer.
   besu-projection-smoke:
@@ -189,7 +191,7 @@ services:
       BESU_DEPLOYMENT_FILE: /deployment/deployment.json
     volumes:
       - ./infra/besu/generated:/deployment:ro
-    command: [sh, -ec, "pnpm contracts:build && node --experimental-strip-types packages/contracts/scripts/besu-projection-smoke.mjs"]
+    command: [node, --experimental-strip-types, packages/contracts/scripts/besu-projection-smoke.mjs]
 
   besu-smoke:
     image: node:26.13.0-bookworm-slim
