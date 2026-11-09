@@ -24,9 +24,12 @@ pnpm policy:demo
 Or use Docker Compose (does not require starting any other service):
 
 ```bash
+docker compose build hardhat-node
 docker compose run --rm policy-tests
 docker compose run --rm policy-demo
 ```
+
+The M1 policy services reuse the `trusted-sender-contracts:dev` image from M0. After `git pull`, rebuild it before running new policy commands; otherwise a stale image can fail with `ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL` and `Command "policy:typecheck" not found`. The rebuild copies the updated root `package.json` and policy source into the image.
 
 The tests use Node's native test runner and TypeScript stripping. They do not require a new package dependency or a database.
 
