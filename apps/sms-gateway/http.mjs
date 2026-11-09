@@ -20,13 +20,20 @@ async function jsonRequest(req) {
     throw Object.assign(new Error("Expected application/json"), { httpStatus: 415 });
   }
   let bytes = 0;
+  let overLimit = false;
   const parts = [];
   for await (const part of req) {
     bytes += part.length;
     if (bytes > 4096) {
-      throw Object.assign(new Error("JSON request exceeds 4 KiB"), { httpStatus: 413 });
+      // Drain but do not retain the rest of this localhost request: aborting
+      // an async iterator early can destroy the HTTP socket before we send 413.
+      overLimit = true;
+    } else if (!overLimit) {
+      parts.push(part);
     }
-    parts.push(part);
+  }
+  if (overLimit) {
+    throw Object.assign(new Error("JSON request exceeds 4 KiB"), { httpStatus: 413 });
   }
   try {
     return JSON.parse(Buffer.concat(parts).toString("utf8"));
