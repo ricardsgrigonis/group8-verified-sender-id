@@ -3,7 +3,7 @@
 | Milestone | Deliverable | Status |
 | --- | --- | --- |
 | M0 | Hardhat contract and tests plus Docker Compose boot/test/deploy path | **Functional verification passed in WSL/Docker (2026-11-09): 12 tests, typecheck, healthy node and deployment. Lockfile committed and frozen installs configured; green CI run remains unconfirmed.** |
-| M1 | Four-node Besu QBFT, NestJS, PostgreSQL, separate operator snapshots, route + client authentication, simulated SMS | QBFT Docker bootstrap and optional persistent PostgreSQL schema committed (**runtime checks pending**). Standalone SMS policy, event projection and synthetic propagation demo implemented; **33 local tests passed**. Live chain sync, API and authenticated SMS ingress not yet implemented |
+| M1 | Four-node Besu QBFT, NestJS, PostgreSQL, separate operator snapshots, route + client authentication, simulated SMS | **Verified in WSL Docker:** 4-validator QBFT consensus, PostgreSQL schema smoke, 33 SMS policy tests and synthetic demo. **Implemented, not yet runtime-verified:** signed SenderRegistry deployment and lifecycle smoke on Besu. **Still missing:** NestJS API, live event ingestion, DB persistence adapter, authenticated ingress and full integration tests |
 | M2 | Applications, mock KYB, protected names, similarity review, rejection and appeals | Planned |
 | M3 | React application, verifier and applicant screens, live demo workflow | Planned |
 | M4 | Complete multi-service Compose integration, CI hardening, failure scenarios, setup instructions and end-to-end test suite | Planned |
