@@ -167,6 +167,41 @@ or skip a block. Re-run `sync-db-smoke` and check the Tele2 logs. This is
 synchronization infrastructure; an SMS HTTP endpoint to *read* these committed
 snapshots is a later M1 integration task.
 
+## Non-destructive SQL rollback fault injection
+
+The restart/replay smoke proves cursor continuity but does **not** by itself
+prove that an interrupted SQL update cannot leave a partially committed
+event. The separate `db-rollback-smoke` test now verifies transaction
+atomicity at the database layer without deleting or rewriting real chain
+history:
+
+```bash
+docker compose --env-file .env.besu --env-file .env.db \
+  -f compose.yaml -f compose.besu.yaml \
+  -f compose.postgres.yaml -f compose.sync.yaml \
+  --profile besu --profile db --profile sync \
+  run --rm db-rollback-smoke
+```
+
+The test locks **only LMT's scan cursor** momentarily, constructs a deliberately
+invalid synthetic next-block update, then invokes the real
+`apply_operator_registry_scan` PostgreSQL function. The function first
+inserts a synthetic audit log, but a `CHECK` constraint must reject the
+invalid Sender ID status later in that same statement. The test catches
+that expected rejection and confirms **all three remain unchanged**: the
+operator cursor, registration projection and audit event rows.
+
+Expected success:
+
+```text
+PASS: PostgreSQL rejected invalid registry update; audit rows, projection and cursor rolled back atomically ...
+```
+
+The fake log and record **must not remain** in the database. Only a
+successfully committed real Besu scan may advance the actual cursor. This is
+a transaction-level constraint-failure test, not a simulated sudden
+power loss or recovery after lost PostgreSQL storage.
+
 ## Security and limits
 
 - Persistent PostgreSQL data uses the existing **local** `.env.db` password.
