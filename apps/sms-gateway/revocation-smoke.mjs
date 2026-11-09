@@ -11,7 +11,7 @@
  * scenario exercising live Besu, persistent PostgreSQL and the HTTP API.
  */
 import assert from "node:assert/strict";
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { Contract, JsonRpcProvider, Wallet } from "ethers";
