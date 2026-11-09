@@ -57,16 +57,42 @@ deployment.
 ## Build the contract tools image
 
 The deployment and smoke tasks reuse the same `trusted-sender-contracts:dev`
-image as the existing contract tests. **Rebuild it after pulling new source**:
+image as the existing contract tests. **Rebuild it after pulling new source.**
+The image now executes `pnpm contracts:build` **once at image build time** and
+stores Hardhat's compilation artifacts/cache in the resulting image. The
+ephemeral Besu deployment/test containers use these artifacts directly: they
+**do not** download the Solidity compiler or its version list at runtime.
+
+On a normal network with trusted public HTTPS certificates:
 
 ```bash
 docker compose build hardhat-node
 ```
 
-On a corporate network that intercepts HTTPS, this default build might require
-a locally trusted additional CA as a *BuildKit secret*. Never disable TLS
-verification, and do not commit the company's CA or credentials. In a
-non-intercepting network, the ordinary Compose build is sufficient.
+**On a corporate network with HTTPS inspection**, such as a trusted Fortinet
+CA installed outside the repository, use the optional BuildKit secret in the
+*committed Dockerfile* (no temporary Dockerfile editing required):
+
+```bash
+docker buildx build --load \
+  --secret id=work_ca,src="$HOME/certs/Fortinet_CA_SSL.cer" \
+  -f infra/docker/contracts.Dockerfile \
+  -t trusted-sender-contracts:dev .
+```
+
+The optional secret is read only during the two Dockerfile `RUN` instructions
+that perform global pnpm installation, frozen dependency installation, and
+Solidity compilation. It is **not** copied into the final image. The image
+build must succeed through the `pnpm contracts:build` step **before** running
+`besu-deploy`; otherwise the compiled contract artifact may be missing.
+Never disable TLS validation or commit a company CA, credential or private key.
+Use only CA certificates approved by the corresponding network administrator.
+
+A diagnostic like `Error HHE905: Couldn't download compiler version list`
+inside `besu-deploy` indicates an outdated contract tools image or old
+runtime compilation commands. Update `milestone/m1`, rebuild the image as
+above and confirm that the current `compose.besu.yaml` runs the Besu tasks
+directly with `node`. **Do not reset the Besu validators to fix this.**
 
 ## Deploy and confirm the live contract
 
@@ -81,8 +107,9 @@ docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml \
   --profile besu run --rm besu-projection-smoke
 ```
 
-The deployment task recompiles the source using the existing Hardhat
-configuration (Solidity 0.8.38, Shanghai) and then signs a **zero-gas-price**
+The Docker image compiles the source using the existing Hardhat
+configuration (Solidity 0.8.38, Shanghai) during image creation. The deployment
+task then reads the prebuilt artifact and signs a **zero-gas-price**
 transaction with the local admin key. It checks the receipt, deployed bytecode,
 and on-chain role assignments and writes:
 
@@ -140,9 +167,9 @@ development blockchain. Re-running it uses a new random test Sender ID.
 - If a zero-fee transaction stays pending, check that all **four** validators
   were recreated with `--tx-pool-enable-balance-check=false` and that
   `besu-smoke` still passes.
-- If the policy/demo container reports a missing command, rebuild the shared
-  `trusted-sender-contracts:dev` image. Docker image caching is independent
-  of `git pull`.
+- If a container reports a missing command or an absent contract artifact,
+  rebuild the shared `trusted-sender-contracts:dev` image. Docker image
+  caching is independent of `git pull`.
 
 The end-to-end API, PostgreSQL projection worker and authenticated SMS ingress
 are **subsequent M1 work**. This milestone slice establishes real on-chain
