@@ -59,22 +59,6 @@ docker buildx build --load -f infra/docker/sync.Dockerfile \
   -t trusted-sender-sync:dev .
 ```
 
-On a workplace Fortinet HTTPS inspection network, use the **previously
-successful locally approved CA as a BuildKit secret**, instead of
-`docker compose build hardhat-node`:
-
-```bash
-docker buildx build --load \
-  --secret id=work_ca,src="$HOME/certs/Fortinet_CA_SSL.cer" \
-  -f infra/docker/contracts.Dockerfile \
-  -t trusted-sender-contracts:dev .
-docker buildx build --load -f infra/docker/sync.Dockerfile \
-  -t trusted-sender-sync:dev .
-```
-
-If `apt-get` cannot access signed repositories, fix Docker's network trust
-without disabling TLS or Debian package-signature verification.
-
 ### Verify the Besu fixture's ethers dependency before seeding
 
 pnpm keeps packages' dependencies isolated. The academic chain-writing fixture
