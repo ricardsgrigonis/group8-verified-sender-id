@@ -49,6 +49,26 @@ services:
       - ./infra/postgres/migrations/002_operator_sync.sql:/migrations/002_operator_sync.sql:ro
     command: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "/migrations/002_operator_sync.sql"]
 
+  # Deliberate invalid-batch test inside an isolated PostgreSQL statement.
+  # The failed update is caught and the cursor, log and registration checked
+  # unchanged; safe to run against existing M1 development data.
+  db-rollback-smoke:
+    image: postgres:18.6-alpine3.24
+    profiles: [sync]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: ${POSTGRES_USER:?run bash scripts/db-init.sh}
+      PGDATABASE: ${POSTGRES_DB:?run bash scripts/db-init.sh}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?run bash scripts/db-init.sh}
+    volumes:
+      - ./infra/postgres/rollback-smoke.sql:/tests/rollback-smoke.sql:ro
+    command: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "/tests/rollback-smoke.sql"]
+
   sync-lmt:
     <<: *sync-worker
     environment:
