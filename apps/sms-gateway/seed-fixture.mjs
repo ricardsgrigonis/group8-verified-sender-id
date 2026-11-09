@@ -9,7 +9,7 @@
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { resolve, dirname } from "node:path";
-import { Contract, JsonRpcProvider, Wallet, keccak256, toUtf8Bytes } from "ethers";
+import { Contract, JsonRpcProvider, Wallet, keccak256, toUtf8Bytes } from "./chain-ethers.mjs";
 import { runPsql } from "./postgres.mjs";
 
 const RPC = process.env.BESU_RPC_URL ?? "http://besu-lmt:8545";
