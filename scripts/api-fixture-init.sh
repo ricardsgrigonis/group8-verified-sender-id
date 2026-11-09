@@ -18,19 +18,18 @@ if [[ ! -f "$generated/deployment.json" ]]; then
   exit 1
 fi
 
-umask 077
-mkdir -p "$api_dir"
-
-# The Node tool image runs as uid 1000. GitHub runners may have a different
-# host uid. Only reassign this *specific* API data directory, never validator
-# or verifier keys; do not chmod/copy any secret file or reset blockchain data.
-if [[ "$(stat -c '%u' "$api_dir")" != "1000" ]]; then
-  docker run --rm --user 0:0 --entrypoint /bin/sh \
-    --volume "$api_dir:/fixture-api:rw" \
-    node:26.13.0-bookworm-slim -ec \
-    'chown 1000:1000 /fixture-api && chmod 700 /fixture-api'
-else
-  chmod 700 "$api_dir"
+# GitHub-hosted runners and container user 1000 may be different users.
+# The generated parent can be owned by user 1000 with no write access for
+# the host runner. Docker's -v bind syntax creates the *API directory only*
+# when missing; unlike a bind of the generated parent, it does not expose
+# validator keys or the verifier signing identity to this helper.
+if [[ -L "$api_dir" || ( -e "$api_dir" && ! -d "$api_dir" ) ]]; then
+  echo "API fixture path is not a regular directory; inspect it before proceeding." >&2
+  exit 1
 fi
+docker run --rm --network none --user 0:0 --entrypoint /bin/sh \
+  --volume "$api_dir:/fixture-api:rw" \
+  node:26.13.0-bookworm-slim -ec \
+  'chown 1000:1000 /fixture-api && chmod 700 /fixture-api'
 
 echo "Prepared restricted local API fixture directory; validator keys remain unmounted."
