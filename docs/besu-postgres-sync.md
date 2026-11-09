@@ -118,6 +118,7 @@ To inspect progress without exposing passwords:
 docker compose --env-file .env.besu --env-file .env.db \
   -f compose.yaml -f compose.besu.yaml \
   -f compose.postgres.yaml -f compose.sync.yaml \
+  --profile besu --profile db --profile sync \
   logs --tail=80 sync-lmt sync-tele2 sync-bite
 ```
 
@@ -147,6 +148,7 @@ For a **restart/resume demonstration**, stop one worker only:
 docker compose --env-file .env.besu --env-file .env.db \
   -f compose.yaml -f compose.besu.yaml \
   -f compose.postgres.yaml -f compose.sync.yaml \
+  --profile besu --profile db --profile sync \
   stop sync-tele2
 ```
 
