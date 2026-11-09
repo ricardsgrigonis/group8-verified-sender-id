@@ -37,14 +37,7 @@ First rebuild the existing contract-tools image, since the synchronizer imports
 `ethers`, the compiled Solidity ABI and the tested SMS snapshot reducer from it:
 
 ```bash
-# On a normal network:
 docker compose build hardhat-node
-
-# OR, on a corporate HTTPS-inspection network with an approved local CA:
-docker buildx build --load \
-  --secret id=work_ca,src="$HOME/certs/Fortinet_CA_SSL.cer" \
-  -f infra/docker/contracts.Dockerfile \
-  -t trusted-sender-contracts:dev .
 ```
 
 Then build the new worker image:
@@ -59,10 +52,6 @@ The worker image adds Debian's `psql` client to the trusted Node tools image.
 No new npm package or lockfile change is needed. It uses `psql` to transmit
 hex-encoded JSON payloads to a SQL function, avoiding SQL interpolation of
 untrusted event values. The package manager does not run at worker startup.
-
-If `apt-get` cannot reach signed Debian repositories from a corporate network,
-fix the workstation's trusted CA/repository settings rather than bypassing TLS
-or signature checks.
 
 ## Apply migration 002 to the EXISTING PostgreSQL volume
 
