@@ -1,5 +1,5 @@
-# Candidate only: generates a reviewable, separate NestJS lockfile and checks
-# the frozen Nest image. This is NOT equivalent to overall M1 acceptance.
+# Verifies the checked-in separate NestJS lockfile against fresh dependency
+# resolution and compiles a frozen image. Full live M1 integration runs separately.
 name: M1 NestJS candidate preflight
 
 on:

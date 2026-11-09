@@ -1,12 +1,19 @@
 # M1 acceptance testing and business interpretation
 
-**Status (2026-11-09): DRAFT acceptance checklist; M1 is NOT yet released.**
+**Status (2026-11-09): technical acceptance tests PASS; formal milestone acceptance/merge PENDING.**
 The four-validator Besu network, PostgreSQL event synchronization and recovery,
-academic SMS HTTP checks, deliberate SQL rollback, and staged real-chain
-revocation/cache-staleness test have passed in the developer's WSL Docker lab.
-**NestJS with a pooled PostgreSQL client and a fully green fresh CI run still
-require verification.** Do not label the milestone complete or merge into
-`main` until every release gate below is checked.
+SMS ALLOW/BLOCK, deliberate SQL rollback, NestJS pooled query adapter, and actual
+on-chain revocation plus cache-staleness recovery passed in the developer's WSL
+and/or clean GitHub Actions environments.
+
+Evidence at application commit `f2450e47`:
+- [Contract tests (all five jobs green)](https://github.com/ricardsgrigonis/group8-verified-sender-id/actions/runs/42698434535)
+- [Full M1 live Besu/Postgres/SMS/NestJS/revocation workflow (green)](https://github.com/ricardsgrigonis/group8-verified-sender-id/actions/runs/42698434530)
+- [Reproducible frozen NestJS lockfile preflight (green)](https://github.com/ricardsgrigonis/group8-verified-sender-id/actions/runs/42697990625)
+
+This is **not a production release** and `milestone/m1` must not merge into
+`main` without explicit human review and approval. A new commit requires
+corresponding CI evidence before a new SHA is called fully verified.
 
 This is the canonical **"how to test M1 and what it means for the business"**
 document. It is intended for a technical reviewer, lecturer, or another team
@@ -203,12 +210,12 @@ blocking. Once a cached snapshot is too old, the SMS admission policy
 **fails closed** rather than trusting indefinitely stale authorisations.
 This limits but does not eliminate the propagation-delay risk.
 
-### E. NestJS + pooled PostgreSQL acceptance (RELEASE GATE — NOT YET PASSED)
+### E. NestJS + pooled PostgreSQL acceptance (RELEASE GATE — PASSED IN CI)
 
-The actual NestJS migration is staged **in parallel** to the verified
-Node.js HTTP adapter. It must **not** replace `sms-api` until a reviewed,
-checked-in `integrations/nest-api/pnpm-lock.yaml` and a successful frozen
-Docker build exist.
+The NestJS migration remains **parallel** to the verified Node.js HTTP
+adapter. The reviewed `integrations/nest-api/pnpm-lock.yaml`, frozen Docker
+build, and live `nest-api-smoke` have now passed on the CI runner. Keep the
+original API for regression comparisons and do not silently change the default.
 
 First see [NestJS migration guide](nest-migration.md). Its separate Docker
 image must compile TypeScript, load only digest credential hashes and use a
@@ -255,11 +262,13 @@ M1 is accepted **only when all** of these are true:
   `ALLOW`/`BLOCK` and negative cases (WSL)
 - [x] Actual on-chain revocation, temporarily stale Tele2 cache, fail-closed
   denial and post-restart recovery (WSL)
-- [ ] NestJS API compiled with a **committed frozen lockfile**, pooled DB
-  adapter, and live `nest-api-smoke` passing
-- [ ] Full combined CI run confirmed successful from its real job logs
-- [ ] README and this guide reviewed against a clean checkout and real
-  command outputs; no secret material or workstation-specific prerequisites
+- [x] NestJS API compiled with a **committed frozen lockfile**, pooled DB
+  adapter, and live `nest-api-smoke` passing (CI run 42698434530)
+- [x] Full combined CI run confirmed successful from actual jobs and logs
+  (run 42698434530, plus all jobs in 42698434535)
+- [x] README and this guide reviewed against clean-runner commands and actual
+  PASS/negative outputs; no committed secrets or workstation-specific prerequisites.
+  An additional team-member WSL walkthrough is still welcome.
 - [ ] Explicit milestone acceptance decision; then and **only then** ask
   for permission to merge `milestone/m1` into `main` using
   **Create a merge commit** (do not squash this milestone history)

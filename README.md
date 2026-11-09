@@ -3,7 +3,7 @@
 A permissioned blockchain registry proof of concept for alphanumeric SMS Sender IDs in Latvia.
 
 **Project:** University of Latvia — Blockchain for Business, Group 8  
-**Status (2026-11-09):** M0 verified. M1 live Besu QBFT registry, persistent PostgreSQL operator synchronization, simulated independent aggregator/customer SMS authorization, database rollback and revocation/stale-cache recovery **all passed in WSL Docker**. M1 remains **open** pending NestJS frozen-lock integration and verified full CI.
+**Status (2026-11-09):** M0 verified. The M1 technical implementation has now passed fresh GitHub Actions contract, QBFT, PostgreSQL, SMS API, NestJS parity, rollback, and real-chain revocation/recovery checks, in addition to earlier WSL Docker evidence. M1 stays on `milestone/m1` pending explicit human acceptance and permission to merge; **not production telecom integration**.
 
 The registry records approved sender names, organisational identifiers, authorised SMS aggregators, expiration timestamps, and revocations. It does **not** verify company identity, inspect SMS content, or authenticate an aggregator's customers.
 
@@ -61,7 +61,7 @@ docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml --profi
 docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml --profile besu run --rm besu-smoke
 ```
 
-The development RPC endpoint is `http://127.0.0.1:18545`. The four nodes represent hypothetical LMT, Tele2, Bite and independent verifier validators. The live Besu contract and end-to-end local SMS integration have since passed in WSL Docker. A parallel NestJS candidate is being prepared; its frozen dependency lock and final acceptance are still pending. For setup, diagnostics, restart semantics and security limitations, see [docs/besu-qbft.md](docs/besu-qbft.md).
+The development RPC endpoint is `http://127.0.0.1:18545`. The four nodes represent hypothetical LMT, Tele2, Bite and independent verifier validators. The live Besu contract and end-to-end local SMS integration have since passed in WSL Docker. The separate NestJS + pooled PostgreSQL API now has a committed frozen lockfile and passed live admission parity in CI; formal milestone acceptance is pending. For setup, diagnostics, restart semantics and security limitations, see [docs/besu-qbft.md](docs/besu-qbft.md).
 
 ## M1: deploying the registry to live Besu (development)
 
@@ -97,8 +97,7 @@ The optional M1 synchronization overlay includes three independent logical
 operator workers, an existing-volume-safe SQL migration, and a real RPC/DB
 verification service. The workers commit registry events, denormalised registry
 state and an independently tracked scan cursor **atomically** in PostgreSQL.
-This is a **new implementation requiring WSL/Docker verification**; it is
-not yet a NestJS API or authenticated SMS ingress.
+The real-chain event-to-PostgreSQL synchronization passed both WSL Docker and fresh CI. This section tests the sync layer; the separate NestJS and SMS admission tests appear below.
 
 ```bash
 # Keep your existing Besu genesis/keys, deployment.json, .env.besu and .env.db.
@@ -148,9 +147,9 @@ docker compose --env-file .env.db -f compose.yaml -f compose.postgres.yaml --pro
 docker compose --env-file .env.db -f compose.yaml -f compose.postgres.yaml --profile db run --rm db-smoke
 ```
 
-The database is bound to localhost port `15432` and uses a generated local password that must not be committed. There is no NestJS persistence or live Besu event ingestion yet; the SQL smoke test checks the schema using synthetic data and rolls back its transaction. See [docs/postgres-setup.md](docs/postgres-setup.md).
+The database is bound to localhost port `15432` and uses a generated local password that must not be committed. This standalone SQL smoke checks schema using synthetic data and rolls back its transaction; the real Besu ingestion and NestJS read path are verified separately in the integrated M1 tests. See [docs/postgres-setup.md](docs/postgres-setup.md).
 
-## M1: durable Besu → PostgreSQL operator synchronizer (integration in progress)
+## M1: durable Besu → PostgreSQL operator synchronizer (verified integration)
 
 The optional `compose.sync.yaml` overlay adds **three separate local sync
 workers** (LMT, Tele2 and Bite). Each reads real SenderRegistry contract events,
@@ -165,8 +164,7 @@ three persisted cursors and event projections agree with live Besu.
 
 See [docs/besu-postgres-sync.md](docs/besu-postgres-sync.md) for full combined
 Compose commands, local-image build, migration, recovery and testing.
-**Implementation is committed but Docker runtime verification remains pending**.
-This does not yet implement the NestJS API or authenticated SMS ingress.
+**Verified in WSL Docker and fresh GitHub Actions.** The sync workers maintain separate logical operator snapshots; the independently authenticated SMS API and NestJS tests are covered by later sections.
 
 ## M1: database-backed SMS ingress simulator (development)
 
@@ -184,12 +182,25 @@ covers ALLOW for all three operator snapshots and independent BLOCK cases
 for unauthorised routes, ungranted clients and missing/invalid credentials.
 No per-SMS blockchain transaction is performed.
 
-**Implementation is committed, but live Docker acceptance is pending.** The
-present HTTP adapter uses Node.js built-in HTTP and the existing `psql`
-client, deliberately avoiding changes to the validated pnpm lockfile.
-**It is not yet NestJS**; replacing the HTTP adapter with the agreed NestJS
-API, after pinning and verifying its dependency tree, is still an M1 task.
+**Verified in WSL Docker and fresh GitHub Actions**, including negative principal and route tests. The original HTTP adapter uses Node.js built-in HTTP and the `psql` client; it remains available for regression comparison. A separate **NestJS 12 API with a bounded `pg.Pool`**, committed `integrations/nest-api/pnpm-lock.yaml` and verified live admission parity is available through `compose.nest.yaml`. Neither path is connected to real telecom networks.
 See [docs/sms-gateway.md](docs/sms-gateway.md) for setup and security limits.
+
+## M1: NestJS API in parallel (verified in CI)
+
+The optional `compose.nest.yaml` overlay runs NestJS on localhost port
+`13001`, while the original Node HTTP adapter stays on port `13000`.
+The [NestJS setup and parity guide](docs/nest-migration.md) explains safe
+startup on an existing M1 environment. Run its `nest-api-smoke` only after
+the live Besu, PostgreSQL and main SMS API fixtures have been initialized;
+**do not** regenerate validator keys, reset named volumes or blindly recreate
+the main Sender ID fixture.
+
+The fresh CI execution on November 9 validated the frozen Nest image,
+`GET /readyz`, authenticated three-operator ALLOW cases, invalid route/client
+BLOCK cases, and unchanged legacy adapter behavior. This is a **simulated SMS
+admission interface**, not production gateway integration or benchmark data.
+See [M1 acceptance and business interpretation](docs/m1-acceptance-and-business-guide.md)
+for exact test evidence, business meaning and remaining human release sign-off.
 
 ## Native development (optional)
 
@@ -237,7 +248,7 @@ Check the versions with `node --version` and `pnpm --version` before installing.
 
 ## Next milestones
 
-Docker Compose remains the primary bring-up path from M0 onward. M1 connects the contract to a four-validator Hyperledger Besu QBFT development network, NestJS, PostgreSQL and local operator registry snapshots. M2 adds application reviews, look-alike detection and appeals. M3 adds React screens, and M4 delivers reproducible Docker-based integration tests and the full demo. See [docs/roadmap.md](docs/roadmap.md).
+Docker Compose remains the primary bring-up path from M0 onward. M1 now connects the contract to a four-validator Hyperledger Besu QBFT development network, NestJS, PostgreSQL and local operator registry snapshots on the development branch. M2 adds application reviews, look-alike detection and appeals. M3 adds React screens, and M4 delivers reproducible Docker-based integration tests and the full demo. See [docs/roadmap.md](docs/roadmap.md).
 
 ## Configuration examples
 

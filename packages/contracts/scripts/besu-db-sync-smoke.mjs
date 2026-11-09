@@ -93,7 +93,7 @@ async function main() {
   }
   assert.equal(new Set(NAMES.map((name) => rows.find((r) => r.operatorId === name).operatorId)).size, 3);
   console.log("PASS: real Besu events and verified cursors persisted atomically for 3 operator snapshots.");
-  console.log("  Persistence verified; production authentication and NestJS API are not implemented.");
+  console.log("  Persistence verified; production authentication is not implemented. NestJS/SMS admission is tested separately.");
 }
 
 main().catch((error) => {
