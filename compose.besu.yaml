@@ -172,7 +172,7 @@ services:
     volumes:
       - ./infra/besu/generated/roles:/roles:ro
       - ./infra/besu/generated:/deployment:ro
-    command: [node, packages/contracts/scripts/besu-contract-smoke.mjs]
+    command: [sh, -ec, "pnpm contracts:build && node packages/contracts/scripts/besu-contract-smoke.mjs"]
 
   besu-smoke:
     image: node:26.13.0-bookworm-slim
