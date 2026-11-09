@@ -76,7 +76,12 @@ const server = createServer(async (req, res) => {
     }
     // Fail closed on SQL/network errors. No credential contents in logs.
     console.error("[sms-api] internal read failure:", error?.message ?? "Unknown error");
-    reply(res, 503, { error: "SNAPSHOT_READ_UNAVAILABLE" });
+    reply(res, 503, {
+      action: "BLOCK",
+      reason: "SNAPSHOT_UNAVAILABLE",
+      operatorId: /^\\/v1\\/operators\\/(LMT|Tele2|Bite)\\/sms-check$/.exec(req.url ?? "")?.[1] ?? null,
+      snapshotBlockNumber: null,
+    });
   }
 });
 server.requestTimeout = 10_000;
