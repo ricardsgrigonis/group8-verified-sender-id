@@ -21,8 +21,8 @@ x-sync-worker: &sync-worker
     PGUSER: ${POSTGRES_USER:?run bash scripts/db-init.sh}
     PGDATABASE: ${POSTGRES_DB:?run bash scripts/db-init.sh}
     PGPASSWORD: ${POSTGRES_PASSWORD:?run bash scripts/db-init.sh}
-    SYNC_BATCH_SIZE: "500"
-    SYNC_POLL_MS: "3000"
+    SYNC_BATCH_SIZE: ${SYNC_BATCH_SIZE:-500}
+    SYNC_POLL_MS: ${SYNC_POLL_MS:-3000}
   volumes:
     - ./infra/besu/generated/deployment.json:/deployment/deployment.json:ro
   networks:
