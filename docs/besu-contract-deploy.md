@@ -63,36 +63,17 @@ stores Hardhat's compilation artifacts/cache in the resulting image. The
 ephemeral Besu deployment/test containers use these artifacts directly: they
 **do not** download the Solidity compiler or its version list at runtime.
 
-On a normal network with trusted public HTTPS certificates:
+Build the contracts tooling image using the standard Docker configuration:
 
 ```bash
 docker compose build hardhat-node
 ```
 
-**On a corporate network with HTTPS inspection**, such as a trusted Fortinet
-CA installed outside the repository, use the optional BuildKit secret in the
-*committed Dockerfile* (no temporary Dockerfile editing required):
-
-```bash
-docker buildx build --load \
-  --secret id=work_ca,src="$HOME/certs/Fortinet_CA_SSL.cer" \
-  -f infra/docker/contracts.Dockerfile \
-  -t trusted-sender-contracts:dev .
-```
-
-The optional secret is read only during the two Dockerfile `RUN` instructions
-that perform global pnpm installation, frozen dependency installation, and
-Solidity compilation. It is **not** copied into the final image. The image
-build must succeed through the `pnpm contracts:build` step **before** running
-`besu-deploy`; otherwise the compiled contract artifact may be missing.
-Never disable TLS validation or commit a company CA, credential or private key.
-Use only CA certificates approved by the corresponding network administrator.
-
-A diagnostic like `Error HHE905: Couldn't download compiler version list`
-inside `besu-deploy` indicates an outdated contract tools image or old
-runtime compilation commands. Update `milestone/m1`, rebuild the image as
-above and confirm that the current `compose.besu.yaml` runs the Besu tasks
-directly with `node`. **Do not reset the Besu validators to fix this.**
+The Docker image compiles Solidity during **image build**, so one-shot Besu
+tasks read the precompiled contract artifact without compiler downloads at
+runtime. The image build must complete through `pnpm contracts:build` before
+running `besu-deploy`. No network-specific certificate settings are
+required by the repository.
 
 ## Deploy and confirm the live contract
 
