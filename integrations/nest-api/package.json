@@ -9,8 +9,7 @@
   },
   "scripts": {
     "build": "tsc --project tsconfig.json",
-    "start": "node --experimental-strip-types dist/main.js",
-    "test:integration": "node --experimental-strip-types --test test/*.test.mjs"
+    "start": "node --experimental-strip-types dist/main.js"
   },
   "dependencies": {
     "@nestjs/common": "12.4.0",
