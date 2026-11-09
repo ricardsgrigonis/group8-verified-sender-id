@@ -21,9 +21,15 @@ if [[ -d "$OUTPUT" || -e "$ENV_FILE" ]]; then
     echo "To start the network, follow docs/besu-qbft.md."
     exit 0
   fi
-  echo "Partial Besu network initialization found. Inspect $OUTPUT and $ENV_FILE." >&2
-  echo "Do not regenerate while validator data volumes contain blockchain history." >&2
-  exit 1
+  # A failed image pull can leave only the empty parent folder. It is safe to
+  # retry in that case; never overwrite generated keys or an existing .env.besu.
+  if [[ -d "$OUTPUT" && ! -e "$ENV_FILE" && -z "$(find "$OUTPUT" -mindepth 1 -print -quit)" ]]; then
+    echo "Previous attempt left an empty generated directory; retrying safely."
+  else
+    echo "Partial Besu network initialization found. Inspect $OUTPUT and $ENV_FILE." >&2
+    echo "Do not regenerate while validator data volumes contain blockchain history." >&2
+    exit 1
+  fi
 fi
 
 mkdir -p "$OUTPUT"
