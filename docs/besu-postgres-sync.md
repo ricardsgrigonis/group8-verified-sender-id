@@ -1,0 +1,186 @@
+# Durable Besu → PostgreSQL operator sync (M1)
+
+This slice takes **real signed registry events** from the local four-validator
+Besu QBFT lab and persists three **independent logical operator projections**
+in the existing PostgreSQL 18.6 development database. It does **not** introduce
+independent telecom-controlled databases, real sender ownership verification,
+authentication, a NestJS API, or production SMS delivery.
+
+Verified prerequisite slices: Besu QBFT consensus, live SenderRegistry contract
+transactions/event decoding, PostgreSQL 001 schema smoke, standalone 33 SMS
+policy tests and synthetic propagation demonstration. **The new durable sync
+worker still requires Docker acceptance testing.**
+
+## Preserve the network and database you already have
+
+Stay on `milestone/m1`:
+
+```bash
+git switch milestone/m1
+git pull --ff-only
+```
+
+Keep **all** existing local state:
+
+- `infra/besu/generated/genesis.json` and validator keys
+- `infra/besu/generated/deployment.json` (the real deployed registry address)
+- `.env.besu` and `.env.db`
+- Four Besu validator volumes and the PostgreSQL volume
+
+**Never** run `docker compose down -v`, erase or regenerate these identities,
+or run `--remove-orphans` across separate overlay stacks just to silence a
+warning. The Compose commands below include all relevant overlay files at once.
+
+## Build the two worker images
+
+First rebuild the existing contract-tools image, since the synchronizer imports
+`ethers`, the compiled Solidity ABI and the tested SMS snapshot reducer from it:
+
+```bash
+# On a normal network:
+docker compose build hardhat-node
+
+# OR, on a corporate HTTPS-inspection network with an approved local CA:
+docker buildx build --load \
+  --secret id=work_ca,src="$HOME/certs/Fortinet_CA_SSL.cer" \
+  -f infra/docker/contracts.Dockerfile \
+  -t trusted-sender-contracts:dev .
+```
+
+Then build the new worker image:
+
+```bash
+docker buildx build --load \
+  -f infra/docker/sync.Dockerfile \
+  -t trusted-sender-sync:dev .
+```
+
+The worker image adds Debian's `psql` client to the trusted Node tools image.
+No new npm package or lockfile change is needed. It uses `psql` to transmit
+hex-encoded JSON payloads to a SQL function, avoiding SQL interpolation of
+untrusted event values. The package manager does not run at worker startup.
+
+If `apt-get` cannot reach signed Debian repositories from a corporate network,
+fix the workstation's trusted CA/repository settings rather than bypassing TLS
+or signature checks.
+
+## Apply migration 002 to the EXISTING PostgreSQL volume
+
+Compose `/docker-entrypoint-initdb.d` SQL files are run only on **first**
+database creation. Do not expect a newly added migration to execute against a
+previously initialised persistent volume.
+
+```bash
+# All commands in this guide use the same project and combined Compose overlays:
+docker compose --env-file .env.besu --env-file .env.db \
+  -f compose.yaml -f compose.besu.yaml \
+  -f compose.postgres.yaml -f compose.sync.yaml config --quiet
+
+docker compose --env-file .env.besu --env-file .env.db \
+  -f compose.yaml -f compose.besu.yaml \
+  -f compose.postgres.yaml -f compose.sync.yaml \
+  --profile sync run --rm db-migrate-sync
+```
+
+Successful migration output should include `CREATE TABLE`, `CREATE FUNCTION`
+and `COMMIT`, with no `ERROR` lines. The migration is idempotent:
+`CREATE TABLE IF NOT EXISTS` and `CREATE OR REPLACE FUNCTION` retain existing
+data and can be re-applied intentionally.
+
+**Data model:** `operator_sync_states.registrations_by_key` saves the exact
+reducer state; existing `operator_registry`, `operator_authorised_aggregators`,
+`operator_ingested_logs` and `operator_scan_cursors` are updated in one
+transaction by `apply_operator_registry_scan(jsonb)`. Each operator is
+serialised with `SELECT ... FOR UPDATE` and a strictly contiguous block cursor.
+A failed batch never advances the committed cursor.
+
+## Start three independent operator workers
+
+```bash
+docker compose --env-file .env.besu --env-file .env.db \
+  -f compose.yaml -f compose.besu.yaml \
+  -f compose.postgres.yaml -f compose.sync.yaml \
+  --profile sync up -d --wait sync-lmt sync-tele2 sync-bite
+```
+
+Each worker polls the Besu RPC over the Docker network, checks the configured
+chain ID, deployed contract bytecode, each returned log's origin and block hash,
+and uses the pure event reducer to detect impossible transitions, skipped blocks
+or a changed saved chain tip. It then saves a batch of up to 500 blocks.
+
+No transaction occurs on-chain for each SMS or each sync poll. New blocks with
+no registry events still update the last-scanned block and freshness timestamp
+on the *next* successful batch.
+
+To inspect progress without exposing passwords:
+
+```bash
+docker compose --env-file .env.besu --env-file .env.db \
+  -f compose.yaml -f compose.besu.yaml \
+  -f compose.postgres.yaml -f compose.sync.yaml \
+  logs --tail=80 sync-lmt sync-tele2 sync-bite
+```
+
+## Verify the durable projections
+
+Run the live database/RPC smoke after the three workers are running:
+
+```bash
+docker compose --env-file .env.besu --env-file .env.db \
+  -f compose.yaml -f compose.besu.yaml \
+  -f compose.postgres.yaml -f compose.sync.yaml \
+  --profile sync run --rm sync-db-smoke
+```
+
+The checker waits for each operator to commit historical registration, route
+permission and revocation events, then validates the saved chain ID/contract,
+event counts, stored registry records and that each persisted scanned-tip hash
+matches Besu. Expected output ends with:
+
+```text
+PASS: real Besu events and verified cursors persisted atomically for 3 operator snapshots.
+```
+
+For a **restart/resume demonstration**, stop one worker only:
+
+```bash
+docker compose --env-file .env.besu --env-file .env.db \
+  -f compose.yaml -f compose.besu.yaml \
+  -f compose.postgres.yaml -f compose.sync.yaml \
+  stop sync-tele2
+```
+
+Other operators continue syncing. After several additional blocks, restart
+Tele2:
+
+```bash
+docker compose --env-file .env.besu --env-file .env.db \
+  -f compose.yaml -f compose.besu.yaml \
+  -f compose.postgres.yaml -f compose.sync.yaml \
+  --profile sync up -d --wait sync-tele2
+```
+
+The Tele2 worker should resume at the saved cursor + 1, not rescan from zero
+or skip a block. Re-run `sync-db-smoke` and check the Tele2 logs. This is
+synchronization infrastructure; an SMS HTTP endpoint to *read* these committed
+snapshots is a later M1 integration task.
+
+## Security and limits
+
+- Persistent PostgreSQL data uses the existing **local** `.env.db` password.
+  Its value is never committed or copied into GitHub Actions artifacts.
+- The operator IDs are *logical partitions in one database*. They are not
+  independently controlled telecom infrastructure.
+- `SYNC_ONCE=1` catches up to a **fixed initial chain head** and exits. This is
+  useful in CI; the normal services run continuously.
+- The sync process verifies the predecessor block hash and fails closed if
+  saved history diverges. An operator/reorg reconciliation or rewind mechanism
+  is intentionally not automatic because silently destroying audit data is
+  dangerous; recovery must be designed and tested separately.
+- Stale/unavailable operator snapshots must ultimately lead to the existing
+  policy's `BLOCK/SNAPSHOT_STALE` and `BLOCK/SNAPSHOT_UNAVAILABLE`
+  decisions. This worker does not itself authenticate SMS clients or deliver
+  messages.
+- Only the internal worker should have permission to advance cursors; the
+  single development database user and lack of independently enforced
+  database roles are not production-grade security.
