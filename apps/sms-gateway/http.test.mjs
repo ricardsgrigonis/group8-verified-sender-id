@@ -45,6 +45,7 @@ async function withServer(snapshotLoader, callback) {
     credentials, loadSnapshot: snapshotLoader,
     maxSnapshotAgeSeconds: 60,
     nowEpochSeconds: () => now,
+    logError: () => {}, // expected synthetic database failures are asserted below
   }));
   await new Promise((resolve, reject) => {
     server.once("error", reject);
@@ -139,26 +140,18 @@ test("HTTP rejects forged account fields and invalid JSON requests", async () =>
 });
 
 test("unavailable PostgreSQL adapter returns explicit BLOCK, never ALLOW", async () => {
-  // The logged error contains no token material. Silence this one expected
-  // test-only diagnostic while retaining the actual response assertion.
-  const original = console.error;
-  console.error = () => {};
-  try {
-    await withServer(async () => { throw new Error("synthetic database outage"); }, async (base) => {
-      const response = await fetch(base + path, {
-        method: "POST",
-        headers: { ...auth(), "content-type": "application/json" },
-        body: JSON.stringify({ senderId: "Swedbank" }),
-      });
-      assert.equal(response.status, 503);
-      assert.deepEqual(await response.json(), {
-        action: "BLOCK", reason: "SNAPSHOT_UNAVAILABLE",
-        operatorId: "LMT", snapshotBlockNumber: null,
-      });
+  await withServer(async () => { throw new Error("synthetic database outage"); }, async (base) => {
+    const response = await fetch(base + path, {
+      method: "POST",
+      headers: { ...auth(), "content-type": "application/json" },
+      body: JSON.stringify({ senderId: "Swedbank" }),
     });
-  } finally {
-    console.error = original;
-  }
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), {
+      action: "BLOCK", reason: "SNAPSHOT_UNAVAILABLE",
+      operatorId: "LMT", snapshotBlockNumber: null,
+    });
+  });
 });
 
 test("stale operator snapshot returns HTTP BLOCK/SNAPSHOT_STALE", async () => {
