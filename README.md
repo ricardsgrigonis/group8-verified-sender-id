@@ -66,13 +66,15 @@ bash scripts/besu-roles-init.sh
 docker compose build hardhat-node
 docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml --profile besu run --rm besu-deploy
 docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml --profile besu run --rm besu-contract-smoke
+docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml --profile besu run --rm besu-projection-smoke
 ```
 
 The deployer verifies the chain ID and persists the live Besu contract address,
 transaction hash and public role addresses in a local gitignored
-`infra/besu/generated/deployment.json`. The smoke test sends real
+`infra/besu/generated/deployment.json`. The contract smoke test sends real
 transactions for registration, aggregator permission and revocation, with
-negative role/duplicate tests. These tasks have been implemented but still
+negative role/duplicate tests. The separate projection smoke reads real Besu
+events and reconstructs independent in-memory operator registry snapshots. These tasks have been implemented but still
 require real Docker validation. See [docs/besu-contract-deploy.md](docs/besu-contract-deploy.md)
 for secure handling, failures and restart behaviour.
 
