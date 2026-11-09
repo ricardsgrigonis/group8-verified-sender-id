@@ -1,0 +1,94 @@
+name: M1 Besu PostgreSQL integration
+
+on:
+  push:
+    branches: ['milestone/m1']
+  pull_request:
+    branches: ['milestone/m1']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-registry-postgres-sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+      - name: Check worker script syntax
+        run: |
+          node --check packages/contracts/scripts/besu-db-sync.mjs
+          node --check packages/contracts/scripts/besu-db-sync-smoke.mjs
+          bash -n scripts/besu-init.sh scripts/db-init.sh scripts/besu-roles-init.sh
+      - name: Generate disposable local validator and database identities
+        run: |
+          bash scripts/besu-init.sh
+          bash scripts/db-init.sh
+          bash scripts/besu-roles-init.sh
+      - name: Check integrated Docker configuration
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml config --quiet
+      - name: Build local tools and sync images
+        run: |
+          docker compose build hardhat-node
+          docker buildx build --load \
+            -f infra/docker/sync.Dockerfile -t trusted-sender-sync:dev .
+      - name: Start real Besu and persistent PostgreSQL
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml \
+            --profile besu --profile db --profile sync up -d --wait \
+            besu-lmt besu-tele2 besu-bite besu-verifier postgres
+      - name: Deploy live Besu registry and write real synthetic events
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml \
+            --profile besu --profile db --profile sync run --rm besu-deploy
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml \
+            --profile besu --profile db --profile sync run --rm besu-contract-smoke
+      - name: Ensure migration 002 also works on an initialized database
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml \
+            --profile besu --profile db --profile sync run --rm db-migrate-sync
+      - name: Persist chain state to all three independent operator snapshots
+        run: |
+          for operator in sync-lmt sync-tele2 sync-bite; do
+            docker compose --env-file .env.besu --env-file .env.db \
+              -f compose.yaml -f compose.besu.yaml \
+              -f compose.postgres.yaml -f compose.sync.yaml \
+              --profile besu --profile db --profile sync \
+              run --rm -e SYNC_ONCE=1 "$operator"
+          done
+      - name: Verify persisted cursors and registry rows agree with live chain
+        run: |
+          docker compose --env-file .env.besu --env-file .env.db \
+            -f compose.yaml -f compose.besu.yaml \
+            -f compose.postgres.yaml -f compose.sync.yaml \
+            --profile besu --profile db --profile sync run --rm sync-db-smoke
+      - name: Show service logs if verification fails
+        if: failure()
+        run: |
+          if [ -f .env.besu ] && [ -f .env.db ]; then
+            docker compose --env-file .env.besu --env-file .env.db \
+              -f compose.yaml -f compose.besu.yaml \
+              -f compose.postgres.yaml -f compose.sync.yaml \
+              logs --no-color --tail=120
+          fi
+      - name: Stop test containers
+        if: always()
+        run: |
+          if [ -f .env.besu ] && [ -f .env.db ]; then
+            docker compose --env-file .env.besu --env-file .env.db \
+              -f compose.yaml -f compose.besu.yaml \
+              -f compose.postgres.yaml -f compose.sync.yaml down
+          fi
