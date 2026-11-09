@@ -28,6 +28,8 @@ jobs:
           node --check apps/sms-gateway/smoke.mjs
           node --check apps/sms-gateway/revocation-smoke.mjs
           node --check apps/sms-gateway/gateway.test.mjs
+          node --check apps/sms-gateway/http.mjs
+          node --check apps/sms-gateway/http.test.mjs
           bash -n scripts/besu-init.sh scripts/db-init.sh scripts/besu-roles-init.sh scripts/api-fixture-init.sh
       - name: Generate disposable local validator and database identities
         run: |
@@ -38,7 +40,7 @@ jobs:
         run: |
           docker compose --env-file .env.besu --env-file .env.db \
             -f compose.yaml -f compose.besu.yaml \
-            -f compose.postgres.yaml -f compose.sync.yaml config --quiet
+            -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml config --quiet
       - name: Build local tools and sync images
         run: |
           docker compose build hardhat-node
@@ -92,7 +94,7 @@ jobs:
       - name: Test gateway credentials and policy without external services
         run: |
           docker run --rm --network none trusted-sender-contracts:dev \
-            node --experimental-strip-types --test apps/sms-gateway/gateway.test.mjs
+            node --experimental-strip-types --test apps/sms-gateway/*.test.mjs
       - name: Prepare isolated API fixture directory without validator mounts
         run: bash scripts/api-fixture-init.sh
       - name: Seed active real Besu Sender ID and off-chain client accounts
