@@ -79,7 +79,8 @@ const server = createServer(async (req, res) => {
     reply(res, 503, {
       action: "BLOCK",
       reason: "SNAPSHOT_UNAVAILABLE",
-      operatorId: /^\\/v1\\/operators\\/(LMT|Tele2|Bite)\\/sms-check$/.exec(req.url ?? "")?.[1] ?? null,
+      // Route validation above already restricts this segment to known operators.
+      operatorId: (req.url ?? "").split("/")[3] ?? null,
       snapshotBlockNumber: null,
     });
   }
