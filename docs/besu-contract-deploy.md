@@ -76,6 +76,9 @@ docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml \
 
 docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml \
   --profile besu run --rm besu-contract-smoke
+
+docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml \
+  --profile besu run --rm besu-projection-smoke
 ```
 
 The deployment task recompiles the source using the existing Hardhat
@@ -92,6 +95,16 @@ transaction hash, block number and public admin/verifier addresses. Re-running
 `besu-deploy` verifies and reuses the recorded live contract; it does **not**
 redeploy or overwrite the record. Never treat the contract address from an
 earlier M0 Hardhat chain as the Besu address.
+
+The **read-only event projection smoke** fetches actual `SenderRegistered`,
+`AggregatorAuthorizationUpdated`, and `SenderRevoked` logs through
+`eth_getLogs`, verifies their contract address and block hashes, decodes them
+with the deployed contract ABI, and replays the results through the already
+unit-tested per-operator reducer. It constructs **separate in-memory** LMT,
+Tele2, and Bite snapshots. This proves the ABI/log-to-snapshot connection, but
+it does not yet persist projections to PostgreSQL or authenticate customer
+accounts. Run it **after** `besu-contract-smoke`, since it expects at least
+one complete synthetic lifecycle on-chain.
 
 The live-contract smoke test creates a **fresh synthetic Sender ID** on the
 persistent Besu chain and checks that:
@@ -110,6 +123,7 @@ Expected successful output includes:
 ```text
 PASS: SenderRegistry deployed at 0x...
 PASS: live Besu SenderRegistry transactions and role checks (chain 13378).
+PASS: decoded ... real Besu registry events into independent operator snapshots.
 ```
 
 The smoke test leaves **synthetic historical events** in the permanent
