@@ -53,12 +53,12 @@ BEGIN
     OR v_tip !~ '^0x[0-9a-f]{64}$'
     OR jsonb_typeof(v_records) IS DISTINCT FROM 'object'
     OR jsonb_typeof(v_events) IS DISTINCT FROM 'array'
-    OR v_state->>'operatorId' IS DISTINCT FROM v_operator
-    OR (v_state->>'chainId')::BIGINT IS DISTINCT FROM v_chain
-    OR lower(v_state->>'registryAddress') IS DISTINCT FROM v_contract
-    OR (v_state->>'lastScannedBlock')::BIGINT IS DISTINCT FROM v_to
-    OR lower(v_state->>'lastScannedBlockHash') IS DISTINCT FROM v_tip
-    OR (v_state->>'syncedAtEpochSeconds')::BIGINT IS DISTINCT FROM v_epoch
+    OR v_state.event->>'operatorId' IS DISTINCT FROM v_operator
+    OR (v_state.event->>'chainId')::BIGINT IS DISTINCT FROM v_chain
+    OR lower(v_state.event->>'registryAddress') IS DISTINCT FROM v_contract
+    OR (v_state.event->>'lastScannedBlock')::BIGINT IS DISTINCT FROM v_to
+    OR lower(v_state.event->>'lastScannedBlockHash') IS DISTINCT FROM v_tip
+    OR (v_state.event->>'syncedAtEpochSeconds')::BIGINT IS DISTINCT FROM v_epoch
   THEN
     RAISE EXCEPTION 'Invalid trusted registry scan payload';
   END IF;
@@ -94,12 +94,12 @@ BEGIN
   END IF;
 
   IF EXISTS (
-    SELECT 1 FROM jsonb_array_elements(v_events) e
-    WHERE (e->>'blockNumber')::BIGINT NOT BETWEEN v_from AND v_to
-       OR (e->>'logIndex')::INTEGER < 0
-       OR lower(e->>'blockHash') !~ '^0x[0-9a-f]{64}$'
-       OR lower(e->>'senderIdKey') !~ '^0x[0-9a-f]{64}$'
-       OR e->>'kind' NOT IN
+    SELECT 1 FROM jsonb_array_elements(v_events) AS e(event)
+    WHERE (e.event->>'blockNumber')::BIGINT NOT BETWEEN v_from AND v_to
+       OR (e.event->>'logIndex')::INTEGER < 0
+       OR lower(e.event->>'blockHash') !~ '^0x[0-9a-f]{64}$'
+       OR lower(e.event->>'senderIdKey') !~ '^0x[0-9a-f]{64}$'
+       OR e.event->>'kind' NOT IN
           ('SenderRegistered', 'AggregatorAuthorizationUpdated', 'SenderRevoked')
   ) THEN
     RAISE EXCEPTION 'Invalid event payload or scanned block range';
@@ -111,9 +111,9 @@ BEGIN
     block_hash, event_kind, event_payload
   )
   SELECT v_operator, v_chain, v_contract,
-    (e->>'blockNumber')::BIGINT, (e->>'logIndex')::INTEGER,
-    lower(e->>'blockHash'), e->>'kind', e
-  FROM jsonb_array_elements(v_events) e;
+    (e.event->>'blockNumber')::BIGINT, (e.event->>'logIndex')::INTEGER,
+    lower(e.event->>'blockHash'), e.event->>'kind', e
+  FROM jsonb_array_elements(v_events) AS e(event);
 
   -- Persist every registration in the pure reducer's resulting snapshot.
   -- Revoked sender names are never dropped or silently reassigned.
@@ -122,10 +122,10 @@ BEGIN
     organisation_id, status, valid_until
   )
   SELECT v_operator, lower(r.key),
-    r.value->>'canonicalSenderId',
-    r.value->>'organisationId',
-    r.value->>'status',
-    to_timestamp((r.value->>'validUntilEpochSeconds')::DOUBLE PRECISION)
+    r.value.event->>'canonicalSenderId',
+    r.value.event->>'organisationId',
+    r.value.event->>'status',
+    to_timestamp((r.value.event->>'validUntilEpochSeconds')::DOUBLE PRECISION)
   FROM jsonb_each(v_records) r
   ON CONFLICT (operator_id, sender_id_key)
   DO UPDATE SET
