@@ -53,12 +53,12 @@ BEGIN
     OR v_tip !~ '^0x[0-9a-f]{64}$'
     OR jsonb_typeof(v_records) IS DISTINCT FROM 'object'
     OR jsonb_typeof(v_events) IS DISTINCT FROM 'array'
-    OR v_state.event->>'operatorId' IS DISTINCT FROM v_operator
-    OR (v_state.event->>'chainId')::BIGINT IS DISTINCT FROM v_chain
-    OR lower(v_state.event->>'registryAddress') IS DISTINCT FROM v_contract
-    OR (v_state.event->>'lastScannedBlock')::BIGINT IS DISTINCT FROM v_to
-    OR lower(v_state.event->>'lastScannedBlockHash') IS DISTINCT FROM v_tip
-    OR (v_state.event->>'syncedAtEpochSeconds')::BIGINT IS DISTINCT FROM v_epoch
+    OR v_state->>'operatorId' IS DISTINCT FROM v_operator
+    OR (v_state->>'chainId')::BIGINT IS DISTINCT FROM v_chain
+    OR lower(v_state->>'registryAddress') IS DISTINCT FROM v_contract
+    OR (v_state->>'lastScannedBlock')::BIGINT IS DISTINCT FROM v_to
+    OR lower(v_state->>'lastScannedBlockHash') IS DISTINCT FROM v_tip
+    OR (v_state->>'syncedAtEpochSeconds')::BIGINT IS DISTINCT FROM v_epoch
   THEN
     RAISE EXCEPTION 'Invalid trusted registry scan payload';
   END IF;
@@ -122,10 +122,10 @@ BEGIN
     organisation_id, status, valid_until
   )
   SELECT v_operator, lower(r.key),
-    r.value.event->>'canonicalSenderId',
-    r.value.event->>'organisationId',
-    r.value.event->>'status',
-    to_timestamp((r.value.event->>'validUntilEpochSeconds')::DOUBLE PRECISION)
+    r.value->>'canonicalSenderId',
+    r.value->>'organisationId',
+    r.value->>'status',
+    to_timestamp((r.value->>'validUntilEpochSeconds')::DOUBLE PRECISION)
   FROM jsonb_each(v_records) r
   ON CONFLICT (operator_id, sender_id_key)
   DO UPDATE SET
