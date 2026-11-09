@@ -68,8 +68,8 @@ The default teaching demonstration uses a 60-second freshness threshold. It does
 
 ## Planned M1 integration
 
-- Deploy the contract to the four-validator Besu network and confirm JSON-RPC finality/health.
-- Add PostgreSQL migrations for applications, authenticated aggregator/client identities, per-operator registry projections, scan cursors and off-chain grants.
+- **Implemented but awaiting WSL Docker verification:** deploy the contract to the four-validator Besu network and replay authentic ABI-decoded registry events into independent *in-memory* operator snapshots (see [docs/besu-contract-deploy.md](besu-contract-deploy.md)).
+- **Verified in WSL Docker:** initial PostgreSQL schema for operator projections, scan cursors, aggregator identities and off-chain client grants; still needs versioned migrations and the real persistence adapter.
 - Build a NestJS authentication layer and event-ingestion service that decodes actual registry logs from Besu.
 - Store each operator's snapshot and cursor atomically and replay/reconcile after restart.
 - Expose authenticated simulated SMS endpoints; never allow a caller to spoof the server-established aggregator or client principal.
