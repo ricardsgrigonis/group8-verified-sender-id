@@ -2,7 +2,7 @@
 
 This adds a **separate, optional** Hyperledger Besu 26.11.0 network to the existing Hardhat M0 application. It consists of four QBFT validator nodes labelled LMT, Tele2, Bite and verifier. These are *simulated members of an academic local consortium*, not independently controlled telecom systems.
 
-**Scope:** QBFT genesis, local validator identities, Docker containers, persistent node volumes and an RPC consensus smoke check. The NestJS API, PostgreSQL, sender registry deployment on Besu, SMS simulation, operator snapshots and real organisation authentication are later M1 work and are **not implemented** by this network bootstrap.
+**Scope:** QBFT genesis, local validator identities, Docker containers, persistent node volumes and an RPC consensus smoke check. The separate **live contract deployment and ABI-event replay** are implemented as additional one-off M1 tasks; see [docs/besu-contract-deploy.md](besu-contract-deploy.md). The NestJS API, persistent PostgreSQL synchronization and live SMS ingress are not part of this infrastructure bootstrap.
 
 ## Prerequisites
 
