@@ -105,6 +105,19 @@ test("malformed identity configuration and bearer strings are rejected", () => {
   }));
 });
 
+test("a token cannot authenticate both aggregator and customer", () => {
+  assert.throws(() => validateCredentialConfig({
+    aggregators: [
+      { id: aggregatorA, sha256: hash(tokens.aggregatorA) },
+      { id: aggregatorB, sha256: hash(tokens.aggregatorB) },
+    ],
+    clients: [
+      { id: clientGood, sha256: hash(tokens.aggregatorA) },
+      { id: clientOther, sha256: hash(tokens.clientOther) },
+    ],
+  }), /never authenticate both/);
+});
+
 test("unrecognised operator does not trigger a database read", async () => {
   const result = await decideSms({
     operatorId: "Malicious", body: { senderId: "Swedbank" },
