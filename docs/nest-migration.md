@@ -71,6 +71,14 @@ M1 acceptance, so the generated lockfile must be reviewed and committed to
 `milestone/m1` before the migration is accepted. No certificate is part
 of this repository or Docker build.
 
+The optional GitHub Actions workflow
+[`M1 NestJS candidate preflight`](../.github/workflows/m1-nest-preflight.yml)
+also generates the lockfile on a clean runner, attempts the complete frozen
+NestJS TypeScript build, and uploads the generated file as the
+`nest-lockfile-candidate` artifact for **explicit review**. The artifact
+is not committed automatically. A successful *preflight* is useful evidence,
+but does **not** imply a passing live PostgreSQL/SMS integration test.
+
 ## 2. Build the pinned NestJS application
 
 Once the separate lockfile exists:
