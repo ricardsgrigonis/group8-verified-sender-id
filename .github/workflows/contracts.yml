@@ -70,14 +70,17 @@ jobs:
     # M1 only: keep the stable M0 main branch on its existing test matrix.
     if: github.ref == 'refs/heads/milestone/m1' || (github.event_name == 'pull_request' && github.base_ref == 'milestone/m1')
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Check out source
         uses: actions/checkout@v7
       - name: Check Besu setup scripts
         run: |
           bash -n scripts/besu-init.sh
+          bash -n scripts/besu-roles-init.sh
           node --check scripts/besu-smoke.mjs
+          node --check packages/contracts/scripts/besu-deploy.mjs
+          node --check packages/contracts/scripts/besu-contract-smoke.mjs
       - name: Generate local QBFT genesis and validator keys
         run: bash scripts/besu-init.sh
       - name: Validate combined Compose configuration
@@ -91,6 +94,18 @@ jobs:
         run: |
           docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml \
             --profile besu run --rm besu-smoke
+      - name: Create local Besu admin and verifier signing identities
+        run: bash scripts/besu-roles-init.sh
+      - name: Build contract tool image
+        run: docker compose build hardhat-node
+      - name: Deploy SenderRegistry through signed Besu transaction
+        run: |
+          docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml \
+            --profile besu run --rm besu-deploy
+      - name: Verify contract lifecycle on real Besu QBFT
+        run: |
+          docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml \
+            --profile besu run --rm besu-contract-smoke
       - name: Show validator logs on failure
         if: failure()
         run: |
