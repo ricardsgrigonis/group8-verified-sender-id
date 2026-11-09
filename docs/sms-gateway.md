@@ -27,8 +27,10 @@ perform real eParaksts/KYB checks, or connect to a telecom operator.
    client grants and calls the **same** tested M1 `evaluateSms` policy. It
    returns an `ALLOW` or `BLOCK` decision, reason and snapshot block height.
 
-**Trust boundaries:** The fixture generator has a locally mounted verifier
-signing key and SQL access, but the `sms-api` container **does not**. The
+**Trust boundaries:** The fixture generator has **only** a locally mounted verifier
+signing key, deployed-contract record, restricted fixture directory and SQL
+access, but the `sms-api` container **does not** receive a signing key,
+validator keys or the deployment file. The
 API mounts only *credential SHA-256 hashes*, not raw test bearer tokens.
 The one-off smoke test container receives the raw local tokens. Raw tokens
 and fixture metadata live under gitignored `infra/besu/generated/api/`.
@@ -85,6 +87,15 @@ docker compose --env-file .env.besu --env-file .env.db \
 ```
 
 ## 2. Seed one active on-chain sender and test customer grants
+
+Prepare the **separate restricted API fixture folder first**. This does
+not touch validator volumes or keys. It is necessary because the seeding
+container now mounts only the API data directory and the **single** verifier
+key/deployment record, not the entire Besu-generated directory:
+
+```bash
+bash scripts/api-fixture-init.sh
+```
 
 ```bash
 docker compose --env-file .env.besu --env-file .env.db \
