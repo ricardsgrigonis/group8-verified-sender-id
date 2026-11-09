@@ -1,19 +1,28 @@
 # M1 acceptance testing and business interpretation
 
-**Status (2026-11-09): technical acceptance tests PASS; formal milestone acceptance/merge PENDING.**
+**Status (2026-11-09): M1 ACCEPTED by the project owner after green CI and a successful self-reported local WSL/Docker walkthrough.**
 The four-validator Besu network, PostgreSQL event synchronization and recovery,
 SMS ALLOW/BLOCK, deliberate SQL rollback, NestJS pooled query adapter, and actual
 on-chain revocation plus cache-staleness recovery passed in the developer's WSL
 and/or clean GitHub Actions environments.
 
-Evidence at application commit `f2450e47`:
+**Final pre-signoff CI evidence at application commit `cdeff70d69a5fdf3332d1c542636e39a5f639429`:**
+- [Contract tests: all five jobs passed](https://github.com/ricardsgrigonis/group8-verified-sender-id/actions/runs/42699727149)
+- [Full Besu/Postgres/authenticated SMS/NestJS/revocation integration passed](https://github.com/ricardsgrigonis/group8-verified-sender-id/actions/runs/42699726456)
+- [Frozen NestJS preflight passed](https://github.com/ricardsgrigonis/group8-verified-sender-id/actions/runs/42699726476)
+
+**Earlier technical implementation evidence at commit `f2450e47`:**
 - [Contract tests (all five jobs green)](https://github.com/ricardsgrigonis/group8-verified-sender-id/actions/runs/42698434535)
 - [Full M1 live Besu/Postgres/SMS/NestJS/revocation workflow (green)](https://github.com/ricardsgrigonis/group8-verified-sender-id/actions/runs/42698434530)
 - [Reproducible frozen NestJS lockfile preflight (green)](https://github.com/ricardsgrigonis/group8-verified-sender-id/actions/runs/42697990625)
 
-This is **not a production release** and `milestone/m1` must not merge into
-`main` without explicit human review and approval. A new commit requires
-corresponding CI evidence before a new SHA is called fully verified.
+This is **not a production release**. The project owner explicitly approved
+M1 acceptance and a merge into `main` in the 2026-11-09 project discussion,
+**after reporting that the full local test flow passed without errors**.
+The local walkthrough result is a **user report**; raw terminal logs were not
+provided to this repository. The final documentation-only commit must receive
+fresh passing CI before the milestone PR is merged using **Create a merge commit**
+(never squash or rebase the milestone history).
 
 This is the canonical **"how to test M1 and what it means for the business"**
 document. It is intended for a technical reviewer, lecturer, or another team
@@ -269,9 +278,10 @@ M1 is accepted **only when all** of these are true:
 - [x] README and this guide reviewed against clean-runner commands and actual
   PASS/negative outputs; no committed secrets or workstation-specific prerequisites.
   An additional team-member WSL walkthrough is still welcome.
-- [ ] Explicit milestone acceptance decision; then and **only then** ask
-  for permission to merge `milestone/m1` into `main` using
-  **Create a merge commit** (do not squash this milestone history)
+- [x] Project-owner M1 acceptance and permission to merge `milestone/m1`
+  into `main` given on 2026-11-09 after reporting a complete green local test
+  flow; use **Create a merge commit** (do not squash milestone history).
+  The local result is self-reported, not independently logged here.
 
 An unchecked box is not a claim of completion. Record the exact date, commands,
 test output and tool version if an acceptance check changes. Do not claim

@@ -1,10 +1,12 @@
 # M1 academic SMS gateway — operator-local DB decisions
 
-This integration slice connects a simulated SMS ingress to the **existing live
-Besu → PostgreSQL** operator snapshots. It intentionally uses a small built-in
-Node.js HTTP adapter while NestJS dependencies and a **validated frozen
-pnpm-lock.yaml** are prepared. **It is not yet a NestJS service.** The
-authentication/policy core is transport independent and has separate tests.
+This integration slice connects a simulated SMS ingress to **live local
+Besu → PostgreSQL** operator snapshots. The original built-in Node.js HTTP
+adapter remains available as a baseline; the separate **NestJS 12 + pooled
+PostgreSQL adapter** is implemented and passed frozen-build and live SMS
+admission parity checks. See [NestJS migration](nest-migration.md) for its
+independent Compose overlay. Both adapters reuse the same independently
+authenticated aggregator/client policy and have dedicated tests.
 
 The gateway does not submit one transaction per SMS, query Besu for each SMS,
 perform real eParaksts/KYB checks, or connect to a telecom operator.

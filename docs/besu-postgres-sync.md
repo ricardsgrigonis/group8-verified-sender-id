@@ -6,10 +6,13 @@ in the existing PostgreSQL 18.6 development database. It does **not** introduce
 independent telecom-controlled databases, real sender ownership verification,
 authentication, a NestJS API, or production SMS delivery.
 
-Verified prerequisite slices: Besu QBFT consensus, live SenderRegistry contract
-transactions/event decoding, PostgreSQL 001 schema smoke, standalone 33 SMS
-policy tests and synthetic propagation demonstration. **The new durable sync
-worker still requires Docker acceptance testing.**
+Verified in clean GitHub Actions and the developer's WSL/Docker lab:
+Besu QBFT consensus, live SenderRegistry transaction/event decoding,
+PostgreSQL migrations, standalone SMS policy, persisted operator projections,
+restart-safe scan cursor recovery, and atomic rollback. The full M1 scenario
+also checks independently authenticated SMS decisions through the legacy HTTP
+adapter and the separate NestJS service. See the [M1 acceptance guide](m1-acceptance-and-business-guide.md)
+for the exact evidence and scope of these simulated tests.
 
 ## Preserve the network and database you already have
 

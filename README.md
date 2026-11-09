@@ -3,9 +3,9 @@
 A permissioned blockchain registry proof of concept for alphanumeric SMS Sender IDs in Latvia.
 
 **Project:** University of Latvia — Blockchain for Business, Group 8  
-**Status (2026-11-09):** M0 verified. The M1 technical implementation has now passed fresh GitHub Actions contract, QBFT, PostgreSQL, SMS API, NestJS parity, rollback, and real-chain revocation/recovery checks, in addition to earlier WSL Docker evidence. M1 stays on `milestone/m1` pending explicit human acceptance and permission to merge; **not production telecom integration**.
+**Status (2026-11-09):** M0 verified; M1 technical acceptance passed in GitHub Actions and the project owner reported a fully successful local WSL/Docker walkthrough. The owner approved the milestone merge into `main`. **Academic simulation only: no production telecom or KYB integration.**
 
-The registry records approved sender names, organisational identifiers, authorised SMS aggregators, expiration timestamps, and revocations. It does **not** verify company identity, inspect SMS content, or authenticate an aggregator's customers.
+The **on-chain registry** records approved sender names, organisational identifiers, authorised SMS aggregators, expiration timestamps, and revocations. It does **not** perform real legal-entity/KYB verification or inspect SMS content. The **off-chain SMS gateway** separately authenticates simulated aggregator and client accounts and checks operator-specific PostgreSQL snapshots.
 
 ## M1 reviewer quick links
 
@@ -45,7 +45,7 @@ docker compose logs -f hardhat-node
 docker compose down
 ```
 
-**M0 verification (2026-11-09):** WSL/Docker successfully built the contracts with Solidity 0.8.38 (Shanghai), passed all 12 Mocha tests and the TypeScript check, reported a healthy Hardhat node, and deployed `SenderRegistry` using Ignition. The reported local deployment address is deliberately not a fixed configuration value. The reviewed `pnpm-lock.yaml` is committed and used with `--frozen-lockfile`; a successful CI run still needs independent confirmation.
+**M0 verification (2026-11-09):** WSL/Docker successfully built the contracts with Solidity 0.8.38 (Shanghai), passed all 12 Mocha tests and the TypeScript check, reported a healthy Hardhat node, and deployed `SenderRegistry` using Ignition. The reported local deployment address is deliberately not a fixed configuration value. The reviewed `pnpm-lock.yaml` is committed and used with `--frozen-lockfile`; corresponding M0 contract and Docker test jobs also passed in the M1 CI workflow.
 
 The M0 local blockchain is **ephemeral**. After `docker compose down`, deleting/recreating the node or restarting it, deploy the contract again; do not assume earlier transactions or registration data survive. The four-validator QBFT lab and persistent PostgreSQL database are available as optional M1 Compose overlays.
 
