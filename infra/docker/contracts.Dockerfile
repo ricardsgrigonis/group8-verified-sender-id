@@ -24,6 +24,7 @@ RUN test -w /workspace
 # Any compiler download / dependency error fails the build immediately.
 RUN --mount=type=secret,id=work_ca,required=false,mode=0444 \
     if [ -s /run/secrets/work_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/work_ca; fi; \
-    pnpm install --frozen-lockfile && pnpm contracts:build
+    pnpm install --frozen-lockfile && pnpm contracts:build && \
+    test -s packages/contracts/artifacts/contracts/SenderRegistry.sol/SenderRegistry.json
 
 CMD ["pnpm", "contracts:test"]
