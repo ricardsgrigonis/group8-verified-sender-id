@@ -1,0 +1,77 @@
+# M1 integration overlay: combine with compose.yaml, compose.besu.yaml
+# and compose.postgres.yaml. Pass BOTH --env-file .env.besu and .env.db.
+x-sync-worker: &sync-worker
+  image: trusted-sender-sync:dev
+  build:
+    context: .
+    dockerfile: infra/docker/sync.Dockerfile
+  profiles: [sync]
+  restart: unless-stopped
+  depends_on:
+    besu-lmt:
+      condition: service_healthy
+    postgres:
+      condition: service_healthy
+  environment: &sync-environment
+    BESU_RPC_URL: http://besu-lmt:8545
+    BESU_EXPECTED_CHAIN_ID: "13378"
+    BESU_DEPLOYMENT_FILE: /deployment/deployment.json
+    PGHOST: postgres
+    PGPORT: "5432"
+    PGUSER: ${POSTGRES_USER:?run bash scripts/db-init.sh}
+    PGDATABASE: ${POSTGRES_DB:?run bash scripts/db-init.sh}
+    PGPASSWORD: ${POSTGRES_PASSWORD:?run bash scripts/db-init.sh}
+    SYNC_BATCH_SIZE: "500"
+    SYNC_POLL_MS: "3000"
+  volumes:
+    - ./infra/besu/generated/deployment.json:/deployment/deployment.json:ro
+  networks:
+    - default
+    - besu-lab
+
+services:
+  # The original 001_init.sql was applied automatically only on a fresh DB.
+  # This explicit migration also works against an existing persistent volume.
+  db-migrate-sync:
+    image: postgres:18.6-alpine3.24
+    profiles: [sync]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: ${POSTGRES_USER:?run bash scripts/db-init.sh}
+      PGDATABASE: ${POSTGRES_DB:?run bash scripts/db-init.sh}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?run bash scripts/db-init.sh}
+    volumes:
+      - ./infra/postgres/migrations/002_operator_sync.sql:/migrations/002_operator_sync.sql:ro
+    command: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "/migrations/002_operator_sync.sql"]
+
+  sync-lmt:
+    <<: *sync-worker
+    environment:
+      <<: *sync-environment
+      OPERATOR_ID: LMT
+
+  sync-tele2:
+    <<: *sync-worker
+    environment:
+      <<: *sync-environment
+      OPERATOR_ID: Tele2
+
+  sync-bite:
+    <<: *sync-worker
+    environment:
+      <<: *sync-environment
+      OPERATOR_ID: Bite
+
+  # One-shot SQL/RPC acceptance check, after three workers have caught up.
+  sync-db-smoke:
+    <<: *sync-worker
+    restart: "no"
+    environment:
+      <<: *sync-environment
+      OPERATOR_ID: LMT
+    command: ["node", "--experimental-strip-types", "packages/contracts/scripts/besu-db-sync-smoke.mjs"]
