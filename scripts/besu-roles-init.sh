@@ -36,5 +36,15 @@ for role in admin verifier; do
   chmod 600 "$ROLES/$role.key"
 done
 
+# The contracts Docker image runs as UID 1000. GitHub-hosted Linux runners
+# may use another UID; grant only that container user ownership of the test
+# secrets and the deployment-record folder. No change on normal UID 1000 WSL.
+if [[ "$(id -u)" != "1000" || "$(id -g)" != "1000" ]]; then
+  docker run --rm --user 0:0 --entrypoint /bin/sh \
+    --volume "$NETWORK:/generated:rw" \
+    node:26.13.0-bookworm-slim -ec \
+    'chown 1000:1000 /generated /generated/roles /generated/roles/*.key; chmod 700 /generated/roles; chmod 600 /generated/roles/*.key'
+fi
+
 echo "Created two independent local-only test signing identities under infra/besu/generated/roles/."
 echo "These are untracked private keys. Never upload, commit, screenshot or reuse them on public networks."
