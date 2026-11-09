@@ -28,7 +28,7 @@ jobs:
           node --check apps/sms-gateway/smoke.mjs
           node --check apps/sms-gateway/revocation-smoke.mjs
           node --check apps/sms-gateway/gateway.test.mjs
-          bash -n scripts/besu-init.sh scripts/db-init.sh scripts/besu-roles-init.sh
+          bash -n scripts/besu-init.sh scripts/db-init.sh scripts/besu-roles-init.sh scripts/api-fixture-init.sh
       - name: Generate disposable local validator and database identities
         run: |
           bash scripts/besu-init.sh
@@ -93,6 +93,8 @@ jobs:
         run: |
           docker run --rm --network none trusted-sender-contracts:dev \
             node --experimental-strip-types --test apps/sms-gateway/gateway.test.mjs
+      - name: Prepare isolated API fixture directory without validator mounts
+        run: bash scripts/api-fixture-init.sh
       - name: Seed active real Besu Sender ID and off-chain client accounts
         run: |
           docker compose --env-file .env.besu --env-file .env.db \
