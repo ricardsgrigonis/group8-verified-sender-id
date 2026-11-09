@@ -2,7 +2,7 @@
 
 M1 includes a separate PostgreSQL 18.6 Docker Compose overlay with a persistent database volume, initial SQL schema, and a transactional smoke test. This prepares the data model for local operator registry snapshots, chain-log cursors and **off-chain** aggregator/client account grants.
 
-This is an academic development database. The NestJS API, real authentication, live Besu event ingestion and persistence adapter have **not yet been implemented**. LMT/Tele2/Bite entries represent separate *logical* operator snapshots inside one database, **not three independently operated PostgreSQL servers**.
+This is an academic development database. **Live Besu event ingestion and durable LMT/Tele2/Bite operator projections have been implemented and verified** in the optional M1 sync overlay, including a restart/resume and live PostgreSQL smoke. A local-only SMS HTTP bridge with separately verified simulated aggregator/client credentials has also been committed, but its live Docker test is pending. The required NestJS transport remains to be implemented. LMT/Tele2/Bite represent separate *logical* operator snapshots inside one database, **not three independently operated PostgreSQL servers**.
 
 ## One-time setup (WSL / Bash)
 
@@ -51,7 +51,7 @@ The host TCP port is **127.0.0.1:15432**, using the random credentials in `.env.
 
 The authoritative registry remains the smart contract, and the authoritative account verification remains the API/identity system. **The database does not inherently authenticate client accounts, verify legal ownership or prove that an SMS is safe.**
 
-Once implemented, the sync worker must persist the registry projection, applied events and operator scan cursor in **one PostgreSQL transaction**. Never mark a block scanned before all its effects are durably saved.
+The `compose.sync.yaml` workers already persist the registry projection, applied logs and each operator's scan cursor in **one PostgreSQL transaction**. The `002_operator_sync.sql` migration must be applied explicitly to an existing volume; see [docs/besu-postgres-sync.md](besu-postgres-sync.md). A scanned block is never marked committed before its effects are written.
 
 ## Migration and persistence caveats
 
