@@ -112,7 +112,7 @@ BEGIN
   )
   SELECT v_operator, v_chain, v_contract,
     (e.event->>'blockNumber')::BIGINT, (e.event->>'logIndex')::INTEGER,
-    lower(e.event->>'blockHash'), e.event->>'kind', e
+    lower(e.event->>'blockHash'), e.event->>'kind', e.event
   FROM jsonb_array_elements(v_events) AS e(event);
 
   -- Persist every registration in the pure reducer's resulting snapshot.
