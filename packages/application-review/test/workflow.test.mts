@@ -18,7 +18,7 @@ const verify = (application: ReturnType<typeof submitApplication>) =>
 test("Sender ID normalization matches ASCII contract rules", () => {
   assert.equal(canonicalizeSenderId("SwedbankLV"), "swedbanklv");
   assert.equal(canonicalizeSenderId("AB-C"), "ab-c");
-  for (const invalid of ["AB", "1234", " Leading", "Trailing ", "AB#", "ābc", "ABCDEFGHIJKL", "", null]) {
+  for (const invalid of ["AB", "1234", " Leading", "Trailing ", "AB#", "ABC\n", "ābc", "ABCDEFGHIJKL", "", null]) {
     assert.throws(() => canonicalizeSenderId(invalid), /contract profile/);
   }
 });

@@ -64,7 +64,8 @@ function requireText(value: unknown, field: string): string {
 export function canonicalizeSenderId(senderId: unknown): string {
   if (typeof senderId !== "string" ||
       senderId.length < 3 || senderId.length > 11 ||
-      !/^[A-Za-z0-9][A-Za-z0-9 -]*[A-Za-z0-9]$/.test(senderId) ||
+      /[^A-Za-z0-9 -]/.test(senderId) ||
+      !/^[A-Za-z0-9].*[A-Za-z0-9]$/.test(senderId) ||
       !/[A-Za-z]/.test(senderId)) {
     throw new Error("Sender ID must match the 3-11 ASCII contract profile");
   }

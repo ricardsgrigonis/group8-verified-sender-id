@@ -1,0 +1,114 @@
+import { readFileSync } from "node:fs";
+import { ConflictException, Injectable, OnModuleDestroy, ServiceUnavailableException } from "@nestjs/common";
+import { Contract, Interface, JsonRpcProvider, Wallet, Transaction, keccak256, toUtf8Bytes, FetchRequest } from "ethers";
+import type { ApplicationRecord } from "./application-workflow.js";
+
+const abi = new Interface([
+  "function getRegistration(string) view returns (tuple(string canonicalSenderId, bytes32 organisationId, uint64 validUntil, uint8 status))",
+  "function registerSender(string,bytes32,uint64)",
+  "function hasRole(bytes32,address) view returns (bool)",
+  "error SenderIdNotRegistered(bytes32)",
+  "event SenderRegistered(bytes32 indexed senderIdKey,bytes32 indexed organisationId,string canonicalSenderId,uint64 validUntil,address indexed verifier)",
+]);
+const chainId = 13378n;
+
+@Injectable()
+export class ApplicationChain implements OnModuleDestroy {
+  private readonly provider?: JsonRpcProvider;
+  private readonly signer?: Wallet;
+  private readonly contract?: Contract;
+  private readonly address?: string;
+
+  constructor() {
+    if (!process.env.M2_CREDENTIALS_FILE) return;
+    const { contractAddress, verifierAddress, chainId: expectedChain } = JSON.parse(
+      readFileSync(process.env.M2_DEPLOYMENT_FILE!, "utf8"),
+    );
+    const request = new FetchRequest(process.env.M2_RPC_URL!);
+    request.timeout = 5000;
+    this.provider = new JsonRpcProvider(request, undefined, { cacheTimeout: -1 });
+    const key = readFileSync(process.env.M2_VERIFIER_KEY_FILE!, "utf8").trim();
+    this.signer = new Wallet(key.startsWith("0x") ? key : "0x" + key, this.provider);
+    if (BigInt(expectedChain) !== chainId || this.signer.address !== verifierAddress) {
+      throw new Error("M2 deployment and verifier configuration do not match");
+    }
+    this.address = contractAddress;
+    this.contract = new Contract(contractAddress, abi, this.provider);
+  }
+
+  onModuleDestroy(): void {
+    this.provider?.destroy();
+  }
+
+  async reserved(name: string): Promise<boolean> {
+    const key = keccak256(toUtf8Bytes(name));
+    try {
+      if (!this.provider || !this.contract || (await this.provider.getNetwork()).chainId !== chainId) {
+        throw new Error("Unexpected registry network");
+      }
+      await this.contract.getRegistration(name);
+      return true;
+    } catch (error) {
+      const revert = error as { revert?: { name?: string; args?: readonly unknown[] } };
+      if (revert.revert?.name === "SenderIdNotRegistered" && revert.revert.args?.[0] === key) return false;
+      throw new ServiceUnavailableException("Registry lookup failed");
+    }
+  }
+
+  async sign(application: ApplicationRecord): Promise<string> {
+    if (!this.signer || !this.provider || !this.contract) throw new ServiceUnavailableException();
+    if (await this.reserved(application.canonicalSenderId)) throw new ConflictException("Sender ID already reserved");
+    const role = keccak256(toUtf8Bytes("VERIFIER_ROLE"));
+    if (!await this.contract.hasRole(role, this.signer.address)) {
+      throw new ServiceUnavailableException("Registry signer lacks verifier role");
+    }
+    const block = await this.provider.getBlock("latest");
+    if (!block) throw new ServiceUnavailableException("Registry block unavailable");
+    return this.signer.signTransaction({
+      to: this.address,
+      data: abi.encodeFunctionData("registerSender", [
+        application.canonicalSenderId, application.organisationId, block.timestamp + 365 * 86400,
+      ]),
+      chainId,
+      nonce: await this.provider.getTransactionCount(this.signer.address, "pending"),
+      gasLimit: 300000,
+      gasPrice: 0,
+      type: 0,
+    });
+  }
+
+  async confirm(raw: string, application: ApplicationRecord): Promise<{ hash: string; reverted: boolean }> {
+    if (!this.provider || !this.signer) throw new ServiceUnavailableException();
+    const transaction = Transaction.from(raw);
+    const hash = transaction.hash!;
+    if ((await this.provider.getNetwork()).chainId !== chainId) throw new ServiceUnavailableException();
+    let receipt = await this.provider.getTransactionReceipt(hash);
+    if (!receipt) {
+      try {
+        await this.provider.broadcastTransaction(raw);
+      } catch {
+        // A retry may find this exact transaction already pending or mined.
+        receipt = await this.provider.getTransactionReceipt(hash);
+        if (!receipt && !await this.provider.getTransaction(hash)) {
+          throw new ServiceUnavailableException("Registration broadcast uncertain, retry this application");
+        }
+      }
+      receipt ??= await this.provider.waitForTransaction(hash, 1, 15000);
+    }
+    if (!receipt) throw new ServiceUnavailableException("Registration confirmation pending");
+    if (receipt.status === 0) return { hash, reverted: true };
+    const expected = abi.decodeFunctionData("registerSender", transaction.data);
+    const event = receipt.logs.some((log) => {
+      if (log.address.toLowerCase() !== this.address?.toLowerCase()) return false;
+      const decoded = abi.parseLog(log);
+      return decoded?.name === "SenderRegistered" &&
+        decoded.args.senderIdKey === keccak256(toUtf8Bytes(application.canonicalSenderId)) &&
+        decoded.args.canonicalSenderId === application.canonicalSenderId &&
+        decoded.args.organisationId === application.organisationId &&
+        decoded.args.validUntil === expected[2] &&
+        decoded.args.verifier.toLowerCase() === this.signer?.address.toLowerCase();
+    });
+    if (receipt.status !== 1 || !event) throw new ServiceUnavailableException("Registration receipt did not match approval");
+    return { hash, reverted: false };
+  }
+}

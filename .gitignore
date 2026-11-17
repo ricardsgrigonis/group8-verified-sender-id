@@ -31,3 +31,6 @@ docker-build*.log
 # Locally generated QBFT genesis and private validator identities
 infra/besu/generated/
 .env.besu
+
+# Domain module copied into the isolated Nest build.
+/integrations/nest-api/src/application-workflow.ts

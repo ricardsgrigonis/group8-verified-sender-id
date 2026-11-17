@@ -64,6 +64,10 @@ export class SnapshotService implements OnModuleInit, OnModuleDestroy {
     await this.pool.query("SELECT 1");
   }
 
+  async connect(): Promise<pg.PoolClient> {
+    return this.pool.connect();
+  }
+
   async loadSnapshot(operatorId: string): Promise<Snapshot | null> {
     // Reject caller-controlled identifiers BEFORE entering SQL. $1 binds
     // the known operator name, preventing SQL injection or cross-tenant reads.
