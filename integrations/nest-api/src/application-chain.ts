@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { ConflictException, Injectable, OnModuleDestroy, ServiceUnavailableException } from "@nestjs/common";
+import { ConflictException, HttpException, Injectable, OnModuleDestroy, ServiceUnavailableException } from "@nestjs/common";
 import { Contract, getAddress, Interface, JsonRpcProvider, Wallet, Transaction, keccak256, toUtf8Bytes, FetchRequest } from "ethers";
 import type { ApplicationRecord } from "./application-workflow.js";
 
@@ -11,6 +11,10 @@ const abi = new Interface([
   "event SenderRegistered(bytes32 indexed senderIdKey,bytes32 indexed organisationId,string canonicalSenderId,uint64 validUntil,address indexed verifier)",
 ]);
 const chainId = 13378n;
+
+type RegistrationReceipt =
+  | { outcome: "confirmed" | "reverted"; hash: string }
+  | { outcome: "replaced"; hash: string; replacementHash: string };
 
 @Injectable()
 export class ApplicationChain implements OnModuleDestroy {
@@ -58,26 +62,47 @@ export class ApplicationChain implements OnModuleDestroy {
   async sign(application: ApplicationRecord): Promise<string> {
     if (!this.signer || !this.provider || !this.contract) throw new ServiceUnavailableException();
     if (await this.reserved(application.canonicalSenderId)) throw new ConflictException("Sender ID already reserved");
+    try {
+      return await this.prepareTransaction(application, this.provider, this.signer, this.contract);
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      throw new ServiceUnavailableException("Registry signer or RPC unavailable");
+    }
+  }
+
+  private async prepareTransaction(
+    application: ApplicationRecord, provider: JsonRpcProvider, signer: Wallet, contract: Contract,
+  ): Promise<string> {
     const role = keccak256(toUtf8Bytes("VERIFIER_ROLE"));
-    if (!await this.contract.hasRole(role, this.signer.address)) {
+    if (!await contract.hasRole(role, signer.address)) {
       throw new ServiceUnavailableException("Registry signer lacks verifier role");
     }
-    const block = await this.provider.getBlock("latest");
+    const block = await provider.getBlock("latest");
     if (!block) throw new ServiceUnavailableException("Registry block unavailable");
-    return this.signer.signTransaction({
+    return signer.signTransaction({
       to: this.address,
       data: abi.encodeFunctionData("registerSender", [
         application.canonicalSenderId, application.organisationId, block.timestamp + 365 * 86400,
       ]),
       chainId,
-      nonce: await this.provider.getTransactionCount(this.signer.address, "pending"),
+      nonce: await provider.getTransactionCount(signer.address, "pending"),
       gasLimit: 300000,
       gasPrice: 0,
       type: 0,
     });
   }
 
-  async confirm(raw: string, application: ApplicationRecord): Promise<{ hash: string; reverted: boolean }> {
+  async confirm(raw: string, application: ApplicationRecord): Promise<RegistrationReceipt> {
+    try {
+      return await this.reconcile(raw, application);
+    } catch (error) {
+      // ethers errors can include a serialized signed transaction or RPC URL.
+      if (error instanceof HttpException) throw error;
+      throw new ServiceUnavailableException("Registration confirmation unavailable, retry this application");
+    }
+  }
+
+  private async reconcile(raw: string, application: ApplicationRecord): Promise<RegistrationReceipt> {
     if (!this.provider || !this.signer || !this.address) throw new ServiceUnavailableException();
     const transaction = Transaction.from(raw);
     const hash = transaction.hash;
@@ -95,13 +120,18 @@ export class ApplicationChain implements OnModuleDestroy {
         // A retry may find this exact transaction already pending or mined.
         receipt = await this.provider.getTransactionReceipt(hash);
         if (!receipt && !await this.provider.getTransaction(hash)) {
+          const replacementHash = await findConfirmedReplacement(this.provider, this.signer.address, transaction.nonce, hash);
+          if (replacementHash) return { hash, outcome: "replaced", replacementHash };
           throw new ServiceUnavailableException("Registration broadcast uncertain, retry this application");
         }
       }
       receipt ??= await this.provider.waitForTransaction(hash, 1, 15000);
     }
     if (!receipt) throw new ServiceUnavailableException("Registration confirmation pending");
-    if (receipt.status === 0) return { hash, reverted: true };
+    if (receipt.hash !== hash || receipt.to !== transaction.to || receipt.from !== transaction.from) {
+      throw new ServiceUnavailableException("Registry receipt did not match the signed transaction");
+    }
+    if (receipt.status === 0) return { hash, outcome: "reverted" };
     const event = receipt.logs.some((log) => {
       if (log.address.toLowerCase() !== this.address?.toLowerCase()) return false;
       const decoded = abi.parseLog(log);
@@ -113,6 +143,31 @@ export class ApplicationChain implements OnModuleDestroy {
         decoded.args.verifier.toLowerCase() === this.signer?.address.toLowerCase();
     });
     if (receipt.status !== 1 || !event) throw new ServiceUnavailableException("Registration receipt did not match approval");
-    return { hash, reverted: false };
+    return { hash, outcome: "confirmed" };
   }
+}
+
+// A higher pending nonce or an absent receipt alone cannot prove replacement.
+// Locate the mined transaction that consumed this nonce on the QBFT chain.
+async function findConfirmedReplacement(
+  provider: JsonRpcProvider, signer: string, nonce: number, originalHash: string,
+): Promise<string | null> {
+  let high = await provider.getBlockNumber();
+  if (await provider.getTransactionCount(signer, high) <= nonce) return null;
+  // Start at the tip to avoid requesting pruned historical state for a recent replacement.
+  let distance = 1;
+  let low = Math.max(0, high - distance);
+  while (low > 0 && await provider.getTransactionCount(signer, low) > nonce) {
+    high = low;
+    distance *= 2;
+    low = Math.max(0, high - distance);
+  }
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (await provider.getTransactionCount(signer, middle) > nonce) high = middle;
+    else low = middle + 1;
+  }
+  const block = await provider.getBlock(low, true);
+  const consumed = block?.prefetchedTransactions.find((tx) => tx.from === signer && tx.nonce === nonce);
+  return consumed && consumed.hash !== originalHash ? consumed.hash : null;
 }

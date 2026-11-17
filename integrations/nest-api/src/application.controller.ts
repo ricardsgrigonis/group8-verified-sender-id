@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Headers, Param, Post } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, Header, Headers, Param, Post, Query } from "@nestjs/common";
 import { ApplicationIdentity } from "./application-identity.js";
 import { ApplicationService } from "./application.service.js";
 
@@ -18,8 +18,10 @@ export class ApplicationController {
   }
 
   @Get(":id")
-  get(@Headers("authorization") auth: string | undefined, @Param("id") id: string) {
-    return this.applications.get(id, this.identity.authenticate(auth));
+  @Header("Cache-Control", "private, no-store")
+  get(@Headers("authorization") auth: string | undefined, @Param("id") id: string, @Query("after") after?: unknown) {
+    const principal = this.identity.authenticate(auth);
+    return this.applications.get(id, principal, after);
   }
 
   @Post(":id/verification")

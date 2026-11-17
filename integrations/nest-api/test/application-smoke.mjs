@@ -23,6 +23,7 @@ async function request(pathname, actor, body, expected) {
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(30000),
   });
+  if (body === undefined && response.ok) assert.match(response.headers.get("cache-control") ?? "", /no-store/);
   const payload = await response.json();
   assert.equal(response.status, expected, `${pathname} ${JSON.stringify(payload)}`);
   return payload;
@@ -47,11 +48,24 @@ const original = await submit(name());
 assert.equal(original.canonicalSenderId, original.requestedSenderId.toLowerCase());
 await get(path(original.id), other, 404);
 await post(path(original.id, "/verification"), applicant, { evidenceRef: "fixture:demo-a" }, 403);
+await post(path(original.id, "/decision"), reviewer, { decision: "REJECT", reason: "bad\u0000text" }, 400);
+await post(path(original.id, "/verification"), reviewer, { evidenceRef: "fixture:unknown" }, 400);
+assert.equal((await get(path(original.id), applicant)).application.status, "SUBMITTED");
 await register(original.id, 409);
 await approve(original.id, reviewer, 409);
 const failed = await verify(original.id, reviewer, "fixture:demo-b");
 assert.equal(failed.mockKybStatus, "FAILED");
 await approve(original.id, reviewer, 409);
+const inactive = await verify(original.id, reviewer, "fixture:inactive");
+assert.equal(inactive.mockKybStatus, "FAILED");
+const { history: verificationHistory } = await get(path(original.id), reviewer);
+const checks = verificationHistory.filter(entry => entry.action === "MOCK_KYB_CHECKED");
+const wrongOrganisation = checks.find(check => check.details.evidenceRef === "fixture:demo-b");
+assert.equal(wrongOrganisation.details.businessVerified, false);
+assert.equal(wrongOrganisation.details.representationVerified, false);
+const inactiveBusiness = checks.find(check => check.details.evidenceRef === "fixture:inactive");
+assert.equal(inactiveBusiness.details.businessVerified, false);
+assert.equal(inactiveBusiness.details.representationVerified, true);
 const checked = await verify(original.id);
 assert.equal(checked.mockKybStatus, "VERIFIED");
 const approved = await approve(original.id);
@@ -73,6 +87,7 @@ assert.ok((await submit("CSDD-LV")).nameAssessment.reasons.includes("BRAND_VARIA
 await verify(lookalike.id);
 await approve(lookalike.id, reviewer, 409);
 await reject(lookalike.id);
+await post(path(lookalike.id, "/appeal"), applicant, { explanation: "bad\ud800text" }, 400);
 await appeal(lookalike.id, other, 404);
 await appeal(lookalike.id);
 await appeal(lookalike.id, applicant, 409);
@@ -106,4 +121,15 @@ await register(competitor.id);
 await approve(contested.id, independent, 409);
 await register(contested.id, 409);
 assert.equal((await get(path(contested.id), applicant)).application.status, "APPEALED");
+// Repeated checks append audit evidence. Follow the cursor across the page boundary.
+const paged = await submit(name());
+for (let i = 0; i < 50; i++) await verify(paged.id);
+const firstPage = await get(path(paged.id), applicant);
+assert.equal(firstPage.history.length, 50);
+assert.equal(firstPage.history[49].sequence, firstPage.nextHistoryCursor);
+const nextPage = await get(path(paged.id, "?after=" + firstPage.nextHistoryCursor), applicant);
+assert.equal(nextPage.history.length, 1);
+assert.ok(BigInt(nextPage.history[0].sequence) > BigInt(firstPage.nextHistoryCursor));
+assert.equal(nextPage.nextHistoryCursor, null);
+await get(path(paged.id, "?after=9223372036854775808"), applicant, 400);
 console.log("PASS: M2 NestJS/PostgreSQL/SenderRegistry approval, appeal, audit and duplicate acceptance.");

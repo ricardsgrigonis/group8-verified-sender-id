@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { BadRequestException, ForbiddenException, Injectable, UnauthorizedException } from "@nestjs/common";
+import { id } from "ethers";
 
-export type Principal = { id: string; role: "applicant" | "reviewer"; organisation?: "demo-a" | "demo-b" };
-const fixtures = new Map<string, { organisation: Principal["organisation"]; active: boolean; representative: string }>([
+type DemoOrganisation = "demo-a" | "demo-b";
+export type Principal = { id: string; role: "applicant" | "reviewer"; organisation?: DemoOrganisation };
+const fixtures = new Map<string, { organisation: DemoOrganisation; active: boolean; representative: string }>([
   ["fixture:demo-a", { organisation: "demo-a", active: true, representative: "applicant-a" }],
   ["fixture:demo-b", { organisation: "demo-b", active: true, representative: "applicant-b" }],
   ["fixture:inactive", { organisation: "demo-a", active: false, representative: "applicant-a" }],
@@ -41,12 +43,13 @@ export class ApplicationIdentity {
   }
 }
 
-export function mockKyb(applicantId: string, organisation: Principal["organisation"], evidenceRef: unknown) {
+export function mockKyb(applicantId: string, organisationId: string, evidenceRef: unknown) {
   if (typeof evidenceRef !== "string") throw new BadRequestException("A synthetic evidence reference is required");
   const fixture = fixtures.get(evidenceRef);
   if (!fixture) throw new BadRequestException("Unknown synthetic evidence reference");
-  const businessVerified = fixture.active && fixture.organisation === organisation;
-  const representationVerified = fixture.representative === applicantId;
+  const matchesOrganisation = id(fixture.organisation) === organisationId;
+  const businessVerified = matchesOrganisation && fixture.active;
+  const representationVerified = matchesOrganisation && fixture.representative === applicantId;
   const result = businessVerified && representationVerified ? "VERIFIED" as const : "FAILED" as const;
   return { result, evidenceRef, businessVerified, representationVerified };
 }

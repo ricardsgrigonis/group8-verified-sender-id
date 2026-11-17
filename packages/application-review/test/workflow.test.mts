@@ -111,3 +111,28 @@ test("a reviewer cannot directly activate or forge chain confirmation", () => {
   assert.equal(active.status,"ACTIVE");
   assert.equal(active.chainTxHash,TX);
 });
+
+test("an appeal decision needs an open appeal matching the original rejection", () => {
+  const rejection = decideApplication(verify(submit()), {
+    reviewerId: "reviewer-a", decision: "REJECT", reason: "Missing rights",
+  });
+  const appealed = appealRejection(rejection, { id: APPEAL, explanation: "New evidence" });
+  const decide = (record: typeof appealed) => decideApplication(record, {
+    reviewerId: "reviewer-b", decision: "APPROVE", reason: "Reviewed evidence",
+  });
+  assert.throws(() => decide({ ...appealed, appeal: null }), /consistent open appeal/);
+  assert.throws(() => decide({ ...appealed, lastReviewerId: "reviewer-c" }), /consistent open appeal/);
+  assert.throws(() => decide({ ...appealed, appeal: {
+    ...appealed.appeal!, outcome: "UPHELD", decidedBy: "reviewer-c",
+  } }), /consistent open appeal/);
+});
+
+test("stored review text supports supplementary characters and rejects invalid PostgreSQL text", () => {
+  const reject = (reason: string) => decideApplication(submit(), {
+    reviewerId: "reviewer-a", decision: "REJECT", reason,
+  });
+  assert.equal(reject("Valid 📨").decisionReason, "Valid 📨");
+  for (const reason of ["A\u0000B", "A\ud800B", "A\udfffB"]) {
+    assert.throws(() => reject(reason), /cannot be stored/);
+  }
+});

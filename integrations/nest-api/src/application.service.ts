@@ -7,11 +7,9 @@ import { ApplicationChain } from "./application-chain.js";
 import { mockKyb, type Principal } from "./application-identity.js";
 import {
   appealRejection, assessSenderName, canonicalizeSenderId, decideApplication,
-  recordMockKyb, recordTrustedChainRegistration, submitApplication,
+  recordMockKyb, recordTrustedChainRegistration, requireReviewText, requireUuid, submitApplication,
   type ApplicationRecord,
 } from "./application-workflow.js";
-
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 type Stored = {
   record: ApplicationRecord;
@@ -38,7 +36,6 @@ const loadApplication = `
   FROM sender_applications a
   LEFT JOIN sender_application_appeals ap USING (application_id)
   WHERE a.application_id = $1
-  FOR UPDATE OF a
 `;
 type Body = Record<string, unknown>;
 
@@ -77,13 +74,16 @@ export class ApplicationService {
   }
 
   private async lookup(client: PoolClient, id: string, principal: Principal): Promise<Stored> {
-    if (!uuid.test(id)) throw new BadRequestException("Invalid application ID");
-    const { rows: [row] } = await client.query<Stored>(
-      loadApplication, [id],
-    );
-    if (!row || (principal.role === "applicant" && row.applicant_id !== principal.id)) {
-      throw new NotFoundException("Application not found");
-    }
+    workflow(() => requireUuid(id, "Application ID"), true);
+    // Use a separate statement to lock the parent first. At READ COMMITTED a
+    // join started before a concurrent appeal commits can see an older child.
+    const locked = await client.query(`
+      SELECT application_id FROM sender_applications
+      WHERE application_id = $1 AND ($2::text IS NULL OR applicant_principal_id = $2)
+      FOR UPDATE
+    `, [id, principal.role === "applicant" ? principal.id : null]);
+    if (!locked.rowCount) throw new NotFoundException("Application not found");
+    const { rows: [row] } = await client.query<Stored>(loadApplication, [id]);
     return row;
   }
 
@@ -139,14 +139,24 @@ export class ApplicationService {
     }));
   }
 
-  async get(id: string, principal: Principal) {
+  async get(id: string, principal: Principal, after: unknown = "0") {
+    // PostgreSQL bigint sequences can exceed the exact integer range of JavaScript numbers.
+    if (typeof after !== "string" || !/^[0-9]{1,19}$/.test(after) || BigInt(after) > 9223372036854775807n) {
+      throw new BadRequestException("Invalid audit history cursor");
+    }
+    const pageSize = 50;
     return this.withClient((client) => this.transaction(client, async () => {
       const { record } = await this.lookup(client, id, principal);
       const history = await client.query(
-        "SELECT sequence, actor_id, action, recorded_at, record, details FROM sender_application_audit WHERE application_id = $1 ORDER BY sequence",
-        [id],
+        `SELECT sequence, actor_id, action, recorded_at, record, details
+         FROM sender_application_audit
+         WHERE application_id = $1 AND sequence > $2
+         ORDER BY sequence LIMIT $3`,
+        [id, after, pageSize + 1],
       );
-      return { application: record, history: history.rows };
+      const rows = history.rows.slice(0, pageSize);
+      const nextHistoryCursor = history.rows.length > pageSize ? rows[pageSize - 1].sequence : null;
+      return { application: record, history: rows, nextHistoryCursor };
     }));
   }
 
@@ -164,17 +174,16 @@ export class ApplicationService {
 
   verify(id: string, body: Body, principal: Principal) {
     return this.update(id, principal, "MOCK_KYB_CHECKED", async ({ record, applicant_id }) => {
-      const applicantOrganisation = applicant_id === "applicant-a" ? "demo-a" : "demo-b";
-      const details = mockKyb(applicant_id, applicantOrganisation, body.evidenceRef);
+      const details = mockKyb(applicant_id, record.organisationId, body.evidenceRef);
       return { record: workflow(() => recordMockKyb(record, details)), details };
     });
   }
 
   decide(id: string, body: Body, principal: Principal) {
-    if ((body.decision !== "APPROVE" && body.decision !== "REJECT") ||
-        typeof body.reason !== "string" || !body.reason.trim() || body.reason.length > 500) {
-      throw new BadRequestException("A decision and reason of up to 500 characters are required");
+    if (body.decision !== "APPROVE" && body.decision !== "REJECT") {
+      throw new BadRequestException("Decision must be APPROVE or REJECT");
     }
+    const reason = workflow(() => requireReviewText(body.reason, "Decision reason"), true);
     const decision = body.decision;
     const rightsEvidenceReviewed = body.rightsEvidenceReviewed === true;
     return this.update(id, principal, decision === "APPROVE" ? "APPROVED" : "REJECTED", async ({ record }, client) => {
@@ -187,7 +196,7 @@ export class ApplicationService {
         }) }
         : record;
       const next = workflow(() => decideApplication(refreshed, {
-        reviewerId: principal.id, decision, reason: body.reason, rightsEvidenceReviewed,
+        reviewerId: principal.id, decision, reason, rightsEvidenceReviewed,
       }));
       await client.query(`
         INSERT INTO sender_application_reviews
@@ -210,11 +219,9 @@ export class ApplicationService {
   }
 
   appeal(id: string, body: Body, principal: Principal) {
-    if (typeof body.explanation !== "string" || !body.explanation.trim() || body.explanation.length > 500) {
-      throw new BadRequestException("An appeal explanation of up to 500 characters is required");
-    }
+    const explanation = workflow(() => requireReviewText(body.explanation, "Appeal explanation"), true);
     return this.update(id, principal, "APPEAL_SUBMITTED", async ({ record }, client) => {
-      const next = workflow(() => appealRejection(record, { id: randomUUID(), explanation: body.explanation }));
+      const next = workflow(() => appealRejection(record, { id: randomUUID(), explanation }));
       const appeal = next.appeal!;
       await client.query(`
         INSERT INTO sender_application_appeals (appeal_id, application_id, explanation, original_reviewer_id)
@@ -225,41 +232,44 @@ export class ApplicationService {
   }
 
   async register(id: string, principal: Principal): Promise<ApplicationRecord> {
-    return this.withClient(async (client) => {
-      // Keep nonce allocation and reconciliation serialized across API replicas.
-      const lock = await client.query<{ locked: boolean }>("SELECT pg_try_advisory_lock(13378, 2) AS locked");
+    const { record, raw } = await this.withClient((client) => this.transaction(client, async () => {
+      // PostgreSQL releases the nonce-allocation lock on commit, rollback or disconnect.
+      const lock = await client.query<{ locked: boolean }>("SELECT pg_try_advisory_xact_lock(13378, 2) AS locked");
       if (!lock.rows[0]?.locked) throw new ConflictException("Registration in progress, retry later");
-      try {
-        const { record, raw } = await this.transaction(client, async () => {
-          const row = await this.lookup(client, id, principal);
-          if (row.record.status === "ACTIVE") return { record: row.record, raw: null };
-          if (row.record.status !== "APPROVED_PENDING_CHAIN") throw new ConflictException("Approval required");
-          if (row.signed_registration) return { record: row.record, raw: row.signed_registration };
-          const pending = await client.query("SELECT application_id FROM sender_applications WHERE signed_registration IS NOT NULL");
-          if (pending.rows.length) throw new ConflictException("A prior registration needs confirmation");
-          const raw = await this.chain.sign(row.record);
-          await client.query("UPDATE sender_applications SET signed_registration = $2 WHERE application_id = $1", [id, raw]);
-          await this.audit(client, row.record, principal, "REGISTRATION_PREPARED");
-          return { record: row.record, raw };
-        });
-        if (!raw) return record;
-        const result = await this.chain.confirm(raw, record);
-        const updated = await this.transaction(client, async () => {
-          const next = result.reverted ? record : recordTrustedChainRegistration(record, {
-            transactionHash: result.hash, canonicalSenderId: record.canonicalSenderId,
-          });
-          await client.query("UPDATE sender_applications SET signed_registration = NULL WHERE application_id = $1", [id]);
-          await this.save(client, next);
-          await this.audit(client, next, principal, result.reverted ? "REGISTRATION_REVERTED" : "REGISTERED", {
-            transactionHash: result.hash,
-          });
-          return next;
-        });
-        if (result.reverted) throw new ConflictException("Registry rejected the registration transaction");
-        return updated;
-      } finally {
-        await client.query("SELECT pg_advisory_unlock(13378, 2)");
-      }
-    });
+      const row = await this.lookup(client, id, principal);
+      if (row.record.status === "ACTIVE") return { record: row.record, raw: null };
+      if (row.record.status !== "APPROVED_PENDING_CHAIN") throw new ConflictException("Approval required");
+      if (row.signed_registration) return { record: row.record, raw: row.signed_registration };
+      const pending = await client.query("SELECT application_id FROM sender_applications WHERE signed_registration IS NOT NULL");
+      if (pending.rows.length) throw new ConflictException("A prior registration needs confirmation");
+      const raw = await this.chain.sign(row.record);
+      await client.query("UPDATE sender_applications SET signed_registration = $2 WHERE application_id = $1", [id, raw]);
+      await this.audit(client, row.record, principal, "REGISTRATION_PREPARED");
+      return { record: row.record, raw };
+    }));
+    if (!raw) return record;
+
+    // Retrying processes may confirm the same hash. Keep the slow network wait
+    // outside the pool and apply its outcome exactly once to that prepared hash.
+    const result = await this.chain.confirm(raw, record);
+    const updated = await this.withClient((client) => this.transaction(client, async () => {
+      const row = await this.lookup(client, id, principal);
+      if (row.record.status === "ACTIVE") return row.record;
+      if (row.signed_registration !== raw) throw new ConflictException("Registration attempt changed, retry");
+      const next = result.outcome === "confirmed" ? recordTrustedChainRegistration(row.record, {
+        transactionHash: result.hash, canonicalSenderId: row.record.canonicalSenderId,
+      }) : row.record;
+      await client.query("UPDATE sender_applications SET signed_registration = NULL WHERE application_id = $1", [id]);
+      await this.save(client, next);
+      const actions = { confirmed: "REGISTERED", reverted: "REGISTRATION_REVERTED", replaced: "REGISTRATION_REPLACED" };
+      const details = result.outcome === "replaced"
+        ? { transactionHash: result.hash, replacementHash: result.replacementHash }
+        : { transactionHash: result.hash };
+      await this.audit(client, next, principal, actions[result.outcome], details);
+      return next;
+    }));
+    if (updated.status === "ACTIVE") return updated;
+    if (result.outcome === "replaced") throw new ConflictException("Signer nonce consumed by another transaction, retry");
+    throw new ConflictException("Registry rejected the registration transaction");
   }
 }

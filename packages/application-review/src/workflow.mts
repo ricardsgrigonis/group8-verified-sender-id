@@ -42,7 +42,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const HASH = /^0x[0-9a-f]{64}$/i;
 const PRINCIPAL = /^[a-z0-9][a-z0-9._:-]{0,79}$/i;
 
-function requireUuid(value: unknown, field: string): string {
+export function requireUuid(value: unknown, field: string): string {
   if (typeof value !== "string" || !UUID.test(value)) {
     throw new Error(field + " must be a UUID");
   }
@@ -54,10 +54,14 @@ function requirePrincipal(value: unknown, field: string): string {
   }
   return value;
 }
-function requireText(value: unknown, field: string): string {
+export function requireReviewText(value: unknown, field: string): string {
   if (typeof value !== "string" || value.trim().length === 0 ||
       value.length > 500) {
     throw new Error(field + " must be nonempty and at most 500 characters");
+  }
+  // PostgreSQL text and jsonb require Unicode scalar values and exclude U+0000.
+  if (/[\u0000\uD800-\uDFFF]/u.test(value)) {
+    throw new Error(field + " contains a character that cannot be stored");
   }
   return value.trim();
 }
@@ -146,7 +150,7 @@ export function recordMockKyb(application: ApplicationRecord, input: {
   if (!["VERIFIED", "FAILED"].includes(input.result)) {
     throw new Error("Invalid mock KYB result");
   }
-  const evidenceRef = requireText(input.evidenceRef, "Mock evidence reference");
+  const evidenceRef = requireReviewText(input.evidenceRef, "Mock evidence reference");
   return {
     ...application,
     mockKybStatus: input.result,
@@ -164,10 +168,21 @@ export function decideApplication(application: ApplicationRecord, input: {
     throw new Error("Application is not awaiting a reviewer decision");
   }
   const reviewerId = requirePrincipal(input.reviewerId, "Reviewer ID");
-  const reason = requireText(input.reason, "Decision reason");
-  if (application.status === "APPEALED" &&
-      reviewerId === application.appeal?.originalReviewerId) {
-    throw new Error("Appeal must be decided by a different reviewer");
+  const reason = requireReviewText(input.reason, "Decision reason");
+  let appeal = application.appeal;
+  if (application.status === "APPEALED") {
+    if (!appeal || appeal.outcome !== "OPEN" || appeal.decidedBy !== null ||
+        !application.lastReviewerId || appeal.originalReviewerId !== application.lastReviewerId) {
+      throw new Error("Application requires a consistent open appeal before a reviewer decision");
+    }
+    if (reviewerId === appeal.originalReviewerId) {
+      throw new Error("Appeal must be decided by a different reviewer");
+    }
+    appeal = {
+      ...appeal,
+      decidedBy: reviewerId,
+      outcome: input.decision === "APPROVE" ? "OVERTURNED" : "UPHELD",
+    };
   }
   if (!["APPROVE", "REJECT"].includes(input.decision)) {
     throw new Error("Invalid decision");
@@ -184,11 +199,6 @@ export function decideApplication(application: ApplicationRecord, input: {
       throw new Error("Protected or similar name requires explicit rights review");
     }
   }
-  const appeal = application.appeal && application.status === "APPEALED"
-    ? { ...application.appeal, decidedBy: reviewerId,
-        outcome: (input.decision === "APPROVE" ? "OVERTURNED" : "UPHELD") as
-          "OVERTURNED" | "UPHELD" }
-    : application.appeal;
   return {
     ...application,
     status: input.decision === "APPROVE" ? "APPROVED_PENDING_CHAIN" : "REJECTED",
@@ -210,7 +220,7 @@ export function appealRejection(application: ApplicationRecord, input: {
     status: "APPEALED",
     appeal: {
       id: requireUuid(input.id, "Appeal ID"),
-      explanation: requireText(input.explanation, "Appeal explanation"),
+      explanation: requireReviewText(input.explanation, "Appeal explanation"),
       originalReviewerId: application.lastReviewerId,
       decidedBy: null,
       outcome: "OPEN",
