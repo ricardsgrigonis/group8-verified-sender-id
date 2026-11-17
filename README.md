@@ -242,7 +242,7 @@ Check the versions with `node --version` and `pnpm --version` before installing.
 - A revoked name remains reserved; re-registration or reassignment is not implicit.
 - A registration must be active and unexpired, and its aggregator explicitly authorised, for `isAggregatorAuthorized` to return `true`.
 - The contract stores no KYB documents, person-related evidence, client accounts, or SMS content.
-- Sender-ID similarity and human review, including appeals, belong to the off-chain application planned for M2.
+- Sender-ID similarity and human review, including appeals, belong to the M2 off-chain review workflow.
 
 `organisationId` and `aggregatorId` are opaque `bytes32` identifiers. The API must maintain the canonical off-chain mapping and validate caller identities; on-chain permissions alone do not authenticate an SMS route or client account.
 
@@ -257,3 +257,7 @@ M0 runs without `.env`; `HARDHAT_RPC_PORT` is optional. Future milestones will r
 ## Boundaries
 
 This is an academic proof of concept. The four-node Besu consortium, the SMS simulator, eParaksts and Enterprise Register checks are **not yet implemented** in M0. A successful registry lookup does not establish that a message is harmless or that every operator has immediately received the latest revocation.
+
+## Application review and appeals
+
+The M2 NestJS workflow records synthetic KYB and representation checks, verifier decisions and independent appeals in PostgreSQL. The reviewer registers an approved Sender ID through the existing Besu contract. See the [M2 setup and acceptance guide](docs/m2-acceptance-and-business-guide.md) for Compose commands, API routes and business rules.

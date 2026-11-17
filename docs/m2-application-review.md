@@ -43,12 +43,10 @@ and rolls its transaction back. Never run `docker compose down -v` as a
 migration step. CI separately tests a clean M1 baseline, migration reapply
 and negative schema constraints.
 
-## Remaining M2 scope
+## API and end-to-end acceptance
 
-1. Authenticated NestJS API and parameterized PostgreSQL transactions for
-   applicant submission, mock KYB, protected-name review and rejection.
-2. Audited appeal API with a different reviewer; no silent registration.
-3. Signed verifier-only contract integration, receipt verification,
-   conflict/race recovery and negative end-to-end tests.
-4. Complete Docker/CI acceptance and business documentation before any
-   reviewed milestone merge into `main`.
+The authenticated NestJS workflow uses this schema for applications, decisions
+and appeals. Migration 004 adds durable registration preparation, audit history
+and the synthetic protected-name catalogue. See the
+[M2 acceptance and business guide](m2-acceptance-and-business-guide.md) for API
+usage and the full PostgreSQL and Besu smoke test.

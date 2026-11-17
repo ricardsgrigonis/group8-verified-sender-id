@@ -89,3 +89,10 @@ The application repository includes a native contract-test workflow and a Docker
 - **M4:** complete Compose end-to-end verification, crash recovery tests, clean-clone setup and documented demo script.
 
 As services are introduced, use `depends_on` health criteria where appropriate, volume persistence for data that must survive restarts, sensible failure policies, and explicit developer-only credentials.
+
+## M2 application review lab
+
+Use the existing Besu, PostgreSQL and NestJS stack with the opt-in
+`compose.m2.yaml` overlay. The [M2 setup and acceptance guide](m2-acceptance-and-business-guide.md)
+covers fixture generation, the in-place PostgreSQL migration and the live
+approval and appeals check.
