@@ -1,14 +1,13 @@
 # M2 application review and appeals — foundation
 
-**Status: first M2 slice, not milestone acceptance.** The independently tested
-business module has no network, credentials, database writes or chain side
-effects. It covers contract-compatible Sender ID normalization, duplicates,
+The independently tested M2 business module is a pure state machine. The
+NestJS adapter handles credentials, database writes and chain registration. It covers contract-compatible Sender ID normalization, duplicates,
 protected/nearby brand names, mock KYB, reviewer decisions and appeals.
 
 ## Trust boundaries
 
-- The future HTTP adapter must authenticate applicant and reviewer identities;
-  a request-supplied principal or ownership claim is never authoritative.
+- The HTTP adapter authenticates applicants and reviewers with separately
+  issued synthetic credentials. Organisation identity comes from the authenticated principal.
 - Protected-brand and similarity matching only flag candidates for human
   review. They do not prove legal brand ownership or rights.
 - Approval creates `APPROVED_PENDING_CHAIN`, **not** ACTIVE. A trusted
