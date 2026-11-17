@@ -2,9 +2,9 @@ name: M1 Besu PostgreSQL integration
 
 on:
   push:
-    branches: ['milestone/m1']
+    branches: ['milestone/m1', 'milestone/m2', main]
   pull_request:
-    branches: ['milestone/m1']
+    branches: ['milestone/m1', 'milestone/m2', main]
   workflow_dispatch:
 
 permissions:
@@ -182,6 +182,20 @@ jobs:
             -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml \
             --profile besu --profile db --profile sync --profile api \
             run --rm api-revocation-smoke recover
+      - name: Run M2 workflow unit tests
+        run: docker run --rm --network none trusted-sender-contracts:dev node --test packages/application-review/test/workflow.test.mts
+      - name: Test M2 review and appeals against PostgreSQL and Besu
+        run: |
+          bash scripts/m2-fixture-init.sh
+          m2_compose() {
+            docker compose --env-file .env.besu --env-file .env.db \
+              -f compose.yaml -f compose.besu.yaml -f compose.postgres.yaml \
+              -f compose.nest.yaml -f compose.m2.yaml --profile besu --profile db --profile nest "$@"
+          }
+          m2_compose config --quiet
+          m2_compose run --rm db-migrate-review
+          m2_compose up -d --wait sms-api-nest
+          m2_compose run --rm m2-api-smoke
       - name: Show service logs if verification fails
         if: failure()
         run: |
