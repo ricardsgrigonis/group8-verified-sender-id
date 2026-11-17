@@ -106,4 +106,4 @@ await register(competitor.id);
 await approve(contested.id, independent, 409);
 await register(contested.id, 409);
 assert.equal((await get(path(contested.id), applicant)).application.status, "APPEALED");
-console.log("PASS: M2 NestJS/PostgreSQL/Besu approval, appeal, audit and duplicate acceptance.");
+console.log("PASS: M2 NestJS/PostgreSQL/SenderRegistry approval, appeal, audit and duplicate acceptance.");

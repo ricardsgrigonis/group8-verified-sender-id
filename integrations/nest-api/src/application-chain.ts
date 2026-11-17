@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { ConflictException, Injectable, OnModuleDestroy, ServiceUnavailableException } from "@nestjs/common";
-import { Contract, Interface, JsonRpcProvider, Wallet, Transaction, keccak256, toUtf8Bytes, FetchRequest } from "ethers";
+import { Contract, getAddress, Interface, JsonRpcProvider, Wallet, Transaction, keccak256, toUtf8Bytes, FetchRequest } from "ethers";
 import type { ApplicationRecord } from "./application-workflow.js";
 
 const abi = new Interface([
@@ -32,7 +32,7 @@ export class ApplicationChain implements OnModuleDestroy {
     if (BigInt(expectedChain) !== chainId || this.signer.address !== verifierAddress) {
       throw new Error("M2 deployment and verifier configuration do not match");
     }
-    this.address = contractAddress;
+    this.address = getAddress(contractAddress);
     this.contract = new Contract(contractAddress, abi, this.provider);
   }
 
@@ -78,10 +78,15 @@ export class ApplicationChain implements OnModuleDestroy {
   }
 
   async confirm(raw: string, application: ApplicationRecord): Promise<{ hash: string; reverted: boolean }> {
-    if (!this.provider || !this.signer) throw new ServiceUnavailableException();
+    if (!this.provider || !this.signer || !this.address) throw new ServiceUnavailableException();
     const transaction = Transaction.from(raw);
-    const hash = transaction.hash!;
-    if ((await this.provider.getNetwork()).chainId !== chainId) throw new ServiceUnavailableException();
+    const hash = transaction.hash;
+    const expected = abi.decodeFunctionData("registerSender", transaction.data);
+    if (!hash || transaction.chainId !== chainId || transaction.to !== this.address ||
+        transaction.from !== this.signer.address || expected[0] !== application.canonicalSenderId ||
+        expected[1] !== application.organisationId || (await this.provider.getNetwork()).chainId !== chainId) {
+      throw new ServiceUnavailableException("Prepared registration does not match this deployment and approval");
+    }
     let receipt = await this.provider.getTransactionReceipt(hash);
     if (!receipt) {
       try {
@@ -97,7 +102,6 @@ export class ApplicationChain implements OnModuleDestroy {
     }
     if (!receipt) throw new ServiceUnavailableException("Registration confirmation pending");
     if (receipt.status === 0) return { hash, reverted: true };
-    const expected = abi.decodeFunctionData("registerSender", transaction.data);
     const event = receipt.logs.some((log) => {
       if (log.address.toLowerCase() !== this.address?.toLowerCase()) return false;
       const decoded = abi.parseLog(log);
