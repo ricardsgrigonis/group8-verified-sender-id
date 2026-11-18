@@ -1,6 +1,9 @@
 import "reflect-metadata";
 import assert from "node:assert/strict";
 import test from "node:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Interface, Wallet, id } from "ethers";
 import { ApplicationChain } from "../dist/application-chain.js";
 
@@ -65,4 +68,28 @@ test("confirmation timeouts return a retryable service error", async () => {
     waitForTransaction: async () => { throw new Error("wait timed out"); },
   });
   await assert.rejects(chainWith(provider).confirm(raw, application), { status: 503 });
+});
+
+test("a malformed key produces a startup error safe to log", t => {
+  const dir = mkdtempSync(join(tmpdir(), "m2-config-test-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const deployment = join(dir, "deployment.json");
+  const key = join(dir, "invalid.key");
+  writeFileSync(deployment, JSON.stringify({ chainId: 13378, contractAddress: registry, verifierAddress: signer.address }));
+  writeFileSync(key, "invalid-synthetic-sentinel");
+  const config = {
+    M2_CREDENTIALS_FILE: join(dir, "credentials.json"),
+    M2_DEPLOYMENT_FILE: deployment,
+    M2_VERIFIER_KEY_FILE: key,
+    M2_RPC_URL: "http://127.0.0.1:8545",
+  };
+  for (const [name, value] of Object.entries(config)) {
+    const previous = process.env[name];
+    process.env[name] = value;
+    t.after(() => {
+      if (previous === undefined) delete process.env[name];
+      else process.env[name] = previous;
+    });
+  }
+  assert.throws(() => new ApplicationChain(), { message: "Invalid M2 verifier signing key" });
 });

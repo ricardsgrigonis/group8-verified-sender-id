@@ -32,7 +32,12 @@ export class ApplicationChain implements OnModuleDestroy {
     request.timeout = 5000;
     this.provider = new JsonRpcProvider(request, undefined, { cacheTimeout: -1 });
     const key = readFileSync(process.env.M2_VERIFIER_KEY_FILE!, "utf8").trim();
-    this.signer = new Wallet(key.startsWith("0x") ? key : "0x" + key, this.provider);
+    try {
+      this.signer = new Wallet(key, this.provider);
+    } catch {
+      // ethers can include malformed input in its exception. Nest logs startup errors.
+      throw new Error("Invalid M2 verifier signing key");
+    }
     if (BigInt(expectedChain) !== chainId || this.signer.address !== verifierAddress) {
       throw new Error("M2 deployment and verifier configuration do not match");
     }
