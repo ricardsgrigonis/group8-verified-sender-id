@@ -7,10 +7,11 @@
  * Never run against production Besu or real customers. Never commit outputs.
  */
 import { randomBytes, randomUUID, createHash } from "node:crypto";
-import { readFile, mkdir, writeFile } from "node:fs/promises";
-import { resolve, dirname } from "node:path";
+import { readFile, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { Contract, JsonRpcProvider, Wallet, keccak256, toUtf8Bytes } from "./chain-ethers.mjs";
 import { runPsql } from "./postgres.mjs";
+import { prepareSmsFixture } from "./seed-state.mjs";
 
 const RPC = process.env.BESU_RPC_URL ?? "http://besu-lmt:8545";
 const CHAIN = BigInt(process.env.BESU_EXPECTED_CHAIN_ID ?? "13378");
@@ -46,23 +47,13 @@ async function main() {
   assert(verifier.address.toLowerCase() === deployment.verifierAddress.toLowerCase(),
     "Configured signer is not the saved verifier");
 
-  // Prevent accidental repeated fixture creation. Stop rather than overwriting
-  // credentials or changing the identity behind an already used test account.
-  const fixtureFile = resolve(FIXTURE_DIR, "fixture.json");
-  try {
-    const existing = JSON.parse(await readFile(fixtureFile, "utf8"));
-    assert(existing.chainId === Number(CHAIN) &&
-      existing.contractAddress.toLowerCase() === deployment.contractAddress.toLowerCase(),
-      "Existing fixture belongs to another chain/contract");
-    await readFile(resolve(FIXTURE_DIR, "credentials.json"));
-    await readFile(resolve(FIXTURE_DIR, "secrets.json"));
+  const senderId = ("G8" + randomBytes(4).toString("hex")).toUpperCase();
+  const existing = await prepareSmsFixture(FIXTURE_DIR, deployment, senderId);
+  if (existing) {
     console.log(`PASS: retained existing SMS demo fixture ${existing.senderId}`);
     return;
-  } catch (error) {
-    if (error?.code !== "ENOENT") throw error;
   }
 
-  const senderId = ("G8" + randomBytes(4).toString("hex")).toUpperCase();
   const organisationId = keccak256(toUtf8Bytes(`Group8 Demo Organisation ${senderId}`));
   const aggregatorA = keccak256(toUtf8Bytes("Group8 Demo Aggregator A"));
   const aggregatorB = keccak256(toUtf8Bytes("Group8 Demo Aggregator B"));
@@ -130,12 +121,11 @@ async function main() {
       { id: clientOther.toLowerCase(), sha256: sha256(secrets.clientOther) },
     ],
   };
-  await mkdir(dirname(fixtureFile), { recursive: true, mode: 0o700 });
   await writeFile(resolve(FIXTURE_DIR, "credentials.json"),
     JSON.stringify(credentials, null, 2) + "\n", { flag: "wx", mode: 0o600 });
   await writeFile(resolve(FIXTURE_DIR, "secrets.json"),
     JSON.stringify(secrets, null, 2) + "\n", { flag: "wx", mode: 0o600 });
-  await writeFile(fixtureFile,
+  await writeFile(resolve(FIXTURE_DIR, "fixture.json"),
     JSON.stringify(fixture, null, 2) + "\n", { flag: "wx", mode: 0o600 });
 
   console.log(`PASS: created ACTIVE synthetic Sender ID ${senderId} and off-chain account grants`);
