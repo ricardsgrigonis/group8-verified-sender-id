@@ -12,20 +12,9 @@ if [[ -L "$fixture" || ( -e "$fixture" && ! -d "$fixture" ) ]]; then
 fi
 docker run --rm --network none --user 0:0 --entrypoint sh \
   -v "$fixture:/fixture" node:26.13.0-bookworm-slim -ec 'chown 1000:1000 /fixture && chmod 700 /fixture'
-docker run --rm --network none --user 1000:1000 --entrypoint node \
-  -v "$fixture:/fixture" node:26.13.0-bookworm-slim --input-type=module -e '
-import { randomBytes, createHash } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-const tokensFile = "/fixture/tokens.json";
-const credentialsFile = "/fixture/credentials.json";
-if (existsSync(tokensFile) && existsSync(credentialsFile)) process.exit(0);
-const ids = ["applicant-a", "applicant-b", "reviewer-a", "reviewer-b"];
-const tokens = existsSync(tokensFile) ? JSON.parse(readFileSync(tokensFile)) :
-  Object.fromEntries(ids.map(id => [id, randomBytes(32).toString("hex")]));
-const hashes = Object.fromEntries(ids.map(id => [
-  id, createHash("sha256").update(tokens[id]).digest("hex"),
-]));
-if (!existsSync(tokensFile)) writeFileSync(tokensFile, JSON.stringify(tokens), { flag: "wx", mode: 0o600 });
-writeFileSync(credentialsFile, JSON.stringify(hashes), { flag: "wx", mode: 0o600 });
-'
+# Lock the directory while initializing or checking the pair. All reads and
+# exclusive file creation run under the same UID as the API and smoke test.
+docker run --rm --network none --user 1000:1000 --workdir /fixture --entrypoint flock \
+  --volume "$fixture:/fixture:rw" --volume "$root/scripts/m2-fixture.mjs:/init.mjs:ro" \
+  node:26.13.0-bookworm-slim /fixture node /init.mjs
 echo "Synthetic M2 credentials available in the untracked fixture directory."

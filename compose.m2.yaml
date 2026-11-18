@@ -1,4 +1,11 @@
 # Opt in alongside compose.nest.yaml on an isolated synthetic lab.
+# Missing generated files must fail at mount time. Compose short-syntax binds
+# would create a directory at the path intended for a key or credential file.
+x-required-file: &required-file
+  type: bind
+  read_only: true
+  bind: { create_host_path: false }
+
 services:
   sms-api-nest:
     environment:
@@ -7,9 +14,15 @@ services:
       M2_DEPLOYMENT_FILE: /m2/deployment.json
       M2_VERIFIER_KEY_FILE: /m2/verifier.key
     volumes:
-      - ./infra/besu/generated/m2/credentials.json:/m2/credentials.json:ro
-      - ./infra/besu/generated/deployment.json:/m2/deployment.json:ro
-      - ./infra/besu/generated/roles/verifier.key:/m2/verifier.key:ro
+      - <<: *required-file
+        source: ./infra/besu/generated/m2/credentials.json
+        target: /m2/credentials.json
+      - <<: *required-file
+        source: ./infra/besu/generated/deployment.json
+        target: /m2/deployment.json
+      - <<: *required-file
+        source: ./infra/besu/generated/roles/verifier.key
+        target: /m2/verifier.key
     networks: [default, besu-lab]
 
   db-migrate-review:
@@ -24,8 +37,12 @@ services:
       PGDATABASE: ${POSTGRES_DB:?run scripts/db-init.sh}
       PGPASSWORD: ${POSTGRES_PASSWORD:?run scripts/db-init.sh}
     volumes:
-      - ./infra/postgres/migrations/003_applications.sql:/003.sql:ro
-      - ./infra/postgres/migrations/004_registration_audit.sql:/004.sql:ro
+      - <<: *required-file
+        source: ./infra/postgres/migrations/003_applications.sql
+        target: /003.sql
+      - <<: *required-file
+        source: ./infra/postgres/migrations/004_registration_audit.sql
+        target: /004.sql
     command: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "/003.sql", "-f", "/004.sql"]
 
   m2-api-smoke:
@@ -37,7 +54,11 @@ services:
     environment:
       M2_API_URL: http://sms-api-nest:3000
     volumes:
-      - ./infra/besu/generated/m2/tokens.json:/test/tokens.json:ro
-      - ./integrations/nest-api/test/application-smoke.mjs:/test/application-smoke.mjs:ro
+      - <<: *required-file
+        source: ./infra/besu/generated/m2/tokens.json
+        target: /test/tokens.json
+      - <<: *required-file
+        source: ./integrations/nest-api/test/application-smoke.mjs
+        target: /test/application-smoke.mjs
     networks: [default]
     command: ["node", "/test/application-smoke.mjs"]
