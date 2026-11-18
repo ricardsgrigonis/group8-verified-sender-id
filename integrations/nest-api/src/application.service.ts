@@ -39,12 +39,11 @@ const loadApplication = `
 `;
 type Body = Record<string, unknown>;
 
-function workflow<T>(operation: () => T, invalidInput = false): T {
+function applyRule<T>(errorType: typeof BadRequestException | typeof ConflictException, operation: () => T): T {
   try {
     return operation();
   } catch (error) {
-    const message = (error as Error).message;
-    throw invalidInput ? new BadRequestException(message) : new ConflictException(message);
+    throw new errorType((error as Error).message);
   }
 }
 
@@ -52,29 +51,25 @@ function workflow<T>(operation: () => T, invalidInput = false): T {
 export class ApplicationService {
   constructor(private readonly db: SnapshotService, private readonly chain: ApplicationChain) {}
 
-  private async transaction<T>(client: PoolClient, work: () => Promise<T>): Promise<T> {
-    await client.query("BEGIN");
-    try {
-      const result = await work();
-      await client.query("COMMIT");
-      return result;
-    } catch (error) {
-      await client.query("ROLLBACK");
-      throw error;
-    }
-  }
-
-  private async withClient<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
+  private async withTransaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
     const client = await this.db.connect();
     try {
-      return await work(client);
+      await client.query("BEGIN");
+      try {
+        const result = await work(client);
+        await client.query("COMMIT");
+        return result;
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      }
     } finally {
       client.release();
     }
   }
 
   private async lookup(client: PoolClient, id: string, principal: Principal): Promise<Stored> {
-    workflow(() => requireUuid(id, "Application ID"), true);
+    applyRule(BadRequestException, () => requireUuid(id, "Application ID"));
     // Use a separate statement to lock the parent first. At READ COMMITTED a
     // join started before a concurrent appeal commits can see an older child.
     const locked = await client.query(`
@@ -117,9 +112,9 @@ export class ApplicationService {
   }
 
   async submit(body: Body, principal: Principal): Promise<ApplicationRecord> {
-    const canonical = workflow(() => canonicalizeSenderId(body.senderId), true);
+    const canonical = applyRule(BadRequestException, () => canonicalizeSenderId(body.senderId));
     const reserved = await this.chain.reserved(canonical);
-    return this.withClient((client) => this.transaction(client, async () => {
+    return this.withTransaction(async (client) => {
       const record = submitApplication({
         id: randomUUID(), organisationId: keccak256(toUtf8Bytes(principal.organisation!)),
         senderId: body.senderId, protectedNames: await this.protectedNames(client),
@@ -136,7 +131,7 @@ export class ApplicationService {
       ]);
       await this.audit(client, record, principal, "SUBMITTED");
       return record;
-    }));
+    });
   }
 
   async get(id: string, principal: Principal, after: unknown = "0") {
@@ -145,7 +140,7 @@ export class ApplicationService {
       throw new BadRequestException("Invalid audit history cursor");
     }
     const pageSize = 50;
-    return this.withClient((client) => this.transaction(client, async () => {
+    return this.withTransaction(async (client) => {
       const { record } = await this.lookup(client, id, principal);
       const history = await client.query(
         `SELECT sequence, actor_id, action, recorded_at, record, details
@@ -157,25 +152,25 @@ export class ApplicationService {
       const rows = history.rows.slice(0, pageSize);
       const nextHistoryCursor = history.rows.length > pageSize ? rows[pageSize - 1].sequence : null;
       return { application: record, history: rows, nextHistoryCursor };
-    }));
+    });
   }
 
   private async update(
     id: string, principal: Principal, action: string,
     change: (row: Stored, client: PoolClient) => Promise<{ record: ApplicationRecord; details?: object }>,
   ): Promise<ApplicationRecord> {
-    return this.withClient((client) => this.transaction(client, async () => {
+    return this.withTransaction(async (client) => {
       const { record, details } = await change(await this.lookup(client, id, principal), client);
       await this.save(client, record);
       await this.audit(client, record, principal, action, details);
       return record;
-    }));
+    });
   }
 
   verify(id: string, body: Body, principal: Principal) {
     return this.update(id, principal, "MOCK_KYB_CHECKED", async ({ record, applicant_id }) => {
       const details = mockKyb(applicant_id, record.organisationId, body.evidenceRef);
-      return { record: workflow(() => recordMockKyb(record, details)), details };
+      return { record: applyRule(ConflictException, () => recordMockKyb(record, details)), details };
     });
   }
 
@@ -183,7 +178,7 @@ export class ApplicationService {
     if (body.decision !== "APPROVE" && body.decision !== "REJECT") {
       throw new BadRequestException("Decision must be APPROVE or REJECT");
     }
-    const reason = workflow(() => requireReviewText(body.reason, "Decision reason"), true);
+    const reason = applyRule(BadRequestException, () => requireReviewText(body.reason, "Decision reason"));
     const decision = body.decision;
     const rightsEvidenceReviewed = body.rightsEvidenceReviewed === true;
     return this.update(id, principal, decision === "APPROVE" ? "APPROVED" : "REJECTED", async ({ record }, client) => {
@@ -195,7 +190,7 @@ export class ApplicationService {
           senderId: record.canonicalSenderId, protectedNames: await this.protectedNames(client),
         }) }
         : record;
-      const next = workflow(() => decideApplication(refreshed, {
+      const next = applyRule(ConflictException, () => decideApplication(refreshed, {
         reviewerId: principal.id, decision, reason, rightsEvidenceReviewed,
       }));
       await client.query(`
@@ -219,9 +214,9 @@ export class ApplicationService {
   }
 
   appeal(id: string, body: Body, principal: Principal) {
-    const explanation = workflow(() => requireReviewText(body.explanation, "Appeal explanation"), true);
+    const explanation = applyRule(BadRequestException, () => requireReviewText(body.explanation, "Appeal explanation"));
     return this.update(id, principal, "APPEAL_SUBMITTED", async ({ record }, client) => {
-      const next = workflow(() => appealRejection(record, { id: randomUUID(), explanation }));
+      const next = applyRule(ConflictException, () => appealRejection(record, { id: randomUUID(), explanation }));
       const appeal = next.appeal!;
       await client.query(`
         INSERT INTO sender_application_appeals (appeal_id, application_id, explanation, original_reviewer_id)
@@ -232,7 +227,7 @@ export class ApplicationService {
   }
 
   async register(id: string, principal: Principal): Promise<ApplicationRecord> {
-    const { record, raw } = await this.withClient((client) => this.transaction(client, async () => {
+    const { record, raw } = await this.withTransaction(async (client) => {
       // PostgreSQL releases the nonce-allocation lock on commit, rollback or disconnect.
       const lock = await client.query<{ locked: boolean }>("SELECT pg_try_advisory_xact_lock(13378, 2) AS locked");
       if (!lock.rows[0]?.locked) throw new ConflictException("Registration in progress, retry later");
@@ -246,13 +241,13 @@ export class ApplicationService {
       await client.query("UPDATE sender_applications SET signed_registration = $2 WHERE application_id = $1", [id, raw]);
       await this.audit(client, row.record, principal, "REGISTRATION_PREPARED");
       return { record: row.record, raw };
-    }));
+    });
     if (!raw) return record;
 
     // Retrying processes may confirm the same hash. Keep the slow network wait
     // outside the pool and apply its outcome exactly once to that prepared hash.
     const result = await this.chain.confirm(raw, record);
-    const updated = await this.withClient((client) => this.transaction(client, async () => {
+    const updated = await this.withTransaction(async (client) => {
       const row = await this.lookup(client, id, principal);
       if (row.record.status === "ACTIVE") return row.record;
       if (row.signed_registration !== raw) throw new ConflictException("Registration attempt changed, retry");
@@ -267,7 +262,7 @@ export class ApplicationService {
         : { transactionHash: result.hash };
       await this.audit(client, next, principal, actions[result.outcome], details);
       return next;
-    }));
+    });
     if (updated.status === "ACTIVE") return updated;
     if (result.outcome === "replaced") throw new ConflictException("Signer nonce consumed by another transaction, retry");
     throw new ConflictException("Registry rejected the registration transaction");
