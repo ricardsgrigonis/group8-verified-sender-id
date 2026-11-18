@@ -28,16 +28,14 @@ node --experimental-strip-types --test packages/application-review/test/*.test.m
 pnpm --dir packages/contracts exec tsc --project ../../packages/application-review/tsconfig.json
 ```
 
-On an **existing** healthy PostgreSQL 18 development volume, apply only the
-new additive migration without resetting or deleting local chain/DB state:
+To test the **foundation schema in isolation** on a healthy PostgreSQL 18 lab, apply migration 003 and run its SQL smoke. The running NestJS API requires both migrations 003 and 004, applied together by `db-migrate-review` during M2 setup.
 
 ```bash
 docker compose --env-file .env.db -f compose.yaml -f compose.postgres.yaml --profile db run --rm db-migrate-m2
 docker compose --env-file .env.db -f compose.yaml -f compose.postgres.yaml --profile db run --rm db-m2-smoke
 ```
 
-On a fresh volume, the directory mounted by `compose.postgres.yaml` includes
-migration `003_applications.sql`. The schema smoke only uses synthetic IDs
+On a fresh volume, PostgreSQL runs the SQL files in the mounted migrations directory in order. The schema smoke only uses synthetic IDs
 and rolls its transaction back. Never run `docker compose down -v` as a
 migration step. CI separately tests a clean M1 baseline, migration reapply
 and negative schema constraints.

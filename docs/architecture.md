@@ -1,44 +1,33 @@
 # Technical architecture
 
-## M0 scope
+The accepted M0/M1 baseline provides the SenderRegistry contract, four Besu QBFT validators, PostgreSQL operator snapshots and two SMS HTTP adapters. M2 adds an off-chain application review workflow to NestJS and PostgreSQL. Hardhat provides the ephemeral contract-test network. Besu supplies the persistent registry for M1 and M2.
 
-`SenderRegistry.sol` is the common registry smart contract. It stores canonical Sender ID, opaque organisation ID, validity timestamp, lifecycle status and per-Sender ID aggregator permissions. Events are emitted for registration, route changes and revocation. Off-chain identity verification, case-sensitive spelling variants and reviews are not written to this contract.
+## Follow one application through the code
 
-M0 can run in the Node 26 Docker image via Compose: a long-running local Hardhat JSON-RPC development node, a one-off contract test/typecheck service and a one-off deploy service. The blockchain is ephemeral and is lost on node restart/recreation. Docker is the default local bring-up route for every milestone.
+| Responsibility | Source |
+| --- | --- |
+| Parse requests, authenticate actors and select the endpoint's role | [NestJS application controller](../integrations/nest-api/src/application.controller.ts) |
+| Map bearer digests to stable synthetic principals and check business status and representation | [Application identity and mock KYB](../integrations/nest-api/src/application-identity.ts) |
+| Normalize names, assess protected names and similarity, apply decisions and enforce independent appeal review | [Workflow rules](../packages/application-review/src/workflow.mts) |
+| Persist the application, review, appeal and audit entry in one transaction. Coordinate registration and retries | [Application service](../integrations/nest-api/src/application.service.ts) · [Application schema](../infra/postgres/migrations/003_applications.sql) · [Registration and audit schema](../infra/postgres/migrations/004_registration_audit.sql) |
+| Check reservations, sign as the lab verifier, validate the receipt and registry event | [Chain adapter](../integrations/nest-api/src/application-chain.ts) · [SenderRegistry contract](../packages/contracts/contracts/SenderRegistry.sol) |
 
-M0 tests use an ephemeral Hardhat EVM. **Four-node Besu QBFT, PostgreSQL, NestJS and React are not yet installed.**
+Edit the workflow rules in `packages/application-review/src/workflow.mts`. The Nest build copies that source into its TypeScript project. The generated copy is ignored by Git.
 
-## Planned business workflow
+## Decisions and state
 
-1. An organisation submits an application and simulated KYB data to the NestJS API.
-2. Backend checks conflicts and potentially deceptive names, then queues a verifier decision.
-3. An authorised verifier signs a contract transaction for accepted applications.
-4. A synchronisation service observes confirmed chain changes and updates each operator's snapshot.
-5. SMS gateway simulation checks the operator's **local** registry snapshot, plus independently authenticated aggregator and client-account permissions.
-6. Revocation emits an event; operator copies update asynchronously and may temporarily differ.
+An authenticated applicant submits a Sender ID. The API derives the organisation from the credential. The naming policy follows the contract's 3–11 character ASCII profile and compares lowercase canonical names. A protected name, a one-edit variant or a candidate starting with a protected name of at least four characters flags the request for rights review. A registered name remains reserved after expiry or revocation.
 
-## Event transport: current M1 and accepted future target
+The reviewer checks the synthetic organisation and applicant's representation. Approval requires verified KYB, an available name and explicit rights review for a flagged name. Rejection stores the reason. The owning applicant can appeal once, and a different reviewer decides whether to uphold or overturn that rejection under the same approval rules.
 
-- **Implemented M1:** Besu HTTP JSON-RPC polling (`getBlockNumber`, `getLogs`) drives three independent logical operator PostgreSQL projections. SMS decisions still use only local snapshots, not chain requests.
-- **Accepted final target (planned M3/M4):** WebSocket subscriptions notify the operator workers about chain updates. Notifications trigger validated, contiguous event processing; they do not replace persisted scan cursors, replay/backfill after disconnect, atomic PostgreSQL commits or bounded snapshot freshness.
-- **Reliability:** recover missed subscription events via historical RPC log scans from the last committed block. Preserve the HTTP polling/reconciliation path as fallback and test disconnected/lagging operators and revocation.
-- The group may change the WebSocket target only after documenting a clearly better alternative and checking the same consistency and recovery guarantees. **No WebSocket service is shipped in the accepted M1 baseline.**
+Both direct approval and an overturned rejection produce `APPROVED_PENDING_CHAIN`. A unique PostgreSQL index prevents two pending approvals from claiming the same canonical name. The registration endpoint saves a signed transaction, waits for Besu outside the database transaction, and checks the receipt and matching event before recording `ACTIVE`. The contract enforces its own verifier role and uniqueness. PostgreSQL retains the decision history and confirmed hash. [Routes, transitions and retries](m2-acceptance-and-business-guide.md)
 
-## Trust boundaries
+## Operator snapshots and SMS admission
 
-- Smart contract uniqueness is enforced on canonical ASCII keys. It does not establish true legal ownership.
-- A route authorisation is a registry permission, not proof that a network message arrived from that aggregator.
-- A client-account authorisation must not be inferred merely from aggregator permission.
-- SMS checks may not perform a new blockchain transaction; local snapshot freshness must be visible in decisions.
-- The verifier is trusted to check KYB off-chain. Consortium validator consensus and business approval are different functions.
-- Revoked names remain reserved and cannot automatically be acquired by a new owner.
+Three independent workers poll Besu over HTTP JSON-RPC, validate event origin and block continuity, and commit the events, projection and scan cursor atomically in PostgreSQL. An operator may learn about a revocation later than its peers. An outdated snapshot blocks admission. Each checked SMS needs an active, unexpired registration, an authorised aggregator and an independently authenticated client with a matching grant. The M2 application status records the historical registration milestone. Current route eligibility comes from the operator's snapshot. [Operator synchronization](besu-postgres-sync.md) · [SMS policy](sms-policy.md)
 
-## Appeals (planned M2)
+## Planned M3/M4 work
 
-Applications, reviewer decisions, denial reasons, appeal submissions, evidence references and appeal outcomes will be stored in PostgreSQL. A separate reviewer should assess an appeal. A successful appeal permits a new approval attempt; it **never bypasses the contract's duplicate protection**. The appeal itself is not an on-chain transaction.
+React provides the planned applicant and reviewer screens. The accepted WebSocket target will notify workers about registry changes. Durable scan cursors, replay of missed blocks, HTTP reconciliation, atomic PostgreSQL updates and bounded freshness remain part of that design. [Roadmap](roadmap.md)
 
-## Naming profile
-
-The initial MVP restricts names to 3–11 ASCII characters (letters, digits, internal spaces or hyphens, at least one letter). Case-insensitive duplicates are rejected in Solidity. More subtle look-alikes, protected-name lists and possible Unicode confusables are evaluated later by the backend and a human reviewer.
-
-This project is an academic telecom simulation and has no direct SMS delivery infrastructure.
+The consortium, applicants, reviewers and SMS routes are academic simulations. Naming rights and business identity depend on off-chain evidence and human judgment.

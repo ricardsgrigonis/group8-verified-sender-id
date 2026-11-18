@@ -16,12 +16,7 @@ for the exact evidence and scope of these simulated tests.
 
 ## Preserve the network and database you already have
 
-Stay on `milestone/m1`:
-
-```bash
-git switch milestone/m1
-git pull --ff-only
-```
+Use the original lab checkout on `main` for M1, or `milestone/m2` for M2 review.
 
 Keep **all** existing local state:
 
@@ -155,9 +150,7 @@ docker compose --env-file .env.besu --env-file .env.db \
 ```
 
 The Tele2 worker should resume at the saved cursor + 1, not rescan from zero
-or skip a block. Re-run `sync-db-smoke` and check the Tele2 logs. This is
-synchronization infrastructure; an SMS HTTP endpoint to *read* these committed
-snapshots is a later M1 integration task.
+or skip a block. Re-run `sync-db-smoke` and check the Tele2 logs. The Node and NestJS SMS endpoints read these committed snapshots. [SMS admission and parity checks](m1-acceptance-and-business-guide.md)
 
 ## Non-destructive SQL rollback fault injection
 

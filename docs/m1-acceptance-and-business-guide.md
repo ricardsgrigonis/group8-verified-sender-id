@@ -20,9 +20,7 @@ This is **not a production release**. The project owner explicitly approved
 M1 acceptance and a merge into `main` in the 2026-11-09 project discussion,
 **after reporting that the full local test flow passed without errors**.
 The local walkthrough result is a **user report**; raw terminal logs were not
-provided to this repository. The final documentation-only commit must receive
-fresh passing CI before the milestone PR is merged using **Create a merge commit**
-(never squash or rebase the milestone history).
+provided to this repository. The accepted M1 implementation is available on `main`.
 
 This is the canonical **"how to test M1 and what it means for the business"**
 document. It is intended for a technical reviewer, lecturer, or another team
@@ -46,7 +44,7 @@ production KYB or SMS gateways.
 ## Test environment and safety rules
 
 - Use WSL/Linux shell at the `group8-verified-sender-id` repository root.
-  Select `milestone/m1` and run `git pull --ff-only`.
+  Use `main` for accepted M1 or stay on `milestone/m2` when running these checks as part of M2 review.
 - Docker Engine/Compose with enough memory to run four Besu validators,
   PostgreSQL, three synchronizers and one API.
 - Keep local `.env.besu`, `.env.db`, `infra/besu/generated/`,

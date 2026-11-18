@@ -1,52 +1,84 @@
 # M2 application review and appeals
 
-The NestJS API records synthetic applications, verification, manual decisions and appeals in PostgreSQL. The existing SenderRegistry contract controls on-chain registration and permanently reserves each canonical name, including after revocation. Operator synchronization and SMS route admission continue through the M1 workflow.
+NestJS records applications, synthetic KYB checks, decisions, appeals and their audit history in PostgreSQL. Besu reserves approved Sender IDs. M2 review routes share the Nest process with the M1 SMS adapter, which continues to evaluate each operator's local snapshot.
 
-## Run the review lab
+## Start the review lab
 
-Start the four Besu nodes and PostgreSQL, deploy SenderRegistry, and seed the M1 SMS fixture using the [M1 acceptance guide](m1-acceptance-and-business-guide.md). Run from the repository root and keep the generated lab files and named volumes.
+Use Bash on Linux or WSL, Git, OpenSSL and Docker with Compose v2 and Buildx. The initial build needs internet access and space for the images. Four Besu JVMs, PostgreSQL and NestJS run concurrently. Use the application's `milestone/m2` branch while M2 is under review.
+
+### Fresh Docker lab
+
+Choose this path for an unused Docker context and a new checkout. Two clones can share the same Docker volumes because the default Compose project name is `trusted-sender-registry`.
 
 ```bash
-bash scripts/m2-fixture-init.sh
-docker build -f infra/docker/nest-api.Dockerfile -t trusted-sender-nest:dev .
-
-m2() {
-  docker compose --env-file .env.besu --env-file .env.db \
-    -f compose.yaml -f compose.besu.yaml -f compose.postgres.yaml \
-    -f compose.nest.yaml -f compose.m2.yaml --profile besu --profile db --profile nest "$@"
-}
-
-m2 config --quiet
-m2 run --rm db-migrate-review
-m2 up -d --wait sms-api-nest
-m2 run --rm m2-api-smoke
+git clone --branch milestone/m2 https://github.com/ricardsgrigonis/group8-verified-sender-id.git
+cd group8-verified-sender-id
+bash scripts/m2-lab.sh fresh
 ```
 
-Migrations 003 and 004 are transactional and repeatable on both new and existing PostgreSQL volumes. They add application and audit tables alongside M1 state. The HTTP smoke uses randomized Sender IDs for live registrations and leaves synthetic records and permanent on-chain reservations in the lab. It exercises both appeal outcomes, a competing approval and registration while an appeal is open, reviewer and applicant isolation, and registration replay. CI runs the existing M1 acceptance before the M2 smoke.
+The command checks for existing lab files and project volumes. It generates validator identities and database settings, builds the tools, starts PostgreSQL and confirms that the four validators share a growing chain. It then deploys SenderRegistry, applies the operator schema and seeds the synthetic M1 SMS fixture used by NestJS. Finally it prepares the M2 credentials, applies migrations 003 and 004 and starts NestJS on localhost. The fresh M2 path runs the services needed for review and registration. To demonstrate SMS admission as well, start the operator workers using the [M1 acceptance guide](m1-acceptance-and-business-guide.md).
 
-The fixture initializer validates the token and digest files on each run. If only `tokens.json` is present, rerun the initializer to derive `credentials.json`. If only the digests survive, or the pair differs, recover the corresponding files from the same lab backup before restarting the API.
+### Existing M1 or M2 lab
+
+Use the **original checkout, Docker context and project name** with its matching genesis, validator and role keys, `.env.besu`, `.env.db`, `deployment.json`, seeded M1 SMS credential files and five named volumes. If your original lab used a custom project name, export that same `COMPOSE_PROJECT_NAME` in the shell. On a clean checkout, select the review branch:
+
+```bash
+git status --short --branch
+git fetch origin
+git switch milestone/m2
+git pull --ff-only
+bash scripts/m2-lab.sh existing
+```
+
+If you have local edits, keep them before switching branches. The command starts the existing services, reuses the deployed registry and SMS fixture, prepares or validates the M2 credentials, rebuilds NestJS and reapplies both transactional review migrations. On a partially initialized lab, check which stage completed and recover its matching files from the same lab. The [registry](besu-contract-deploy.md), [database](postgres-setup.md) and [SMS fixture](sms-gateway.md) guides describe the individual setup steps.
+
+### Verify either path
+
+```bash
+curl -fsS http://127.0.0.1:13001/readyz
+bash scripts/m2-lab.sh check
+```
+
+Readiness returns `{"status":"ready"}` when NestJS can query PostgreSQL. If you exported `SMS_NEST_API_HOST_PORT`, use that port in the URL. The acceptance command drives the HTTP endpoints against PostgreSQL and Besu. Its final line is:
+
+```text
+PASS: M2 NestJS/PostgreSQL/SenderRegistry approval, appeal, audit and duplicate acceptance.
+```
+
+Each run adds synthetic applications and permanently registers randomized names. The naming examples expect `CSDD`, `CSDD-LV` and `Swedbnk` to be unreserved on that lab. A previous registration of one of these names correctly takes precedence over its similarity flag. For a repeatable demonstration with those examples, use a fresh Docker context. CI runs the same commands on a new lab and after the M1 integration checks. [Startup script](../scripts/m2-lab.sh) · [Fresh-lab workflow](../.github/workflows/m2-review.yml) · [Existing-lab workflow](../.github/workflows/m1-sync.yml)
 
 ## Work with the API
 
-The default host URL is `http://127.0.0.1:13001`. Use `Authorization: Bearer <token>` from the untracked `infra/besu/generated/m2/tokens.json` file. The API receives only the token digests. Send JSON for POST requests. Use synthetic text and references throughout.
+The default URL is `http://127.0.0.1:13001`. Send JSON for POST requests and an `Authorization: Bearer <token>` header. Synthetic tokens are kept in the private, untracked `infra/besu/generated/m2/tokens.json`. Nest receives the credential digests. The two applicants are `applicant-a` (organisation `demo-a`) and `applicant-b` (`demo-b`). The two independent decision identities are `reviewer-a` and `reviewer-b`.
 
 | Route | Actor | Body or result |
 | --- | --- | --- |
 | `POST /applications` | Applicant | `senderId`. Returns the application ID, canonical name and assessment. |
-| `GET /applications/:id` | Owning applicant or reviewer | Application and up to 50 audit entries in chronological order. When `nextHistoryCursor` is present and non-null, pass it as `?after=<cursor>` to read the next page. |
-| `POST /applications/:id/verification` | Reviewer | `evidenceRef`, one of `fixture:demo-a`, `fixture:demo-b` or `fixture:inactive`. |
-| `POST /applications/:id/decision` | Reviewer | `decision` (`APPROVE` or `REJECT`), `reason`, and `rightsEvidenceReviewed: true` when approving a flagged name. |
-| `POST /applications/:id/appeal` | Owning applicant | `explanation`. Only one appeal per rejected application. |
-| `POST /applications/:id/registration` | Reviewer | Empty JSON object. Registers a previously approved application, or returns its prior confirmed result. |
+| `GET /applications/:id` | Owning applicant or reviewer | Application and up to 50 audit entries in chronological order. Pass a non-null `nextHistoryCursor` as `?after=<cursor>` to read the next page. |
+| `POST /applications/:id/verification` | Reviewer | `evidenceRef` chosen from `fixture:demo-a`, `fixture:demo-b` and `fixture:inactive`. Records the business and representation checks. |
+| `POST /applications/:id/decision` | Reviewer | `decision` (`APPROVE` or `REJECT`) and `reason`. Approval of a flagged name also requires `rightsEvidenceReviewed: true`. The same endpoint decides an open appeal. |
+| `POST /applications/:id/appeal` | Owning applicant | `explanation`. One appeal per rejected application. |
+| `POST /applications/:id/registration` | Reviewer | Send `{}`. Registers a previously approved application or returns its prior confirmed result. |
 
-The two applicant credentials represent different synthetic organisations. The mock KYB check evaluates business status and applicant representation against a fixed fixture. The reviewer key comes from the existing lab deployment. The M2 overlay grants the opt-in Nest container access to that test verifier key and Besu RPC. Run this overlay on an isolated lab. Keep untracked token and key files private and avoid other writers using the same signer while registering.
+## Read the outcome
 
-A registration request saves its signed transaction before sending it. On an uncertain broadcast or receipt, retry registration for the same application. The API reuses that transaction and requires a successful receipt with the matching registry event before marking the application `ACTIVE`. If another authorised writer has reserved the name, the contract still enforces uniqueness. A competing reservation detected before signing returns HTTP 409. A reverted transaction is recorded. If a different mined transaction consumed the verifier’s nonce, the API records both hashes and returns HTTP 409. A retry prepares a new transaction after checking the reservation again. If RPC cannot prove what happened, the application keeps its signed transaction for reconciliation. While it is pending, reviewers can continue processing applications, and further registrations wait.
+| Action | Application status | Business implication |
+| --- | --- | --- |
+| Submit | `SUBMITTED` | The applicant has an auditable request. Multiple applicants can request the same name. |
+| Run a mock KYB check | `UNDER_REVIEW`, or `APPEALED` on an open appeal | Approval requires a verified active organisation and a matching representative. |
+| Reject | `REJECTED` | The reviewer and reason are recorded. The owning applicant may submit one appeal. |
+| Appeal | `APPEALED` | A reviewer with a different identity from the original reviewer must decide. Upholding the rejection returns the case to `REJECTED`. |
+| Approve directly or overturn a rejection | `APPROVED_PENDING_CHAIN` | KYB, current availability and applicable naming-rights checks must pass. The database permits only one approved claim for that canonical name. |
+| Confirm registration | `ACTIVE` | A receipt with the matching registry event proves registration. SMS still requires an authorised aggregator, a client grant and a sufficiently fresh M1 operator snapshot. |
 
-## Business implications
+A protected exact name, a one-edit look-alike or a qualifying brand prefix calls for a human rights review. The heuristic can flag legitimate variants and miss deceptive ones. The audit history retains both decisions in an appealed case. An appeal itself sends no chain transaction.
 
-An exact reservation is an eligibility constraint. A protected exact name, one-edit look-alike or brand-prefix variant calls for a documented rights review. Reviewers may reject or approve a flagged application using synthetic evidence. This small heuristic will miss some deceptive names and flag some legitimate variants.
+## Registration and recovery
 
-An independent reviewer can uphold or overturn one rejection with a reason. PostgreSQL retains both decisions and the mock evidence references. Overturning a rejection leaves the application waiting for chain registration. It still requires verified KYB, applicable naming-rights review and a free name. Registration uses a fixed one-year validity window for the demonstration. Application status records the confirmed registration milestone. Current registry validity, revocation and SMS route authorisation remain governed by the contract and M1 operator projections.
+The M2 overlay mounts the existing lab verifier key and connects NestJS to Besu. Keep this signer dedicated to the isolated lab. Registration uses a fixed one-year validity window. `ACTIVE` records that registration was confirmed. The contract and operator projections govern subsequent expiry, revocation and route authorisation.
 
-The prototype uses four shared-lab credentials and a fixed evidence catalogue. The chain confirms that an authorised signer registered the name under the contract's rules. Identity proofing and naming-rights decisions depend on off-chain governance.
+The API persists the signed transaction before broadcast. After an uncertain response, retry registration for the **same application**. A successful receipt must contain the expected registry event for the organisation and canonical name. A second writer that reserves the name first still wins under contract uniqueness. A reservation detected before signing returns HTTP 409.
+
+A reverted or proven replaced transaction is audited. For a mined replacement, the audit stores both hashes. Retrying then checks the reservation before preparing another transaction. If the RPC cannot establish the outcome, the signed transaction stays pending for reconciliation. Other reviews may continue while further registrations wait.
+
+The M2 fixture initializer can derive a missing `credentials.json` from the existing `tokens.json`. If only the digests survive, or the pair differs, restore the matching files from that lab's backup. Use synthetic text and evidence throughout.

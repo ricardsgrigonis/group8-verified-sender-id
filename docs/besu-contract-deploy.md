@@ -14,12 +14,7 @@ public or production gas policy.
 
 ## Update the existing validators without losing chain state
 
-Stay on `milestone/m1` and pull the latest changes:
-
-```bash
-git switch milestone/m1
-git pull --ff-only
-```
+Use the original lab checkout on `main` for M1, or `milestone/m2` for M2 review.
 
 Do **not** regenerate `infra/besu/generated` or delete the four Besu volumes.
 Your previously working `.env.besu` and validator keys are reused. Apply the
@@ -109,9 +104,7 @@ The **read-only event projection smoke** fetches actual `SenderRegistered`,
 `eth_getLogs`, verifies their contract address and block hashes, decodes them
 with the deployed contract ABI, and replays the results through the already
 unit-tested per-operator reducer. It constructs **separate in-memory** LMT,
-Tele2, and Bite snapshots. This proves the ABI/log-to-snapshot connection, but
-it does not yet persist projections to PostgreSQL or authenticate customer
-accounts. Run it **after** `besu-contract-smoke`, since it expects at least
+Tele2, and Bite snapshots. The [operator workers](besu-postgres-sync.md) persist projections to PostgreSQL. The [SMS API](sms-gateway.md) authenticates customer accounts. Run it **after** `besu-contract-smoke`, since it expects at least
 one complete synthetic lifecycle on-chain.
 
 The live-contract smoke test creates a **fresh synthetic Sender ID** on the
