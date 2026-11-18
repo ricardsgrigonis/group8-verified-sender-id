@@ -22,7 +22,9 @@ m2 up -d --wait sms-api-nest
 m2 run --rm m2-api-smoke
 ```
 
-Migrations 003 and 004 are transactional and repeatable on both new and existing PostgreSQL volumes. It adds application and audit tables alongside M1 state. The HTTP smoke uses randomized Sender IDs for live registrations and leaves synthetic records and permanent on-chain reservations in the lab. It exercises both appeal outcomes, a competing approval and registration while an appeal is open, reviewer and applicant isolation, and registration replay. CI runs the existing M1 acceptance before the M2 smoke.
+Migrations 003 and 004 are transactional and repeatable on both new and existing PostgreSQL volumes. They add application and audit tables alongside M1 state. The HTTP smoke uses randomized Sender IDs for live registrations and leaves synthetic records and permanent on-chain reservations in the lab. It exercises both appeal outcomes, a competing approval and registration while an appeal is open, reviewer and applicant isolation, and registration replay. CI runs the existing M1 acceptance before the M2 smoke.
+
+The fixture initializer validates the token and digest files on each run. If only `tokens.json` is present, rerun the initializer to derive `credentials.json`. If only the digests survive, or the pair differs, recover the corresponding files from the same lab backup before restarting the API.
 
 ## Work with the API
 
@@ -31,7 +33,7 @@ The default host URL is `http://127.0.0.1:13001`. Use `Authorization: Bearer <to
 | Route | Actor | Body or result |
 | --- | --- | --- |
 | `POST /applications` | Applicant | `senderId`. Returns the application ID, canonical name and assessment. |
-| `GET /applications/:id` | Owning applicant or reviewer | Application and ordered audit history. |
+| `GET /applications/:id` | Owning applicant or reviewer | Application and up to 50 audit entries in chronological order. When `nextHistoryCursor` is present and non-null, pass it as `?after=<cursor>` to read the next page. |
 | `POST /applications/:id/verification` | Reviewer | `evidenceRef`, one of `fixture:demo-a`, `fixture:demo-b` or `fixture:inactive`. |
 | `POST /applications/:id/decision` | Reviewer | `decision` (`APPROVE` or `REJECT`), `reason`, and `rightsEvidenceReviewed: true` when approving a flagged name. |
 | `POST /applications/:id/appeal` | Owning applicant | `explanation`. Only one appeal per rejected application. |
@@ -39,7 +41,7 @@ The default host URL is `http://127.0.0.1:13001`. Use `Authorization: Bearer <to
 
 The two applicant credentials represent different synthetic organisations. The mock KYB check evaluates business status and applicant representation against a fixed fixture. The reviewer key comes from the existing lab deployment. The M2 overlay grants the opt-in Nest container access to that test verifier key and Besu RPC. Run this overlay on an isolated lab. Keep untracked token and key files private and avoid other writers using the same signer while registering.
 
-A registration request saves its signed transaction before sending it. On an uncertain broadcast or receipt, retry registration for the same application. The API reuses that transaction and requires a successful receipt with the matching registry event before marking the application `ACTIVE`. If another authorised writer has reserved the name, the contract still enforces uniqueness. A competing reservation detected before signing returns HTTP 409. A reverted transaction is recorded. An unresolved signed transaction blocks the next registration until reconciled, protecting the signer's nonce.
+A registration request saves its signed transaction before sending it. On an uncertain broadcast or receipt, retry registration for the same application. The API reuses that transaction and requires a successful receipt with the matching registry event before marking the application `ACTIVE`. If another authorised writer has reserved the name, the contract still enforces uniqueness. A competing reservation detected before signing returns HTTP 409. A reverted transaction is recorded. If a different mined transaction consumed the verifier’s nonce, the API records both hashes and returns HTTP 409. A retry prepares a new transaction after checking the reservation again. If RPC cannot prove what happened, the application keeps its signed transaction for reconciliation. While it is pending, reviewers can continue processing applications, and further registrations wait.
 
 ## Business implications
 
