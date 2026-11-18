@@ -193,16 +193,8 @@ jobs:
         run: docker run --rm --network none trusted-sender-contracts:dev node --test packages/application-review/test/workflow.test.mts
       - name: Test M2 review and appeals against PostgreSQL and Besu
         run: |
-          bash scripts/m2-fixture-init.sh
-          m2_compose() {
-            docker compose --env-file .env.besu --env-file .env.db \
-              -f compose.yaml -f compose.besu.yaml -f compose.postgres.yaml \
-              -f compose.nest.yaml -f compose.m2.yaml --profile besu --profile db --profile nest "$@"
-          }
-          m2_compose config --quiet
-          m2_compose run --rm db-migrate-review
-          m2_compose up -d --wait sms-api-nest
-          m2_compose run --rm m2-api-smoke
+          bash scripts/m2-lab.sh existing
+          bash scripts/m2-lab.sh check
       - name: Show service logs if verification fails
         if: failure()
         run: |

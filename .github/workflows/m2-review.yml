@@ -11,6 +11,17 @@ permissions:
   contents: read
 
 jobs:
+  fresh-review-lab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+      - name: Start M2 using the fresh-lab guide
+        run: bash scripts/m2-lab.sh fresh
+      - name: Verify approval and independent appeal on the fresh lab
+        run: bash scripts/m2-lab.sh check
+
   application-review:
     runs-on: ubuntu-24.04
     steps:
