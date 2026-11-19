@@ -53,18 +53,22 @@ export class ApplicationService {
 
   private async withTransaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
     const client = await this.db.connect();
+    let discardClient = false;
     try {
       await client.query("BEGIN");
+      const result = await work(client);
+      await client.query("COMMIT");
+      return result;
+    } catch (error) {
       try {
-        const result = await work(client);
-        await client.query("COMMIT");
-        return result;
-      } catch (error) {
         await client.query("ROLLBACK");
-        throw error;
+      } catch {
+        // The next borrower cannot safely use a connection with an unknown transaction state.
+        discardClient = true;
       }
+      throw error;
     } finally {
-      client.release();
+      client.release(discardClient);
     }
   }
 

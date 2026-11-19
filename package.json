@@ -10,7 +10,8 @@
   "scripts": {
     "contracts:build": "pnpm --dir packages/contracts build",
     "contracts:test": "pnpm --dir packages/contracts test",
-    "test": "pnpm contracts:test && pnpm policy:test",
+    "test": "pnpm contracts:test && pnpm test:unit",
+    "test:unit": "node --experimental-strip-types --test packages/sms-policy/test/*.test.mts packages/application-review/test/*.test.mts apps/sms-gateway/*.test.mjs scripts/m2-fixture.test.mjs",
     "policy:test": "node --experimental-strip-types --test packages/sms-policy/test/*.test.mts",
     "policy:typecheck": "pnpm --dir packages/contracts exec tsc --project ../../packages/sms-policy/tsconfig.json",
     "policy:demo": "node --experimental-strip-types packages/sms-policy/demo/demo.mts",

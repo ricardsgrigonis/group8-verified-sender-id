@@ -14,7 +14,7 @@ public or production gas policy.
 
 ## Update the existing validators without losing chain state
 
-Use the original lab checkout on `main` for M1, or `milestone/m2` for M2 review.
+Use the original lab checkout on `main` for the accepted M1 and M2 setup.
 
 Do **not** regenerate `infra/besu/generated` or delete the four Besu volumes.
 Your previously working `.env.besu` and validator keys are reused. Apply the

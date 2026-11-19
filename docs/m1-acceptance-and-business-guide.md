@@ -44,7 +44,7 @@ production KYB or SMS gateways.
 ## Test environment and safety rules
 
 - Use WSL/Linux shell at the `group8-verified-sender-id` repository root.
-  Use `main` for accepted M1 or stay on `milestone/m2` when running these checks as part of M2 review.
+  Use `main` for both accepted M1 and M2 checks.
 - Docker Engine/Compose with enough memory to run four Besu validators,
   PostgreSQL, three synchronizers and one API.
 - Keep local `.env.besu`, `.env.db`, `infra/besu/generated/`,

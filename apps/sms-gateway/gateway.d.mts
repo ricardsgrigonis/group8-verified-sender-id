@@ -1,7 +1,5 @@
 /**
- * Interface for the independently exercised M1 JavaScript SMS policy bridge.
- * Used by the staged NestJS TypeScript adapter; this file changes no runtime
- * behaviour or the existing 19/19 HTTP and gateway tests.
+ * Shared SMS gateway interface used by the NestJS adapter.
  */
 export interface DigestCredential {
   id: string;
@@ -29,6 +27,6 @@ export declare function decideSms(input: {
   headers: Record<string, string | string[] | undefined>;
   credentials: TrustedCredentials;
   loadSnapshot: (operator: string) => Promise<unknown>;
-  nowEpochSeconds?: number;
+  nowEpochSeconds?: number | (() => number);
   maxSnapshotAgeSeconds?: number;
 }): Promise<SmsResult>;

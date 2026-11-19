@@ -1,10 +1,10 @@
-name: M2 application review foundation
+name: M2 application review and appeals
 
 on:
   push:
-    branches: ['milestone/m2', 'feature/m2-*']
+    branches: [main, 'milestone/**', 'feature/m2-*']
   pull_request:
-    branches: ['milestone/m2']
+    branches: [main, 'milestone/**']
   workflow_dispatch:
 
 permissions:

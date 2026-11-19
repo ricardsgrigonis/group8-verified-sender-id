@@ -4,14 +4,14 @@ NestJS records applications, synthetic KYB checks, decisions, appeals and their 
 
 ## Start the review lab
 
-Use Bash on Linux or WSL, Git, OpenSSL and Docker with Compose v2 and Buildx. The initial build needs internet access and space for the images. Four Besu JVMs, PostgreSQL and NestJS run concurrently. Use the application's `milestone/m2` branch while M2 is under review.
+Use Bash on Linux or WSL, Git, OpenSSL and Docker with Compose v2 and Buildx. The initial build needs internet access and space for the images. Four Besu JVMs, PostgreSQL and NestJS run concurrently. Use the application's `main` branch for the accepted M2 setup.
 
 ### Fresh Docker lab
 
 Choose this path for an unused Docker context and a new checkout. Two clones can share the same Docker volumes because the default Compose project name is `trusted-sender-registry`.
 
 ```bash
-git clone --branch milestone/m2 https://github.com/ricardsgrigonis/group8-verified-sender-id.git
+git clone --branch main https://github.com/ricardsgrigonis/group8-verified-sender-id.git
 cd group8-verified-sender-id
 bash scripts/m2-lab.sh fresh
 ```
@@ -20,12 +20,12 @@ The command checks for existing lab files and project volumes. It generates vali
 
 ### Existing M1 or M2 lab
 
-Use the **original checkout, Docker context and project name** with its matching genesis, validator and role keys, `.env.besu`, `.env.db`, `deployment.json`, seeded M1 SMS credential files and five named volumes. If your original lab used a custom project name, export that same `COMPOSE_PROJECT_NAME` in the shell. On a clean checkout, select the review branch:
+Use the **original checkout, Docker context and project name** with its matching genesis, validator and role keys, `.env.besu`, `.env.db`, `deployment.json`, seeded M1 SMS credential files and five named volumes. If your original lab used a custom project name, export that same `COMPOSE_PROJECT_NAME` in the shell. Once `git status --short --branch` shows a clean working tree, update the accepted branch and start the lab.
 
 ```bash
 git status --short --branch
 git fetch origin
-git switch milestone/m2
+git switch main
 git pull --ff-only
 bash scripts/m2-lab.sh existing
 ```
@@ -59,6 +59,18 @@ The default URL is `http://127.0.0.1:13001`. Send JSON for POST requests and an 
 | `POST /applications/:id/decision` | Reviewer | `decision` (`APPROVE` or `REJECT`) and `reason`. Approval of a flagged name also requires `rightsEvidenceReviewed: true`. The same endpoint decides an open appeal. |
 | `POST /applications/:id/appeal` | Owning applicant | `explanation`. One appeal per rejected application. |
 | `POST /applications/:id/registration` | Reviewer | Send `{}`. Registers a previously approved application or returns its prior confirmed result. |
+
+A successful POST returns HTTP 201 and the application record. Save its `id` from the submission response. GET returns HTTP 200 with `application`, `history` and `nextHistoryCursor`. Treat the cursor as a string. The M2 API retrieves one known application ID at a time. A reviewer queue or list endpoint is a separate M3 design choice. [Controller](../integrations/nest-api/src/application.controller.ts) · [Executable request sequences](../integrations/nest-api/test/application-smoke.mjs)
+
+| HTTP response | Handling in an applicant or reviewer screen |
+| --- | --- |
+| 400 | Correct an invalid ID, cursor, request body or synthetic evidence reference. |
+| 401 / 403 | Supply a valid synthetic credential (401) or use the required applicant or reviewer role (403). |
+| 404 | The application ID is unknown or belongs to another applicant. |
+| 409 | Read the current record and the returned reason. A conflict can indicate a reserved name, an invalid transition, a non-independent reviewer or another registration in progress. |
+| 503 during registration | Confirmation is uncertain or the registry is unavailable. Retry registration for the same application ID and read its audit history. |
+
+The demo bearer tokens identify individual actors. Keep fixture token files and the verifier signing key out of frontend source and browser bundles. The NestJS service signs the chain transaction.
 
 ## Read the outcome
 

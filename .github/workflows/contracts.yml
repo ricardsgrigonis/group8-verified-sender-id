@@ -29,14 +29,12 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Compile contracts
         run: pnpm contracts:build
-      - name: Run contract tests
-        run: pnpm contracts:test
+      - name: Test contracts, SMS, application review and fixtures
+        run: pnpm test
       - name: Type-check contract tooling
         run: pnpm --dir packages/contracts exec tsc --noEmit
       - name: Type-check SMS policy
         run: pnpm policy:typecheck
-      - name: Test local SMS policy
-        run: pnpm policy:test
       - name: Demonstrate operator snapshot propagation
         run: pnpm policy:demo
 
@@ -67,7 +65,7 @@ jobs:
         run: docker compose down --remove-orphans
 
   besu-qbft-smoke:
-    # M1 only: keep the stable M0 main branch on its existing test matrix.
+    # Standalone M1 check. The integrated workflow exercises Besu on all milestone branches.
     if: github.ref == 'refs/heads/milestone/m1' || (github.event_name == 'pull_request' && github.base_ref == 'milestone/m1')
     runs-on: ubuntu-24.04
     timeout-minutes: 30

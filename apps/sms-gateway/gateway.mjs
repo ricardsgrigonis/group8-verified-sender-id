@@ -64,7 +64,7 @@ export function identifyPrincipal(header, credentials) {
  * come from credential checks and the operator's local PostgreSQL snapshot.
  */
 export async function decideSms({ operatorId, body, headers, credentials, loadSnapshot,
-  nowEpochSeconds = Math.floor(Date.now() / 1000), maxSnapshotAgeSeconds = 60 }) {
+  nowEpochSeconds = () => Math.floor(Date.now() / 1000), maxSnapshotAgeSeconds = 60 }) {
   if (!OPERATOR_IDS.includes(operatorId)) {
     return { httpStatus: 404, body: { error: "UNKNOWN_OPERATOR" } };
   }
@@ -85,7 +85,8 @@ export async function decideSms({ operatorId, body, headers, credentials, loadSn
       authenticatedAggregator: aggregator,
       authenticatedClient: client,
     },
-    nowEpochSeconds,
+    // The snapshot may have changed or expired while the database read was in flight.
+    nowEpochSeconds: typeof nowEpochSeconds === "function" ? nowEpochSeconds() : nowEpochSeconds,
     maxSnapshotAgeSeconds,
   });
   return { httpStatus: 200, body: decision };

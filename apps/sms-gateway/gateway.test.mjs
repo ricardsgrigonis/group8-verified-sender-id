@@ -63,6 +63,37 @@ test("independent verified identities permit a granted Sender ID only", async ()
     { action: "ALLOW", reason: "ALLOWED", operatorId: "LMT", snapshotBlockNumber: 123 });
 });
 
+for (const { description, local, reason } of [
+  {
+    description: "a sender expires while the snapshot is being read",
+    local: { ...snapshot, registrations: [{ ...snapshot.registrations[0], validUntilEpochSeconds: now + 2 }] },
+    reason: "SENDER_EXPIRED",
+  },
+  {
+    description: "a snapshot crosses the freshness limit during the read",
+    local: { ...snapshot, syncedAtEpochSeconds: now - 59 },
+    reason: "SNAPSHOT_STALE",
+  },
+  {
+    description: "a worker refreshes the snapshot during the read",
+    local: { ...snapshot, syncedAtEpochSeconds: now + 1 },
+    reason: "ALLOWED",
+  },
+]) {
+  test(description, async (t) => {
+    let clock = now;
+    t.mock.method(Date, "now", () => clock * 1000);
+    const decision = await decideSms({
+      operatorId: "LMT", body: { senderId: "Swedbank" }, headers: headers(), credentials,
+      loadSnapshot: async () => {
+        clock += 2;
+        return local;
+      },
+    });
+    assert.equal(decision.body.reason, reason);
+  });
+}
+
 test("verified but unapproved aggregator route is blocked", async () => {
   const result = await evaluate(headers(tokens.aggregatorB));
   assert.equal(result.body.reason, "AGGREGATOR_NOT_AUTHORISED");

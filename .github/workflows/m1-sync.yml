@@ -2,9 +2,9 @@ name: M1 Besu PostgreSQL integration
 
 on:
   push:
-    branches: ['milestone/m1', 'milestone/m2', main]
+    branches: [main, 'milestone/**']
   pull_request:
-    branches: ['milestone/m1', 'milestone/m2', main]
+    branches: [main, 'milestone/**']
   workflow_dispatch:
 
 permissions:
@@ -132,13 +132,11 @@ jobs:
           docker buildx build --load \
             -f infra/docker/nest-api.Dockerfile \
             -t trusted-sender-nest:dev .
-      - name: Test compiled M2 identity and registration adapters
+      - name: Test compiled NestJS review and registration adapters
         run: |
           docker run --rm --network none \
             --mount "type=bind,src=$PWD/integrations/nest-api/test,dst=/workspace/integrations/nest-api/test,readonly" \
-            trusted-sender-nest:dev node --test \
-            integrations/nest-api/test/application-identity.test.mjs \
-            integrations/nest-api/test/application-chain.test.mjs
+            trusted-sender-nest:dev sh -c 'node --test integrations/nest-api/test/*.test.mjs'
       - name: Run NestJS readiness and live operator admission parity
         run: |
           docker compose --env-file .env.besu --env-file .env.db \

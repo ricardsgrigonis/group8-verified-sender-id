@@ -40,11 +40,11 @@ const snapshot = {
   }],
 };
 
-async function withServer(snapshotLoader, callback) {
+async function withServer(snapshotLoader, callback, clock = () => now) {
   const server = createServer(createSmsHttpHandler({
     credentials, loadSnapshot: snapshotLoader,
     maxSnapshotAgeSeconds: 60,
-    nowEpochSeconds: () => now,
+    nowEpochSeconds: clock,
     logError: () => {}, // expected synthetic database failures are asserted below
   }));
   await new Promise((resolve, reject) => {
@@ -165,4 +165,22 @@ test("stale operator snapshot returns HTTP BLOCK/SNAPSHOT_STALE", async () => {
       assert.equal(response.status, 200);
       assert.equal((await response.json()).reason, "SNAPSHOT_STALE");
     });
+});
+
+test("HTTP evaluates freshness after the database returns", async () => {
+  let clock = now;
+  const loadSnapshot = async () => {
+    clock += 60;
+    return snapshot; // Already two seconds old when the request arrived.
+  };
+  await withServer(loadSnapshot, async (base) => {
+    const response = await fetch(base + path, {
+      method: "POST", headers: { ...auth(), "content-type": "application/json" },
+      body: JSON.stringify({ senderId: "Swedbank" }),
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      action: "BLOCK", reason: "SNAPSHOT_STALE", operatorId: "LMT", snapshotBlockNumber: 789,
+    });
+  }, () => clock);
 });

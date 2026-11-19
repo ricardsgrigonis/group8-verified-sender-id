@@ -13,7 +13,7 @@ This adds a **separate, optional** Hyperledger Besu 26.11.0 network to the exist
 
 ## Initial setup, once per local network
 
-Use a new lab in the application repository root on `main` for M1, or follow the [M2 fresh lab guide](m2-acceptance-and-business-guide.md) on `milestone/m2`.
+Start a new M1 lab at the application repository root on `main`. To include application review, follow the [M2 fresh lab guide](m2-acceptance-and-business-guide.md).
 
 ```bash
 bash scripts/besu-init.sh
