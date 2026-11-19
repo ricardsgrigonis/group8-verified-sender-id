@@ -44,7 +44,7 @@ async function jsonRequest(req) {
 
 export function createSmsHttpHandler({
   credentials, loadSnapshot, maxSnapshotAgeSeconds = 60,
-  nowEpochSeconds = () => Math.floor(Date.now() / 1000),
+  nowEpochSeconds,
   logError = console.error,
 }) {
   if (!credentials || typeof loadSnapshot !== "function" ||
@@ -72,7 +72,7 @@ export function createSmsHttpHandler({
         credentials,
         loadSnapshot,
         maxSnapshotAgeSeconds,
-        nowEpochSeconds: nowEpochSeconds(),
+        nowEpochSeconds,
       });
       jsonReply(res, result.httpStatus, result.body);
     } catch (error) {
