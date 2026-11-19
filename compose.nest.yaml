@@ -1,5 +1,4 @@
-# Optional parallel NestJS migration test, intentionally NOT replacing
-# the verified sms-api until the Nest lockfile and its live smoke are accepted.
+# M1 NestJS SMS adapter. compose.m2.yaml adds the review API's Besu connection.
 services:
   sms-api-nest:
     image: trusted-sender-nest:dev
@@ -18,9 +17,11 @@ services:
       PGDATABASE: ${POSTGRES_DB:?run scripts/db-init.sh}
       PGPASSWORD: ${POSTGRES_PASSWORD:?run scripts/db-init.sh}
     volumes:
-      # Hashes only. The Nest service cannot read raw client/aggregator tokens,
-      # verifier signing keys, contracts metadata or validator key directories.
-      - ./infra/besu/generated/api/credentials.json:/fixture/credentials.json:ro
+      - type: bind
+        source: ./infra/besu/generated/api/credentials.json
+        target: /fixture/credentials.json
+        read_only: true
+        bind: { create_host_path: false }
     ports:
       - "127.0.0.1:${SMS_NEST_API_HOST_PORT:-13001}:3000"
     healthcheck:

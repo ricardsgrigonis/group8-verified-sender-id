@@ -30,9 +30,7 @@ SMS. This is still an academic simulation, not real mobile operator ingress.
 - `nest-api-smoke`: reuses the full live LMT/Tele2/Bite SMS ALLOW/BLOCK
   smoke without registering a new Sender ID or revoking an existing one.
 
-The NestJS container receives only PostgreSQL connection settings and
-`infra/besu/generated/api/credentials.json` (credential **digests**). It
-must not mount `secrets.json`, validator keys, the verifier key or Besu RPC.
+With the SMS-only `compose.nest.yaml` overlay, Nest receives PostgreSQL settings and the SMS credential digests. Opting into `compose.m2.yaml` adds the application credential digests, registry metadata, Besu RPC and the lab verifier key for registrations. In both modes the raw SMS tokens and validator keys stay outside Nest. [M2 setup and trust boundaries](m2-acceptance-and-business-guide.md)
 
 ## 1. Verify the already committed separate pnpm lockfile
 
@@ -41,7 +39,7 @@ build, reviewed, committed and checked against a fresh generation. Do not
 replace it with an empty file or update package versions without regenerating
 and testing dependencies. The stable root lockfile remains separate.
 
-On a clean `milestone/m1` checkout:
+From the application repository root:
 
 ```bash
 git ls-files --error-unmatch integrations/nest-api/pnpm-lock.yaml
@@ -149,8 +147,4 @@ suitability. Only benchmark data could substantiate those claims.
 - [x] NestJS `readyz` and **real** `nest-api-smoke` passed in CI
 - [x] Existing `api-smoke` passed in the same full integration workflow
 - [x] Full combined M1 CI verified green (run 42698434530)
-- [ ] Human milestone acceptance and approval to merge into `main` (not automatic)
-
-The NestJS technical acceptance gates passed, but formal M1 acceptance and
-merging to `main` require explicit human approval. The parallel NestJS service
-must not silently replace the proven Node adapter.
+- [x] The project owner accepted M1 after a local WSL/Docker walkthrough. The accepted implementation is on `main`. [M1 acceptance record](m1-acceptance-and-business-guide.md)

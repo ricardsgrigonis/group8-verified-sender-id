@@ -40,7 +40,7 @@ All services are academic simulations.
 
 ## Prerequisites
 
-- Application branch `milestone/m1`, latest commit pulled.
+- The original lab checkout on `main` for accepted M1, or `milestone/m2` for review.
 - Four Besu QBFT validators healthy, the real SenderRegistry deployed,
   and `infra/besu/generated/deployment.json` retained.
 - PostgreSQL 18.6 running, migration `002_operator_sync.sql` applied.
@@ -119,9 +119,7 @@ docker compose --env-file .env.besu --env-file .env.db \
 Expected `PASS: created ACTIVE synthetic Sender ID ...`. This is an
 actual **Besu transaction**, not a synthetic in-memory event. The script
 creates only local synthetic client-account rows and random, untracked API
-test secrets. Re-running after success retains the fixture. If the process
-fails between the on-chain transaction and writing the local fixture, inspect
-the logs rather than manually deleting blockchain/DB state.
+test secrets. Re-running after success retains the fixture. On `milestone/m2` the seeder exclusively creates `seed-started.json` with the intended synthetic Sender ID and deployment before sending a transaction. An incomplete set of fixture files or an interrupted attempt stops a new seed before any chain or database writes. Inspect the original attempt and recover its matching files from the same lab backup.
 
 ## 3. Start the API and verify HTTP health
 
@@ -247,22 +245,10 @@ PASS: stopped operator recovered its persisted cursor and rejects revoked Sender
 This checks actual **temporal divergence and fail-closed caching**, not
 synchronous cross-operator revocation or real telecom SMS delivery.
 
-## Limits / next steps
+## Operational boundaries
 
-- **Transport:** this is a working dependency-free Node HTTP adapter; the
-  actual NestJS app, dependency pins and frozen lockfile must be added before
-  treating M1 backend requirements as fulfilled.
-- **Authentication:** 256-bit opaque bearer tokens locally provisioned into
-  two allowlists for an academic simulation. Real telecom-grade identity,
-  key rotation, tenant onboarding, mTLS and verifiable aggregator-to-client
-  bindings are not implemented. Client grants are trusted off-chain
-  PostgreSQL rows checked independently of on-chain aggregator permissions.
-- **Performance:** a fresh `psql` subprocess per SMS request is acceptable
-  for a demo but must be replaced with a pooled DB client.
-- **Failure modes:** stale local snapshots fail closed via existing policy;
-  unavailable DB reads return an HTTP 503, never `ALLOW`. A full automated
-  revocation propagation/failover test and forced mid-transaction PostgreSQL
-  rollback remain outstanding.
+The Node HTTP adapter uses a `psql` subprocess per request. The NestJS adapter uses a bounded `pg.Pool` and applies the same SMS policy. [NestJS parity checks](nest-migration.md)
 
-Never claim a sender's authenticated name proves that its SMS text is safe or
-that operator caches update immediately.
+Both adapters authenticate the local aggregator and client tokens independently. Synthetic client grants are trusted off-chain PostgreSQL rows. A stale snapshot blocks admission and an unavailable database produces HTTP 503. CI exercises revocation propagation, recovery of a lagging operator and rollback after a forced SQL constraint failure. [Acceptance checks and business meaning](m1-acceptance-and-business-guide.md)
+
+An admitted sender and route do not establish that an SMS is safe to read. Production telecom identity, delivery and tenant onboarding are outside this lab.

@@ -13,10 +13,9 @@ This adds a **separate, optional** Hyperledger Besu 26.11.0 network to the exist
 
 ## Initial setup, once per local network
 
-Run in the **application repo root** while on `milestone/m1`:
+Use a new lab in the application repository root on `main` for M1, or follow the [M2 fresh lab guide](m2-acceptance-and-business-guide.md) on `milestone/m2`.
 
 ```bash
-git pull --ff-only
 bash scripts/besu-init.sh
 ```
 
@@ -88,15 +87,15 @@ docker compose --env-file .env.besu -f compose.yaml -f compose.besu.yaml \
 
 Re-running the same `up -d --wait` command restarts the four validators using the **same persisted** state. Avoid `docker compose down -v`: it removes named validator volumes, and when using both Compose files it can also stop the M0 Hardhat service.
 
-If initialization fails halfway through, first inspect the output. Delete a partial `infra/besu/generated/` and `.env.besu` **only if no running or persisted validator chain depends on them**, then rerun initialization.
+If initialization stops partway, inspect the output and recover the matching lab files from backup. Keep its validator volumes, genesis and keys together.
 
 ## Limitations and security
 
 - The four validator containers are named after hypothetical consortium participants. They **do not represent independent infrastructure or independent governance**.
-- There is no signed transaction sender or prefunded deployer account in this infrastructure-only step. Contract deployment and transaction-finality tests on Besu are the next milestone slice.
+- The deployment guide creates separate admin and verifier signing identities and confirms contract transactions on this zero-fee network.
 - The current Docker nodes expose unauthenticated RPC only through the WSL host loopback and the trusted local Docker network; this is not a production security model. Never expose port 18545 publicly.
 - The Besu image and on-chain genesis parameters are pinned. Validator keys are intentionally *different per local installation*, so the genesis hash can differ across machines.
-- The Solidity contracts are still compiled against the Shanghai EVM in M0; this QBFT genesis activates Shanghai at its genesis timestamp. Deployment compatibility must be validated with an actual Besu transaction.
+- The contracts target Shanghai, which this QBFT genesis activates at its genesis timestamp. The M1 integration suite exercises the deployed contract on Besu.
 - This repo's M0 Docker setup continues to work unchanged using `docker compose ...` with no Besu overlay.
 
 References: [Besu QBFT tutorial](https://docs.besu-eth.org/private-networks/tutorials/qbft/), [QBFT configuration](https://docs.besu-eth.org/private-networks/how-to/configure/consensus/qbft/), [Besu node keys](https://docs.besu-eth.org/public-networks/concepts/node-keys).

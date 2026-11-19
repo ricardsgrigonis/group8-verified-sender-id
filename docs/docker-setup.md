@@ -1,14 +1,14 @@
 # Docker setup
 
-Docker Compose is the standard way to start and verify each milestone. The M0 configuration includes only a local Hardhat development node and contract tooling; it is **not** a deployed Besu network or an SMS application yet.
+Docker Compose runs the accepted M0 contract lab and M1 Besu/SMS lab. On `milestone/m2`, use the M2 guide for application review and appeals. [M2 fresh and existing lab setup](m2-acceptance-and-business-guide.md) · [M1 acceptance](m1-acceptance-and-business-guide.md)
 
 ## Requirements
 
-- Docker Engine with Compose v2 plugin, or Docker Desktop with Compose v2.
+- Docker Engine or Docker Desktop with Compose v2 and Buildx. M1/M2 setup uses Bash and OpenSSL.
 - Git and internet access for the initial image / dependency / Solidity compiler downloads.
 - No host Node.js, pnpm, PostgreSQL or system Solidity compiler for the Docker path.
 
-## Commands (run from repository root)
+## M0 Hardhat commands
 
 ```bash
 # Validate YAML / Compose interpolation before starting:
@@ -27,19 +27,19 @@ docker compose run --rm contract-tests
 # Deploy SenderRegistry to the currently running node:
 docker compose run --rm contract-deploy
 
-# Stop:
-docker compose down
+# Stop the ephemeral Hardhat node:
+docker compose stop hardhat-node
 ```
 
-The deployment prints an address. The running node binds only to `127.0.0.1:8545` on the host; within Docker, the deploy task connects to `http://hardhat-node:8545`. To change the **host** port, put `HARDHAT_RPC_PORT=18545` in an untracked `.env` file copied from `.env.example`. Do not use `0.0.0.0` in the host-side port mapping or expose this development RPC to public networks.
+The deployment prints an address. The running node binds only to `127.0.0.1:8545` on the host; within Docker, the deploy task connects to `http://hardhat-node:8545`. To change the **host** port, put `HARDHAT_RPC_PORT=18546` in an untracked `.env` file copied from `.env.example`. Do not use `0.0.0.0` in the host-side port mapping or expose this development RPC to public networks.
 
 ## Behavior and limitations
 
-- The Hardhat chain is **ephemeral**. Restart/recreate it and its state is reset. Run the deploy command again. This is intentional for M0; Besu data volumes and PostgreSQL volumes arrive in M1.
+- The Hardhat chain is **ephemeral**. Restart/recreate it and its state is reset. Run the deploy command again. M1 and M2 use named volumes for Besu and PostgreSQL.
 - `contract-tests` uses an independent in-memory Hardhat chain and does not change the running `hardhat-node` service.
 - `contract-deploy` writes a real transaction to the running Hardhat node and prints its address. The demo accounts used by Hardhat are **not** production or telecom identities.
 - Only `hardhat-node` is started with `docker compose up`. Tool services are behind Compose profiles and run only when targeted.
-- No database or sensitive identity documents are needed at M0. Future database settings belong in a complete `.env.example` and not in the image.
+- M1/M2 generate database credentials in `.env.db`. The image build excludes the generated lab files.
 - If a package or compiler download fails, check DNS/Internet/proxy connectivity inside Docker. Do not bypass dependency validation by disabling peer checks.
 - A `pnpm-lock.yaml` is committed. Docker always runs `pnpm install --frozen-lockfile` and fails if dependency manifests no longer match the lockfile; update it intentionally when dependencies change.
 
@@ -77,15 +77,6 @@ docker compose run --rm contract-deploy
 
 If another dependency is reported, review the package and its required script before granting any further approval. This repair is separate from the earlier `ERR_PNPM_LOCKFILE_WRITE_FILE` filesystem permissions issue.
 
-## CI expectations
+## Acceptance workflows
 
-The application repository includes a native contract-test workflow and a Docker Compose smoke job that should check configuration, build the image, run contract tests, start the node and deploy the contract. **Neither workflow should be reported as passing unless GitHub Actions confirms a successful run.** CI checks `main` and `milestone/**` pushes plus pull requests, and uses frozen pnpm installs.
-
-## Milestone expansion
-
-- **M1:** add four independent Besu QBFT validator services, PostgreSQL with named data volume, NestJS API, operator snapshots, simulator, health checks and relevant environment examples; replace Hardhat as the demonstration network (it can stay a testing tool).
-- **M2:** integrate off-chain reviewer decisions and appeals into the API/database services.
-- **M3:** add React frontend container with a browser-accessible port.
-- **M4:** complete Compose end-to-end verification, crash recovery tests, clean-clone setup and documented demo script.
-
-As services are introduced, use `depends_on` health criteria where appropriate, volume persistence for data that must survive restarts, sensible failure policies, and explicit developer-only credentials.
+The contract workflow runs the contract tests and deploys to Hardhat. The integrated workflow exercises real Besu, PostgreSQL, operator synchronization, SMS admission and NestJS. On the M2 branch CI also runs the documented fresh-lab setup, repeats acceptance on the seeded M1 stack, and tests independent appeal review under PostgreSQL contention. [Contract checks](../.github/workflows/contracts.yml) · [Integrated checks](../.github/workflows/m1-sync.yml) · [M2 checks](../.github/workflows/m2-review.yml)

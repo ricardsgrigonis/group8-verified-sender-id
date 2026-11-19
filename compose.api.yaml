@@ -3,7 +3,7 @@
 # compose.sync.yaml; pass both --env-file .env.besu and --env-file .env.db.
 # The API does NOT join the Besu P2P network or receive validator private keys.
 services:
-  # Run ONCE after deployment, database migration and synchronizers are up.
+  # Run once after registry deployment and database migration.
   # Writes only disposable synthetic chain events and off-chain demo grants.
   api-fixture-seed:
     image: trusted-sender-sync:dev

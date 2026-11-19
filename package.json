@@ -13,6 +13,7 @@
     "test": "pnpm contracts:test && pnpm policy:test",
     "policy:test": "node --experimental-strip-types --test packages/sms-policy/test/*.test.mts",
     "policy:typecheck": "pnpm --dir packages/contracts exec tsc --project ../../packages/sms-policy/tsconfig.json",
-    "policy:demo": "node --experimental-strip-types packages/sms-policy/demo/demo.mts"
+    "policy:demo": "node --experimental-strip-types packages/sms-policy/demo/demo.mts",
+    "review:test": "node --experimental-strip-types --test packages/application-review/test/*.test.mts"
   }
 }

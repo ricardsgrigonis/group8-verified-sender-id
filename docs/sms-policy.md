@@ -1,6 +1,6 @@
 # SMS admission and per-operator registry snapshots (M1)
 
-M1 contains a standalone **pure TypeScript policy** and a **replayable registry-log projection**. The modules are deliberately independent from Besu, the HTTP API and the eventual PostgreSQL store, so their security semantics can be tested before integration.
+M1 contains a standalone **pure TypeScript policy** and a **replayable registry-log projection**. The modules are deliberately independent from Besu, the HTTP API and PostgreSQL, so their decision rules can be tested independently.
 
 ## Implemented source
 
@@ -37,7 +37,7 @@ The tests use Node's native test runner and TypeScript stripping. They do not re
 
 The policy only accepts *trusted context*, prepared by a **server-side authentication adapter**:
 
-1. The decoded event stream must come from the expected chain ID and deployed `SenderRegistry` contract. A future Besu sync adapter must verify block headers, contract addresses, ABI/event signatures, ordered logs and scanned block ranges.
+1. The decoded event stream must come from the expected chain ID and deployed `SenderRegistry` contract. The M1 Besu sync adapter verifies block headers, contract addresses, ABI/event signatures, ordered logs and scanned block ranges.
 2. The snapshot must belong to the operator processing the message, contain a valid scan position, and be sufficiently fresh. When unavailable or older than the configured threshold, the academic simulator **blocks**.
 3. The aggregator identity must be derived from the authenticated message-ingress connection, **not** from an SMS body or caller-supplied JSON.
 4. The authenticated **client account** needs an independent active grant for the exact sender, organisation and aggregator. A different client of an authorised aggregator is not implicitly authorised.
@@ -58,7 +58,7 @@ The policy does not assess SMS content, detect scam URLs, or guarantee protectio
 
 After the completed projection is **atomically persisted with its cursor**, `toOperatorSnapshot(state, clientGrants)` combines it with separately authenticated off-chain client grants for the SMS decision.
 
-The pure reducer is **not** a Besu client and cannot prove that supplied decoded events or block hashes are genuine; that is the responsibility of the future RPC adapter. Persisting cursor and projection separately would risk skipping events after a crash; store them in one database transaction. A data corruption or chain mismatch must trigger controlled reconciliation from a trusted block, never silent cursor advancement.
+The pure reducer is **not** a Besu client and cannot prove that supplied decoded events or block hashes are genuine; the M1 RPC adapter validates their source. Persisting cursor and projection separately would risk skipping events after a crash; store them in one database transaction. A data corruption or chain mismatch must trigger controlled reconciliation from a trusted block, never silent cursor advancement.
 
 ## Asynchronous revocation
 
@@ -66,11 +66,6 @@ QBFT finality applies to the chain itself. Operators synchronise *independently*
 
 The default teaching demonstration uses a 60-second freshness threshold. It does not assert this is a telecom-grade service-level objective; refine it with operational requirements before deployment.
 
-## Planned M1 integration
+## Integrated M1 checks
 
-- **Implemented but awaiting WSL Docker verification:** deploy the contract to the four-validator Besu network and replay authentic ABI-decoded registry events into independent *in-memory* operator snapshots (see [docs/besu-contract-deploy.md](besu-contract-deploy.md)).
-- **Verified in WSL Docker:** initial PostgreSQL schema for operator projections, scan cursors, aggregator identities and off-chain client grants; still needs versioned migrations and the real persistence adapter.
-- Build a NestJS authentication layer and event-ingestion service that decodes actual registry logs from Besu.
-- Store each operator's snapshot and cursor atomically and replay/reconcile after restart.
-- Expose authenticated simulated SMS endpoints; never allow a caller to spoof the server-established aggregator or client principal.
-- Add end-to-end Docker tests exercising sender registration, approved route, blocked client, revocation propagation and stale-cache outages across the services.
+The Besu workers decode real registry events and commit each operator's cursor and snapshot together. The Node and NestJS SMS adapters authenticate the aggregator and client before applying this policy. The combined Docker suite exercises authorised and blocked routes, stale snapshots after revocation, rollback and catch-up after restart. [Durable worker setup](besu-postgres-sync.md) · [M1 tests and business interpretation](m1-acceptance-and-business-guide.md)

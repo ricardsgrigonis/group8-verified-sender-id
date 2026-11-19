@@ -2,15 +2,13 @@
 
 M1 includes a separate PostgreSQL 18.6 Docker Compose overlay with a persistent database volume, initial SQL schema, and a transactional smoke test. This prepares the data model for local operator registry snapshots, chain-log cursors and **off-chain** aggregator/client account grants.
 
-This is an academic development database. **Live Besu event ingestion and durable LMT/Tele2/Bite operator projections have been implemented and verified** in the optional M1 sync overlay, including a restart/resume and live PostgreSQL smoke. A local-only SMS HTTP bridge with separately verified simulated aggregator/client credentials has also been committed, but its live Docker test is pending. The required NestJS transport remains to be implemented. LMT/Tele2/Bite represent separate *logical* operator snapshots inside one database, **not three independently operated PostgreSQL servers**.
+The three logical operator snapshots share one database. Both M1 SMS adapters read those projections, and the integration suite exercises live Besu ingestion, restart recovery and authenticated SMS checks. On the M2 branch PostgreSQL also records applications, reviews, appeals and audit entries. [M1 acceptance](m1-acceptance-and-business-guide.md) · [M2 setup](m2-acceptance-and-business-guide.md)
 
 ## One-time setup (WSL / Bash)
 
 From the application repository root:
 
 ```bash
-git switch milestone/m1
-git pull --ff-only
 bash scripts/db-init.sh
 ```
 
@@ -36,7 +34,7 @@ PASS: PostgreSQL M1 schema and off-chain client grant relationships
 
 The smoke test inserts synthetic operator, registry, aggregator, client grant and log records, validates their relationships, and executes **ROLLBACK**. It does not modify production data or use any actual customer evidence.
 
-The host TCP port is **127.0.0.1:15432**, using the random credentials in `.env.db`. Within the Compose network future API containers will connect to `postgres:5432`. Port 15432 can be changed using `POSTGRES_HOST_PORT` in `.env.db`.
+The host TCP port is **127.0.0.1:15432**, using the random credentials in `.env.db`. The API containers connect to `postgres:5432` inside Compose. Port 15432 can be changed using `POSTGRES_HOST_PORT` in `.env.db`.
 
 ## Schema overview
 
@@ -57,7 +55,7 @@ The `compose.sync.yaml` workers already persist the registry projection, applied
 
 PostgreSQL 18+ uses `/var/lib/postgresql/18/docker` as its internal PGDATA. The Docker volume is intentionally mounted at **`/var/lib/postgresql`**, in accordance with the official Docker image guidance.
 
-The official image executes `/docker-entrypoint-initdb.d/001_init.sql` **only once**, when the named volume is new. It does not apply new migrations automatically when an existing database starts. A versioned migration runner is a later M1 task. If schema changes, do not delete volumes to apply migrations without first ensuring you can afford to lose the development data.
+The official image runs the mounted SQL migrations in filename order on first initialization. Existing volumes use explicit additive migrations. Use `db-migrate-sync` for the M1 projection changes and `db-migrate-review` for both M2 review migrations (003 and 004). `db-migrate-m2` applies only the foundation schema, 003. [M2 setup and acceptance](m2-acceptance-and-business-guide.md)
 
 To inspect logs or stop just the database:
 
