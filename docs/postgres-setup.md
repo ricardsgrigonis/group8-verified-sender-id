@@ -2,7 +2,7 @@
 
 M1 includes a separate PostgreSQL 18.6 Docker Compose overlay with a persistent database volume, initial SQL schema, and a transactional smoke test. This prepares the data model for local operator registry snapshots, chain-log cursors and **off-chain** aggregator/client account grants.
 
-The three logical operator snapshots share one database. Both M1 SMS adapters read those projections, and the integration suite exercises live Besu ingestion, restart recovery and authenticated SMS checks. On the M2 branch PostgreSQL also records applications, reviews, appeals and audit entries. [M1 acceptance](m1-acceptance-and-business-guide.md) · [M2 setup](m2-acceptance-and-business-guide.md)
+The three logical operator snapshots share one database. Both M1 SMS adapters read those projections, and the integration suite exercises live Besu ingestion, restart recovery and authenticated SMS checks. PostgreSQL also records applications, reviews, appeals and audit entries. [M1 acceptance](m1-acceptance-and-business-guide.md) · [M2 setup](m2-acceptance-and-business-guide.md)
 
 ## One-time setup (WSL / Bash)
 

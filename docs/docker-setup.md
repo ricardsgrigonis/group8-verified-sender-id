@@ -1,6 +1,6 @@
 # Docker setup
 
-Docker Compose runs the accepted M0 contract lab and M1 Besu/SMS lab. On `milestone/m2`, use the M2 guide for application review and appeals. [M2 fresh and existing lab setup](m2-acceptance-and-business-guide.md) · [M1 acceptance](m1-acceptance-and-business-guide.md)
+Docker Compose on `main` runs the accepted M0 contract lab, M1 Besu/SMS lab and M2 application review lab. [M2 fresh and existing lab setup](m2-acceptance-and-business-guide.md) · [M1 acceptance](m1-acceptance-and-business-guide.md)
 
 ## Requirements
 
@@ -79,4 +79,4 @@ If another dependency is reported, review the package and its required script be
 
 ## Acceptance workflows
 
-The contract workflow runs the contract tests and deploys to Hardhat. The integrated workflow exercises real Besu, PostgreSQL, operator synchronization, SMS admission and NestJS. On the M2 branch CI also runs the documented fresh-lab setup, repeats acceptance on the seeded M1 stack, and tests independent appeal review under PostgreSQL contention. [Contract checks](../.github/workflows/contracts.yml) · [Integrated checks](../.github/workflows/m1-sync.yml) · [M2 checks](../.github/workflows/m2-review.yml)
+The contract workflow runs the contract tests and deploys to Hardhat. The integrated workflow exercises real Besu, PostgreSQL, operator synchronization, SMS admission and NestJS. On `main` and milestone branches CI also runs the documented fresh-lab setup, repeats acceptance on the seeded M1 stack, and tests independent appeal review under PostgreSQL contention. [Contract checks](../.github/workflows/contracts.yml) · [Integrated checks](../.github/workflows/m1-sync.yml) · [M2 checks](../.github/workflows/m2-review.yml)

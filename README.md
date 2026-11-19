@@ -2,7 +2,7 @@
 
 University of Latvia, Blockchain for Business, Group 8. This academic prototype lets an organisation request an alphanumeric SMS Sender ID. A verifier reviews the request, a permissioned blockchain reserves the approved name, and simulated operators use local copies of the registry to check SMS routes.
 
-**Milestone status.** `main` contains the accepted M0 contract and M1 operator/SMS implementation. M2 application review and appeals are implemented on `milestone/m2` for human acceptance. [M2 pull request](https://github.com/ricardsgrigonis/group8-verified-sender-id/pull/4) · [Roadmap](docs/roadmap.md)
+**M2 is accepted.** `main` includes the M0 contract, M1 operator/SMS checks and M2 application review and appeals. It is the starting point for M3. [M2 pull request](https://github.com/ricardsgrigonis/group8-verified-sender-id/pull/4) · [Roadmap](docs/roadmap.md)
 
 ## Run M2 application review and appeals
 
@@ -11,13 +11,13 @@ Use Bash on Linux or WSL, Git, OpenSSL, and Docker Engine or Desktop with Compos
 On a **fresh Docker lab**, run:
 
 ```bash
-git clone --branch milestone/m2 https://github.com/ricardsgrigonis/group8-verified-sender-id.git
+git clone --branch main https://github.com/ricardsgrigonis/group8-verified-sender-id.git
 cd group8-verified-sender-id
 bash scripts/m2-lab.sh fresh
 bash scripts/m2-lab.sh check
 ```
 
-For an **existing, deployed and seeded M1 lab**, use its original checkout on `milestone/m2` and the `existing` startup command. The default Compose project name is shared across clones. The acceptance check writes synthetic applications and registers new names permanently on that lab chain. [Existing-lab setup, expected results and API routes](docs/m2-acceptance-and-business-guide.md)
+For an **existing, deployed and seeded M1 lab**, use its original checkout on `main` and the `existing` startup command. The default Compose project name is shared across clones. The acceptance check writes synthetic applications and registers new names permanently on that lab chain. [Existing-lab setup, expected results and API routes](docs/m2-acceptance-and-business-guide.md)
 
 ## What the prototype checks
 
@@ -52,7 +52,7 @@ The **persistent M1 network** runs four Besu QBFT validators, PostgreSQL and thr
 | PostgreSQL and operator workers | [Database setup](docs/postgres-setup.md) · [Persistent operator snapshots](docs/besu-postgres-sync.md) |
 | SMS policy and HTTP adapters | [Standalone policy tests](docs/sms-policy.md) · [Node gateway](docs/sms-gateway.md) · [NestJS parity tests](docs/nest-migration.md) |
 
-## Native contract development
+## Run the developer tests
 
 Use the Node.js and pnpm versions pinned in the repository (26.13.0 and 12.18.0). From the repository root:
 
@@ -60,8 +60,18 @@ Use the Node.js and pnpm versions pinned in the repository (26.13.0 and 12.18.0)
 npm install --global pnpm@12.18.0
 pnpm install --frozen-lockfile
 pnpm contracts:build
-pnpm contracts:test
+pnpm test
 ```
+
+The root test command runs the Hardhat contract tests, SMS admission and HTTP tests, M2 workflow rules and fixture recovery tests. Use `pnpm test:unit` to run just the Node suites. The NestJS adapter uses its own frozen lockfile. From the same repository root, run:
+
+```bash
+pnpm --dir integrations/nest-api install --frozen-lockfile
+pnpm --dir integrations/nest-api build
+node --test integrations/nest-api/test/*.test.mjs
+```
+
+For M3, start with the six NestJS routes and the HTTP acceptance test. The acceptance test shows the sequence of roles, requests and response assertions for both approval and appeal. [API and responses](docs/m2-acceptance-and-business-guide.md#work-with-the-api) · [HTTP acceptance test](integrations/nest-api/test/application-smoke.mjs) · [Source map](docs/architecture.md)
 
 Solidity 0.8.38 targets Shanghai. The contract accepts 3–11 ASCII letters, digits, internal spaces or hyphens, with alphanumeric endpoints and at least one letter. Organisation and aggregator IDs are opaque `bytes32`. The contract stores neither personal evidence nor SMS content. [SenderRegistry](packages/contracts/contracts/SenderRegistry.sol) · [Contract tests](packages/contracts/test/SenderRegistry.ts) · [Runtime and dependencies](docs/runtime-and-dependencies.md)
 

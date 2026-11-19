@@ -16,7 +16,7 @@ for the exact evidence and scope of these simulated tests.
 
 ## Preserve the network and database you already have
 
-Use the original lab checkout on `main` for M1, or `milestone/m2` for M2 review.
+Use the original lab checkout on `main` for the accepted M1 and M2 setup.
 
 Keep **all** existing local state:
 

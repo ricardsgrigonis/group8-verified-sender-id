@@ -40,7 +40,7 @@ All services are academic simulations.
 
 ## Prerequisites
 
-- The original lab checkout on `main` for accepted M1, or `milestone/m2` for review.
+- The original lab checkout on `main` for the accepted M1 and M2 checks.
 - Four Besu QBFT validators healthy, the real SenderRegistry deployed,
   and `infra/besu/generated/deployment.json` retained.
 - PostgreSQL 18.6 running, migration `002_operator_sync.sql` applied.
@@ -119,7 +119,7 @@ docker compose --env-file .env.besu --env-file .env.db \
 Expected `PASS: created ACTIVE synthetic Sender ID ...`. This is an
 actual **Besu transaction**, not a synthetic in-memory event. The script
 creates only local synthetic client-account rows and random, untracked API
-test secrets. Re-running after success retains the fixture. On `milestone/m2` the seeder exclusively creates `seed-started.json` with the intended synthetic Sender ID and deployment before sending a transaction. An incomplete set of fixture files or an interrupted attempt stops a new seed before any chain or database writes. Inspect the original attempt and recover its matching files from the same lab backup.
+test secrets. Re-running after success retains the fixture. Before a new seed the script exclusively creates `seed-started.json` with the intended synthetic Sender ID and deployment before sending a transaction. An incomplete set of fixture files or an interrupted attempt stops a new seed before any chain or database writes. Inspect the original attempt and recover its matching files from the same lab backup.
 
 ## 3. Start the API and verify HTTP health
 
