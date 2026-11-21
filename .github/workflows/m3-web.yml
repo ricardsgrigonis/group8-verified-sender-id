@@ -1,0 +1,49 @@
+name: M3 web interface
+
+on:
+  push:
+    branches: [main, 'milestone/**', 'feature/m3-*']
+  pull_request:
+    branches: [main, 'milestone/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web-build:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+      - name: Configure pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 12.18.0
+          run_install: false
+      - name: Configure Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - name: Install frozen dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck and build the interface
+        run: pnpm build
+      - name: Test the static server and API proxy
+        run: pnpm test
+
+  fresh-web-lab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+      - name: Start the M2 lab and the web interface
+        run: bash scripts/m3-lab.sh fresh
+      - name: Verify M2 acceptance and the web interface
+        run: bash scripts/m3-lab.sh check
