@@ -5,11 +5,13 @@ import { lv } from "./i18n/lv.ts";
 import { ApplicationDetail } from "./pages/ApplicationDetail.tsx";
 import { MyApplications } from "./pages/MyApplications.tsx";
 import { NewApplication } from "./pages/NewApplication.tsx";
+import { ReviewerQueue } from "./pages/ReviewerQueue.tsx";
 import { SessionPage } from "./pages/SessionPage.tsx";
 import { paths, usePath } from "./router.tsx";
 import { SessionProvider } from "./session.tsx";
 
 const APPLICATION_PATH = /^\/pieteicejs\/pieteikumi\/([0-9a-f-]{36})$/i;
+const REVIEW_PATH = /^\/verificetajs\/pieteikumi\/([0-9a-f-]{36})$/i;
 
 function resolve(path: string): { crumbs: string[]; page: ReactNode } {
   if (path === paths.session) return { crumbs: [lv.session.title], page: <SessionPage /> };
@@ -24,7 +26,24 @@ function resolve(path: string): { crumbs: string[]; page: ReactNode } {
     const id = match[1].toLowerCase();
     return {
       crumbs: [lv.nav.groups.applicant, lv.myApplications.title, id.slice(0, 8)],
-      page: <ApplicationDetail key={id} id={id} />,
+      page: <ApplicationDetail key={`applicant-${id}`} id={id} role="applicant" />,
+    };
+  }
+  if (path === paths.reviewerQueue) {
+    return { crumbs: [lv.nav.groups.reviewer, lv.queue.title], page: <ReviewerQueue key="queue" mode="queue" /> };
+  }
+  if (path === paths.reviewerRegistration) {
+    return {
+      crumbs: [lv.nav.groups.reviewer, lv.queue.registrationTitle],
+      page: <ReviewerQueue key="registration" mode="registration" />,
+    };
+  }
+  const reviewMatch = REVIEW_PATH.exec(path);
+  if (reviewMatch?.[1]) {
+    const id = reviewMatch[1].toLowerCase();
+    return {
+      crumbs: [lv.nav.groups.reviewer, lv.queue.title, id.slice(0, 8)],
+      page: <ApplicationDetail key={`reviewer-${id}`} id={id} role="reviewer" />,
     };
   }
   return { crumbs: [lv.overview.title], page: <Overview /> };

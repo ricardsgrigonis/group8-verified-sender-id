@@ -2,7 +2,7 @@
 
 The M3 React interface gives applicants, verifiers and the simulated operators browser screens on top of the accepted M2 API. The interface text is Latvian. The code, API and documentation stay in English.
 
-**Status:** the overview and the applicant screens are running. The verifier and operator/SMS screens follow in later M3 steps. [Roadmap](roadmap.md)
+**Status:** the overview, applicant and verifier screens are running. The operator/SMS screens follow in a later M3 step. [Roadmap](roadmap.md)
 
 ## Screens
 
@@ -13,6 +13,19 @@ The M3 React interface gives applicants, verifiers and the simulated operators b
 | `/pieteicejs/jauns` | New application with live checks of the 3–11 character profile and the case-insensitive canonical name | Applicant |
 | `/pieteicejs/pieteikumi` | The applicant's own applications, filterable by status | Applicant |
 | `/pieteicejs/pieteikumi/:id` | Status timeline, key facts, name warnings, decision reason, appeal and audit history | Applicant |
+| `/verificetajs/rinda` | Review queue: awaiting decision, open appeals, all | Reviewer |
+| `/verificetajs/registracija` | Approved names awaiting chain registration, and active names with transaction hashes | Reviewer |
+| `/verificetajs/pieteikumi/:id` | The same detail view plus the verifier actions | Reviewer |
+
+### Verifier actions
+
+The action panel shows only the steps that apply to the current status:
+
+1. **Company check** (`SUBMITTED`, `UNDER_REVIEW`, `APPEALED`): choose one of the synthetic register records. The latest result shows whether the company is active and whether the applicant represents it.
+2. **Decision**: approve or reject with a reason that the applicant will see. Approval is disabled with an explanation until the company check has passed, and it is unavailable for an already registered name. A flagged name requires the rights-review confirmation. During an appeal, the reviewer who made the original decision sees a notice to switch to another reviewer, because the API requires an independent decision.
+3. **Chain registration** (`APPROVED_PENDING_CHAIN`): the API signs and broadcasts the transaction and waits up to about 15 seconds for the receipt. If the outcome is still unknown, the interface retries the same application automatically up to three times, then offers a manual retry. Retrying is safe because the API reuses the signed transaction it stored before broadcasting.
+
+The API still enforces every rule. The interface explains a blocked step before the request is sent, and shows the API's reason if a request is refused.
 
 The timeline keeps **approved, waiting for the chain** (`APPROVED_PENDING_CHAIN`) visually separate from **active** (`ACTIVE`). An active name shows its transaction hash, and the screen notes that each operator refreshes its own registry copy with a delay. Lists and the detail view refresh every 10 seconds while the tab is visible, so a decision made in another tab appears without a reload.
 
