@@ -21,14 +21,14 @@ For an **existing, deployed and seeded M1 lab**, use its original checkout on `m
 
 ## Run the M3 web interface
 
-M3 is in progress. The Latvian React interface runs on top of the M2 lab. Replace `m2-lab.sh` with `m3-lab.sh` in the commands above, or add the interface to an M2 lab that is already running:
+The Latvian React interface runs on top of the M2 lab: applicant, verifier and operator/SMS screens. Replace `m2-lab.sh` with `m3-lab.sh` in the commands above, or add the interface to an M2 lab that is already running:
 
 ```bash
 bash scripts/m3-lab.sh web
 bash scripts/m3-lab.sh check
 ```
 
-Open <http://127.0.0.1:13080>. [Web interface guide](docs/web-interface.md)
+Open <http://127.0.0.1:13080>. [M3 acceptance and demonstration](docs/m3-acceptance-and-business-guide.md) · [Web interface guide](docs/web-interface.md)
 
 ## What the prototype checks
 
@@ -40,7 +40,7 @@ Open <http://127.0.0.1:13080>. [Web interface guide](docs/web-interface.md)
 | Chain registration | Approval leaves the application in `APPROVED_PENDING_CHAIN`. A reviewer then requests registration. The application becomes `ACTIVE` only after confirmation of the matching `SenderRegistered` event. The contract enforces its verifier role and permanently reserves canonical names, including after revocation. |
 | SMS admission | Each M1 operator synchronizer polls Besu and updates its PostgreSQL snapshot. Each SMS admission checks snapshot freshness, active/unexpired registration, aggregator authorisation and a separate client grant. The message text is outside the policy. |
 
-The lab uses synthetic identities and simulated telecom participants. The M3 React screens are in progress. WebSocket notifications are planned for M3/M4. [Architecture and source map](docs/architecture.md) · [M2 rules and business implications](docs/m2-acceptance-and-business-guide.md)
+The lab uses synthetic identities and simulated telecom participants. The M3 React interface covers the applicant, verifier and operator/SMS screens. WebSocket notifications are planned for M4. [Architecture and source map](docs/architecture.md) · [M2 rules and business implications](docs/m2-acceptance-and-business-guide.md)
 
 ## Run the accepted M0 and M1 checks
 
@@ -90,7 +90,7 @@ pnpm --dir apps/web build
 pnpm --dir apps/web test
 ```
 
-For M3, start with the NestJS application routes and the HTTP acceptance test. The acceptance test shows the sequence of roles, requests and response assertions for both approval and appeal. [API and responses](docs/m2-acceptance-and-business-guide.md#work-with-the-api) · [HTTP acceptance test](integrations/nest-api/test/application-smoke.mjs) · [Source map](docs/architecture.md)
+The interface uses the NestJS application routes. The HTTP acceptance test shows them in use. The acceptance test shows the sequence of roles, requests and response assertions for both approval and appeal. [API and responses](docs/m2-acceptance-and-business-guide.md#work-with-the-api) · [HTTP acceptance test](integrations/nest-api/test/application-smoke.mjs) · [Source map](docs/architecture.md)
 
 Solidity 0.8.38 targets Shanghai. The contract accepts 3–11 ASCII letters, digits, internal spaces or hyphens, with alphanumeric endpoints and at least one letter. Organisation and aggregator IDs are opaque `bytes32`. The contract stores neither personal evidence nor SMS content. [SenderRegistry](packages/contracts/contracts/SenderRegistry.sol) · [Contract tests](packages/contracts/test/SenderRegistry.ts) · [Runtime and dependencies](docs/runtime-and-dependencies.md)
 

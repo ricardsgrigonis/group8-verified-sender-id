@@ -761,7 +761,7 @@ a.actor:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ===================== Slice 4: operator screens ===================== */
 
-.panel-intro { margin: 0; padding: 0.75rem 1.1rem 0; font-size: 0.86rem; }
+.panel-intro { margin: 0; padding: 0.85rem 1.1rem 1rem; font-size: 0.86rem; border-bottom: 1px solid var(--border); }
 
 .sms-form { display: flex; flex-wrap: wrap; gap: 0.9rem 1.1rem; align-items: flex-end; padding: 1.1rem; }
 .field { display: flex; flex-direction: column; gap: 0.35rem; }
