@@ -1,7 +1,7 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import pg from "pg";
 const { Pool } = pg;
-import { SNAPSHOT_QUERY } from "./snapshot-query.js";
+import { PUBLIC_SNAPSHOT_QUERY, SNAPSHOT_QUERY } from "./snapshot-query.js";
 
 type Snapshot = {
   operatorId: string;
@@ -12,6 +12,23 @@ type Snapshot = {
 };
 
 const OPERATORS = new Set(["LMT", "Tele2", "Bite"]);
+export const PUBLIC_SNAPSHOT_LIMIT = 500;
+
+export type PublicSnapshot = {
+  operatorId: string;
+  available: boolean;
+  blockNumber: number | null;
+  syncedAt: string | null;
+  ageSeconds: number | null;
+  maxAgeSeconds: number;
+  fresh: boolean;
+  registrationCount: number;
+  registrations: unknown[];
+};
+
+export function isOperatorId(value: string): boolean {
+  return OPERATORS.has(value);
+}
 
 function requiredEnv(key: string): string {
   const value = process.env[key];
@@ -87,5 +104,36 @@ export class SnapshotService implements OnModuleInit, OnModuleDestroy {
       throw new Error("Invalid operator snapshot schema");
     }
     return parsed;
+  }
+
+  /**
+   * Chain-derived registry rows and sync freshness for one operator, without
+   * client grants. Freshness uses the same limit as the SMS decision.
+   */
+  async publicSnapshot(operatorId: string, maxAgeSeconds: number, nowEpochSeconds: number): Promise<PublicSnapshot> {
+    if (!OPERATORS.has(operatorId)) throw new Error("Unknown operator");
+    const { rows } = await this.pool.query<{
+      block_number: string; synced_at_epoch_seconds: string; registration_count: string; registrations: unknown[];
+    }>(PUBLIC_SNAPSHOT_QUERY, [operatorId, PUBLIC_SNAPSHOT_LIMIT]);
+    const row = rows[0];
+    if (!row) {
+      return {
+        operatorId, available: false, blockNumber: null, syncedAt: null, ageSeconds: null,
+        maxAgeSeconds, fresh: false, registrationCount: 0, registrations: [],
+      };
+    }
+    const synced = Number(row.synced_at_epoch_seconds);
+    const age = Math.max(0, nowEpochSeconds - synced);
+    return {
+      operatorId,
+      available: true,
+      blockNumber: Number(row.block_number),
+      syncedAt: new Date(synced * 1000).toISOString(),
+      ageSeconds: age,
+      maxAgeSeconds,
+      fresh: synced <= nowEpochSeconds && age <= maxAgeSeconds,
+      registrationCount: Number(row.registration_count),
+      registrations: row.registrations,
+    };
   }
 }

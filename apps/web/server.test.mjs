@@ -123,6 +123,7 @@ test("forwards /api requests without the prefix and only allowed headers", async
   const res = await raw("POST", "/api/applications", {
     headers: {
       Authorization: "Bearer synthetic-test-token",
+      "X-Client-Authorization": "Bearer synthetic-client-token",
       "Content-Type": "application/json",
       Cookie: "session=browser",
       "X-Forwarded-For": "203.0.113.9",
@@ -140,6 +141,7 @@ test("forwards /api requests without the prefix and only allowed headers", async
   assert.equal(forwarded.url, "/applications");
   assert.equal(forwarded.body, body);
   assert.equal(forwarded.headers.authorization, "Bearer synthetic-test-token");
+  assert.equal(forwarded.headers["x-client-authorization"], "Bearer synthetic-client-token");
   assert.equal(forwarded.headers["content-type"], "application/json");
   assert.equal(forwarded.headers.cookie, undefined);
   assert.equal(forwarded.headers["x-forwarded-for"], undefined);

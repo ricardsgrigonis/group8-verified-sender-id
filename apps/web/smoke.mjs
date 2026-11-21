@@ -10,6 +10,9 @@ import { readFile } from "node:fs/promises";
 
 const WEB_URL = (process.env.WEB_URL ?? "http://web:8080").replace(/\/$/, "");
 const SECRET_FILES = (process.env.SECRET_FILES ?? "").split(",").filter(Boolean);
+const SMS_SECRETS_FILE = process.env.SMS_SECRETS_FILE;
+const SMS_FIXTURE_FILE = process.env.SMS_FIXTURE_FILE;
+const OPERATORS = ["LMT", "Tele2", "Bite"];
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -72,6 +75,47 @@ async function main() {
   assert(anonymous.response.status === 401,
     `unauthenticated application read returned ${anonymous.response.status}, expected 401`);
 
+  // Operator registry copies: chain-derived data only, never client grants.
+  let snapshot;
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const response = await get("/api/v1/operators/LMT/snapshot");
+    assert(response.response.status === 200, `/api/v1/operators/LMT/snapshot returned ${response.response.status}`);
+    assert(!/client/i.test(response.text), "operator snapshot must not expose client accounts or grants");
+    snapshot = JSON.parse(response.text);
+    if (snapshot.available && snapshot.fresh) break;
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+  }
+  assert(snapshot.available && snapshot.fresh, "LMT registry copy did not become fresh; are the sync workers running?");
+  assert((await get("/api/v1/operators/Unknown/snapshot")).response.status === 404, "unknown operator must return 404");
+
+  // SMS checks through the proxy, including the separate client credential header.
+  let smsChecks = 0;
+  if (SMS_SECRETS_FILE && SMS_FIXTURE_FILE) {
+    const sms = JSON.parse(await readFile(SMS_SECRETS_FILE, "utf8"));
+    const { senderId } = JSON.parse(await readFile(SMS_FIXTURE_FILE, "utf8"));
+    const check = async (operator, client) => {
+      const response = await fetch(`${WEB_URL}/api/v1/operators/${operator}/sms-check`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${sms.aggregatorA}`,
+          "X-Client-Authorization": `Bearer ${sms[client]}`,
+        },
+        body: JSON.stringify({ senderId }),
+      });
+      assert(response.status === 200, `${operator} SMS check returned ${response.status}`);
+      smsChecks++;
+      return response.json();
+    };
+    for (const operator of OPERATORS) {
+      const allowed = await check(operator, "clientGood");
+      assert(allowed.action === "ALLOW", `${operator} should allow the seeded sender, got ${allowed.reason}`);
+    }
+    const other = await check("LMT", "clientOther");
+    assert(other.action === "BLOCK" && other.reason === "CLIENT_NOT_AUTHORISED",
+      `an ungranted client must be blocked, got ${other.reason}`);
+  }
+
   const secrets = await loadSecrets();
   assert(secrets.length > 0, "no synthetic tokens loaded; mount the lab token files");
   const leaked = secrets.filter((secret) => served.some((text) => text.includes(secret)));
@@ -80,6 +124,7 @@ async function main() {
   console.log("PASS: M3 Latvian web interface, security headers and same-origin API proxy.");
   console.log(`  ${assetPaths.length} bundle file(s) served; NestJS ready via /api; anonymous reads refused (401).`);
   console.log(`  None of the ${secrets.length} synthetic lab tokens appear in browser-served files.`);
+  console.log(`  LMT registry copy fresh at block ${snapshot.blockNumber} without client data; ${smsChecks} SMS checks through the proxy.`);
 }
 
 main().catch((error) => {

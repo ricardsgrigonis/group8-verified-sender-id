@@ -20,6 +20,20 @@ export const ACTORS: readonly ActorInfo[] = [
 ];
 
 export type ConnectError = "FORMAT" | "INVALID" | "WRONG_ROLE" | "UNAVAILABLE";
+
+/** SMS check credentials from infra/besu/generated/api/secrets.json. */
+export type SmsCredentialId = "aggregatorA" | "aggregatorB" | "clientGood" | "clientOther";
+export const SMS_CREDENTIALS: readonly { id: SmsCredentialId; kind: "aggregator" | "client" }[] = [
+  { id: "aggregatorA", kind: "aggregator" },
+  { id: "aggregatorB", kind: "aggregator" },
+  { id: "clientGood", kind: "client" },
+  { id: "clientOther", kind: "client" },
+];
+
+export function normaliseSmsToken(input: string): string | null {
+  const token = input.trim().replace(/^Bearer\s+/i, "");
+  return /^[A-Za-z0-9_\-.~]{32,128}$/.test(token) ? token : null;
+}
 export type ActiveActor = ActorInfo & { token: string };
 
 type Session = {
@@ -28,6 +42,9 @@ type Session = {
   connect: (id: ActorId, token: string) => Promise<ConnectError | null>;
   use: (id: ActorId) => void;
   forget: (id: ActorId) => void;
+  smsTokens: Partial<Record<SmsCredentialId, string>>;
+  saveSms: (id: SmsCredentialId, token: string) => boolean;
+  forgetSms: (id: SmsCredentialId) => void;
 };
 
 const SessionContext = createContext<Session | null>(null);
@@ -61,6 +78,7 @@ async function probeRole(role: Role, token: string): Promise<ConnectError | null
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [tokens, setTokens] = useState<Partial<Record<ActorId, string>>>({});
   const [activeId, setActiveId] = useState<ActorId | null>(null);
+  const [smsTokens, setSmsTokens] = useState<Partial<Record<SmsCredentialId, string>>>({});
 
   const connect = useCallback(async (id: ActorId, input: string) => {
     const info = ACTORS.find((actor) => actor.id === id);
@@ -84,11 +102,31 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setActiveId((current) => (current === id ? null : current));
   }, []);
 
+  // SMS credentials cannot be checked without sending an SMS; the operator's
+  // decision (e.g. AGGREGATOR_UNAUTHENTICATED) reports a wrong token instead.
+  const saveSms = useCallback((id: SmsCredentialId, input: string) => {
+    const token = normaliseSmsToken(input);
+    if (!token) return false;
+    setSmsTokens((current) => ({ ...current, [id]: token }));
+    return true;
+  }, []);
+
+  const forgetSms = useCallback((id: SmsCredentialId) => {
+    setSmsTokens((current) => {
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
+  }, []);
+
   const value = useMemo<Session>(() => {
     const info = ACTORS.find((actor) => actor.id === activeId);
     const token = activeId ? tokens[activeId] : undefined;
-    return { tokens, active: info && token ? { ...info, token } : null, connect, use, forget };
-  }, [tokens, activeId, connect, use, forget]);
+    return {
+      tokens, active: info && token ? { ...info, token } : null, connect, use, forget,
+      smsTokens, saveSms, forgetSms,
+    };
+  }, [tokens, activeId, connect, use, forget, smsTokens, saveSms, forgetSms]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

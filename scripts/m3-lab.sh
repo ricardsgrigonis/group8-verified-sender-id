@@ -16,7 +16,10 @@ compose() {
 
 start_web() {
   docker buildx build --load -f infra/docker/web.Dockerfile -t trusted-sender-web:dev .
-  compose up -d --wait web
+  # The operator screens and SMS checks read each operator's local registry
+  # copy, which only these M1 workers keep fresh. They resume from their
+  # saved cursors and never reset chain or database state.
+  compose up -d --wait sync-lmt sync-tele2 sync-bite web
   echo "Web interface: http://127.0.0.1:${WEB_HOST_PORT:-13080}"
 }
 

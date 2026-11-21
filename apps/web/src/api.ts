@@ -34,7 +34,7 @@ export async function checkReadiness(signal?: AbortSignal): Promise<ReadinessRes
 export type ApiErrorCode =
   | "INVALID" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND"
   | "CONFLICT" | "UNAVAILABLE" | "NETWORK" | "UNKNOWN";
-export type ApiError = { code: ApiErrorCode; status: number | null; detail: string | null };
+export type ApiError = { code: ApiErrorCode; status: number | null; detail: string | null; body?: unknown };
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ApiError };
 
 export function isAbort(error: unknown): boolean {
@@ -61,17 +61,24 @@ function detailFrom(payload: unknown): string | null {
 
 export async function apiRequest<T>(
   path: string,
-  options: { token: string; method?: "GET" | "POST"; body?: unknown; signal?: AbortSignal },
+  options: {
+    token?: string | null;
+    method?: "GET" | "POST";
+    body?: unknown;
+    signal?: AbortSignal;
+    headers?: Record<string, string>;
+  } = {},
 ): Promise<ApiResult<T>> {
-  const { token, method = "GET", body, signal } = options;
+  const { token, method = "GET", body, signal, headers: extra = {} } = options;
   let response: Response;
   try {
     response = await fetch(`${API_BASE}${path}`, {
       method,
       headers: {
         Accept: "application/json",
-        Authorization: `Bearer ${token}`,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...extra,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store",
@@ -88,7 +95,10 @@ export async function apiRequest<T>(
     // Non-JSON body; the status code decides.
   }
   if (response.ok) return { ok: true, data: payload as T };
-  return { ok: false, error: { code: codeFor(response.status), status: response.status, detail: detailFrom(payload) } };
+  return {
+    ok: false,
+    error: { code: codeFor(response.status), status: response.status, detail: detailFrom(payload), body: payload },
+  };
 }
 
 // ---------- Application types (see integrations/nest-api) ----------
@@ -155,3 +165,60 @@ export type ApplicationDetail = {
   history: HistoryEntry[];
   nextHistoryCursor: string | null;
 };
+
+// ---------- Operators (see apps/sms-gateway and integrations/nest-api) ----------
+
+export const OPERATORS = ["LMT", "Tele2", "Bite"] as const;
+export type OperatorId = (typeof OPERATORS)[number];
+
+export type SmsReason =
+  | "ALLOWED" | "INVALID_SENDER_ID" | "SNAPSHOT_UNAVAILABLE" | "SNAPSHOT_STALE"
+  | "REGISTRY_INCONSISTENT" | "SENDER_NOT_REGISTERED" | "SENDER_REVOKED" | "SENDER_EXPIRED"
+  | "AGGREGATOR_UNAUTHENTICATED" | "AGGREGATOR_NOT_AUTHORISED"
+  | "CLIENT_UNAUTHENTICATED" | "CLIENT_NOT_AUTHORISED";
+
+export type SmsDecision = {
+  action: "ALLOW" | "BLOCK";
+  reason: SmsReason;
+  operatorId: OperatorId;
+  snapshotBlockNumber: number | null;
+};
+
+/** An SMS check sends the aggregator and client credentials in separate headers. */
+export function smsCheck(
+  operator: OperatorId,
+  senderId: string,
+  credentials: { aggregator?: string | null; client?: string | null },
+  signal?: AbortSignal,
+) {
+  return apiRequest<SmsDecision>(`/v1/operators/${operator}/sms-check`, {
+    method: "POST",
+    body: { senderId },
+    signal,
+    token: credentials.aggregator ?? null,
+    headers: credentials.client ? { "X-Client-Authorization": `Bearer ${credentials.client}` } : {},
+  });
+}
+
+export type PublicRegistration = {
+  canonicalSenderId: string;
+  status: "ACTIVE" | "REVOKED";
+  validUntilEpochSeconds: number;
+  authorisedAggregators: { id: string; displayName: string | null }[];
+};
+
+export type OperatorSnapshot = {
+  operatorId: OperatorId;
+  available: boolean;
+  blockNumber: number | null;
+  syncedAt: string | null;
+  ageSeconds: number | null;
+  maxAgeSeconds: number;
+  fresh: boolean;
+  registrationCount: number;
+  registrations: PublicRegistration[];
+};
+
+export function getSnapshot(operator: OperatorId, signal?: AbortSignal) {
+  return apiRequest<OperatorSnapshot>(`/v1/operators/${operator}/snapshot`, { signal });
+}

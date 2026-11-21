@@ -4,8 +4,8 @@
  * - Serves the Vite build from WEB_ROOT, falling back to index.html for
  *   client-side routes.
  * - Forwards /api/* to the NestJS service with the /api prefix removed.
- *   Only Accept, Authorization and Content-Type are forwarded. Cookies and
- *   other browser headers never reach the API.
+ *   Only Accept, Authorization, X-Client-Authorization and Content-Type are
+ *   forwarded. Cookies and other browser headers never reach the API.
  * - The upstream host is fixed at start-up; a request path cannot select a
  *   different host.
  *
@@ -48,7 +48,8 @@ export const SECURITY_HEADERS = Object.freeze({
   "Cross-Origin-Opener-Policy": "same-origin",
 });
 
-const FORWARDED_REQUEST_HEADERS = ["accept", "authorization", "content-type"];
+// x-client-authorization carries the separate client-account credential of an SMS check.
+const FORWARDED_REQUEST_HEADERS = ["accept", "authorization", "content-type", "x-client-authorization"];
 const FORWARDED_RESPONSE_HEADERS = ["content-type", "retry-after"];
 const API_METHODS = new Set(["GET", "HEAD", "POST"]);
 const STATIC_METHODS = new Set(["GET", "HEAD"]);

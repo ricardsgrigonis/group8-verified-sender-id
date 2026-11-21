@@ -7,6 +7,8 @@ import { MyApplications } from "./pages/MyApplications.tsx";
 import { NewApplication } from "./pages/NewApplication.tsx";
 import { ReviewerQueue } from "./pages/ReviewerQueue.tsx";
 import { SessionPage } from "./pages/SessionPage.tsx";
+import { SmsCheck } from "./pages/SmsCheck.tsx";
+import { Snapshots } from "./pages/Snapshots.tsx";
 import { paths, usePath } from "./router.tsx";
 import { SessionProvider } from "./session.tsx";
 
@@ -38,6 +40,8 @@ function resolve(path: string): { crumbs: string[]; page: ReactNode } {
       page: <ReviewerQueue key="registration" mode="registration" />,
     };
   }
+  if (path === paths.smsCheck) return { crumbs: [lv.nav.groups.operators, lv.sms.title], page: <SmsCheck /> };
+  if (path === paths.snapshots) return { crumbs: [lv.nav.groups.operators, lv.snapshots.title], page: <Snapshots /> };
   const reviewMatch = REVIEW_PATH.exec(path);
   if (reviewMatch?.[1]) {
     const id = reviewMatch[1].toLowerCase();

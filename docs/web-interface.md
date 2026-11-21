@@ -2,7 +2,7 @@
 
 The M3 React interface gives applicants, verifiers and the simulated operators browser screens on top of the accepted M2 API. The interface text is Latvian. The code, API and documentation stay in English.
 
-**Status:** the overview, applicant and verifier screens are running. The operator/SMS screens follow in a later M3 step. [Roadmap](roadmap.md)
+**Status:** the overview, applicant, verifier and operator/SMS screens are running. [Roadmap](roadmap.md)
 
 ## Screens
 
@@ -26,6 +26,30 @@ The action panel shows only the steps that apply to the current status:
 3. **Chain registration** (`APPROVED_PENDING_CHAIN`): the API signs and broadcasts the transaction and waits up to about 15 seconds for the receipt. If the outcome is still unknown, the interface retries the same application automatically up to three times, then offers a manual retry. Retrying is safe because the API reuses the signed transaction it stored before broadcasting.
 
 The API still enforces every rule. The interface explains a blocked step before the request is sent, and shows the API's reason if a request is refused.
+
+### Operators and SMS
+
+| Path | Screen | Needs |
+| --- | --- | --- |
+| `/operatori/sms` | Sends one simulated SMS to LMT, Tele2 and Bite at once and shows each decision, its reason and the snapshot block it used, plus a log of recent checks | SMS participant keys |
+| `/operatori/kopijas` | Each operator's local registry copy: block height, sync age against the freshness limit, number of names, and a comparison that highlights names the copies disagree on. Refreshes every 3 seconds | Nothing |
+
+`m3-lab.sh` starts the three M1 sync workers (`sync-lmt`, `sync-tele2`, `sync-bite`) with the interface. Without them every copy goes stale and every SMS is blocked with `SNAPSHOT_STALE`. The workers resume from their saved cursors.
+
+An SMS check needs two separate credentials, as in M1: the SMS company (aggregator) in `Authorization` and its client account in `X-Client-Authorization`. Add them on `/loma` under **SMS dalībnieki** from `infra/besu/generated/api/secrets.json`: `aggregatorA`, `aggregatorB`, `clientGood` and `clientOther`. They stay in tab memory like the actor tokens. A wrong key appears as the operator's decision (for example `AGGREGATOR_UNAUTHENTICATED`), because only the operator checks it.
+
+The lab's seeded sender (`senderId` in `infra/besu/generated/api/fixture.json`) is the only name with an authorised aggregator, so it is the name that can be allowed. Names registered through the verifier screens have no authorised aggregator. Their SMS is blocked with `AGGREGATOR_NOT_AUTHORISED`, which shows that registration alone does not let anyone send. Route authorisation is not exposed over HTTP in M3.
+
+The operator view reads `GET /v1/operators/{LMT|Tele2|Bite}/snapshot`. It returns only chain-derived data: block number, sync time and age, the freshness verdict (same `MAX_SNAPSHOT_AGE_SECONDS` limit as the SMS decision), and up to 500 registered names with status, expiry and authorised aggregators. Client accounts and their grants are off-chain business data and are never included. The web smoke test fails if the response mentions clients.
+
+### Demonstrate a revocation
+
+Revocation stays a script. Run section D of the [M1 guide](m1-acceptance-and-business-guide.md#d-real-revocation-and-temporarily-disconnected-operator) with the M3 Compose files while **Reģistra kopijas** is open:
+
+1. After `prepare`, the new test sender appears as active at all three operators.
+2. After `stop sync-tele2` and `revoke`, LMT and Bite show it as revoked while Tele2 still shows it as active. The row is highlighted because the copies disagree. Tele2's age keeps growing until its card turns stale after 60 seconds.
+3. Checking that sender on **SMS pārbaude** in the meantime shows LMT and Bite blocking with `SENDER_REVOKED`, while Tele2 first allows it from its old copy and then blocks with `SNAPSHOT_STALE`.
+4. After `start sync-tele2`, Tele2 catches up, turns fresh and blocks with `SENDER_REVOKED`.
 
 The timeline keeps **approved, waiting for the chain** (`APPROVED_PENDING_CHAIN`) visually separate from **active** (`ACTIVE`). An active name shows its transaction hash, and the screen notes that each operator refreshes its own registry copy with a delay. Lists and the detail view refresh every 10 seconds while the tab is visible, so a decision made in another tab appears without a reload.
 
@@ -69,7 +93,7 @@ The browser only ever talks to the `web` service. That service serves the built 
 
 | Rule | Reason |
 | --- | --- |
-| Only `Accept`, `Authorization` and `Content-Type` are forwarded. Cookies and other browser headers are dropped. | The API sees the bearer credential it already validates and nothing else from the browser. |
+| Only `Accept`, `Authorization`, `X-Client-Authorization` (the separate client credential of an SMS check) and `Content-Type` are forwarded. Cookies and other browser headers are dropped. | The API sees the credentials it already validates and nothing else from the browser. |
 | The upstream host is fixed at start-up. Request paths cannot select another host. | Prevents the proxy from being used to reach other services. |
 | Request bodies over 64 KiB are refused with 413. Responses over 2 MiB are dropped. | API requests are small JSON documents. |
 | No answer within `WEB_API_TIMEOUT_MS` (default 120 s) returns 504 `UPSTREAM_TIMEOUT`. An unreachable API returns 502 `UPSTREAM_UNAVAILABLE`. | Registration can wait for a receipt. After a timeout the outcome is uncertain, so retry registration for the same application, as described in the M2 guide. |
@@ -116,6 +140,6 @@ Review the lockfile difference and run `pnpm audit` before committing.
 | [senderId.test.ts](../apps/web/src/senderId.test.ts) | The form's sender-name hints match the contract profile. |
 | [application-list.test.mjs](../integrations/nest-api/test/application-list.test.mjs) | List query rules: status filters, page size, unknown parameters and tampered cursors. |
 | [application-smoke.mjs](../integrations/nest-api/test/application-smoke.mjs) | Against the running lab, also checks that applicants list only their own submissions, reviewers list all, filters and pages work, and bad parameters return 400. |
-| [smoke.mjs](../apps/web/smoke.mjs) | Against the running lab: Latvian page and bundle, CSP, `/api/readyz` through the proxy, 401 for anonymous reads, and no lab token in any served file. |
+| [smoke.mjs](../apps/web/smoke.mjs) | Against the running lab: Latvian page and bundle, CSP, `/api/readyz` through the proxy, 401 for anonymous reads, a fresh operator copy without client data, SMS checks through the proxy (the seeded sender allowed at all three operators, an ungranted client blocked), and no lab token in any served file. |
 
 CI runs both in the [M3 workflow](../.github/workflows/m3-web.yml), including a fresh lab.

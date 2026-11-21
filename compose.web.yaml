@@ -27,8 +27,9 @@ services:
       start_period: 5s
     networks: [default]
 
-  # Reads the synthetic token files only to prove that none of them is
-  # embedded in the browser bundle. Values are compared, never printed.
+  # Reads the synthetic token files to prove that none of them is embedded in
+  # the browser bundle, and to send SMS checks through the proxy. Values are
+  # compared and sent, never printed.
   web-smoke:
     image: trusted-sender-web:dev
     profiles: [web]
@@ -39,6 +40,8 @@ services:
     environment:
       WEB_URL: http://web:8080
       SECRET_FILES: /secrets/m2-tokens.json,/secrets/sms-secrets.json
+      SMS_SECRETS_FILE: /secrets/sms-secrets.json
+      SMS_FIXTURE_FILE: /secrets/sms-fixture.json
     volumes:
       - <<: *required-file
         source: ./infra/besu/generated/m2/tokens.json
@@ -46,5 +49,8 @@ services:
       - <<: *required-file
         source: ./infra/besu/generated/api/secrets.json
         target: /secrets/sms-secrets.json
+      - <<: *required-file
+        source: ./infra/besu/generated/api/fixture.json
+        target: /secrets/sms-fixture.json
     networks: [default]
     command: ["node", "smoke.mjs"]
