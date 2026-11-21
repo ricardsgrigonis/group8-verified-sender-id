@@ -1,0 +1,314 @@
+import { useState, type FormEvent } from "react";
+import {
+  apiRequest, type ApiError, type ApplicationDetail as Detail, type ApplicationRecord, type HistoryEntry,
+} from "../api.ts";
+import { ErrorNotice, Hex, Notice, PageHeader, RiskFlags, RoleRequired, StatusTag } from "../components.tsx";
+import { formatDateTime } from "../format.ts";
+import { icons } from "../icons.tsx";
+import { lv } from "../i18n/lv.ts";
+import { Link, paths, useNavigationState } from "../router.tsx";
+import { useSession } from "../session.tsx";
+import { useApi } from "../useApi.ts";
+
+type StepState = "done" | "current" | "todo" | "failed" | "pending";
+type Step = { key: string; label: string; state: StepState; note?: string };
+
+/** Status timeline. APPROVED_PENDING_CHAIN and ACTIVE are deliberately distinct steps. */
+export function buildTimeline(app: ApplicationRecord): Step[] {
+  const t = lv.detail.timeline;
+  const s = app.status;
+  const steps: Step[] = [
+    { key: "submitted", label: t.submitted, state: s === "SUBMITTED" ? "current" : "done" },
+    { key: "review", label: t.review, state: s === "SUBMITTED" ? "todo" : s === "UNDER_REVIEW" ? "current" : "done" },
+  ];
+  const rejectedOnce = s === "REJECTED" || app.appeal !== null;
+  if (rejectedOnce) steps.push({ key: "rejected", label: t.rejected, state: "failed" });
+  if (app.appeal) {
+    const outcome = app.appeal.outcome;
+    steps.push({
+      key: "appeal",
+      label: t.appeal,
+      state: outcome === "OPEN" ? "current" : outcome === "UPHELD" ? "failed" : "done",
+      note: lv.application.appealOutcomes[outcome],
+    });
+  }
+  if (s === "REJECTED") return steps;
+  steps.push(
+    { key: "decision", label: t.decision, state: s === "APPROVED_PENDING_CHAIN" || s === "ACTIVE" ? "done" : "todo" },
+    { key: "chain", label: t.chain, state: s === "ACTIVE" ? "done" : s === "APPROVED_PENDING_CHAIN" ? "pending" : "todo" },
+    { key: "active", label: t.active, state: s === "ACTIVE" ? "done" : "todo" },
+  );
+  return steps;
+}
+
+function Timeline({ app }: { app: ApplicationRecord }) {
+  return (
+    <ol className="timeline" aria-label={lv.detail.timeline.title}>
+      {buildTimeline(app).map((step) => (
+        <li key={step.key} className={`step step-${step.state}`} aria-current={step.state === "current" || step.state === "pending" ? "step" : undefined}>
+          <span className="step-dot" aria-hidden="true" />
+          <span className="step-label">{step.label}</span>
+          {step.note && <span className="step-note">{step.note}</span>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function historyDetails(entry: HistoryEntry) {
+  const d = entry.details ?? {};
+  const record = entry.record;
+  switch (entry.action) {
+    case "MOCK_KYB_CHECKED": {
+      const result = d.result === "VERIFIED" || d.result === "FAILED" ? lv.application.kyb[d.result] : String(d.result ?? "");
+      return <span>{lv.detail.history.kyb(result, String(d.evidenceRef ?? ""))}</span>;
+    }
+    case "APPROVED":
+    case "REJECTED":
+      return (
+        <span>
+          {record?.decisionReason}
+          {d.rightsEvidenceReviewed === true && <span className="muted"> · {lv.detail.history.rights}</span>}
+        </span>
+      );
+    case "APPEAL_SUBMITTED":
+      return <span>{record?.appeal?.explanation}</span>;
+    case "REGISTERED":
+    case "REGISTRATION_REVERTED":
+    case "REGISTRATION_REPLACED":
+      return typeof d.transactionHash === "string" ? <Hex value={d.transactionHash} keep={8} /> : null;
+    default:
+      return null;
+  }
+}
+
+function History({ entries, cursor, onMore }: { entries: HistoryEntry[]; cursor: string | null; onMore: () => void }) {
+  const t = lv.detail.history;
+  return (
+    <section className="panel">
+      <header className="panel-header">
+        <h2>{t.title}</h2>
+        <span className="panel-meta">{entries.length}</span>
+      </header>
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
+            <tr>
+              <th scope="col">{t.columns.time}</th>
+              <th scope="col">{t.columns.action}</th>
+              <th scope="col">{t.columns.actor}</th>
+              <th scope="col">{t.columns.details}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {entries.map((entry) => (
+              <tr key={entry.sequence}>
+                <td className="mono muted nowrap">{formatDateTime(entry.recorded_at)}</td>
+                <td className="nowrap">
+                  {(lv.application.actions as Record<string, string>)[entry.action] ?? entry.action}
+                </td>
+                <td className="mono">{entry.actor_id}</td>
+                <td>{historyDetails(entry)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {cursor && (
+        <div className="panel-footer">
+          <button className="button" type="button" onClick={onMore}>{t.loadMore}</button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function AppealForm({ id, token, onDone }: { id: string; token: string; onDone: () => void }) {
+  const t = lv.detail.appeal;
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    const result = await apiRequest(`/applications/${id}/appeal`, {
+      token, method: "POST", body: { explanation: text.trim() },
+    });
+    setBusy(false);
+    if (result.ok) onDone();
+    else setError(result.error);
+  }
+
+  return (
+    <form className="appeal-form" onSubmit={submit}>
+      <p className="muted">{t.intro}</p>
+      <label className="field-label" htmlFor="appeal-text">{t.label}</label>
+      <textarea
+        id="appeal-text"
+        className="input textarea"
+        rows={4}
+        maxLength={500}
+        placeholder={t.placeholder}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+      />
+      <div className="form-actions">
+        <span className="muted mono">{t.chars(text.length)}</span>
+        <button className="button button-primary" type="submit" disabled={busy || text.trim() === ""}>
+          {busy ? t.submitting : t.submit}
+        </button>
+      </div>
+      {error && <ErrorNotice error={error} />}
+    </form>
+  );
+}
+
+export function ApplicationDetail({ id }: { id: string }) {
+  const { active } = useSession();
+  const navState = useNavigationState<{ banner?: "submitted" | "appealed" }>();
+  const [banner, setBanner] = useState(navState?.banner ?? null);
+  const [older, setOlder] = useState<{ entries: HistoryEntry[]; cursor: string | null } | null>(null);
+  const token = active?.role === "applicant" ? active.token : null;
+  const t = lv.detail;
+
+  const detail = useApi<Detail>(
+    token ? (signal) => apiRequest(`/applications/${id}`, { token, signal }) : null,
+    [token, id],
+  );
+
+  if (!token) {
+    return (
+      <>
+        <PageHeader title={lv.myApplications.title} />
+        <RoleRequired role="applicant" />
+      </>
+    );
+  }
+
+  const data = detail.data;
+  const app = data?.application;
+  const entries = data ? [...data.history, ...(older?.entries ?? [])] : [];
+  const historyCursor = older ? older.cursor : data?.nextHistoryCursor ?? null;
+
+  async function loadMoreHistory() {
+    if (!historyCursor || !token) return;
+    const result = await apiRequest<Detail>(`/applications/${id}?after=${historyCursor}`, { token });
+    if (result.ok) {
+      setOlder((current) => ({
+        entries: [...(current?.entries ?? []), ...result.data.history],
+        cursor: result.data.nextHistoryCursor,
+      }));
+    }
+  }
+
+  return (
+    <>
+      <Link className="back-link" to={paths.myApplications}>← {t.back}</Link>
+      {detail.error && !app && <ErrorNotice error={detail.error} />}
+      {app && (
+        <>
+          <PageHeader
+            title={app.requestedSenderId}
+            actions={(
+              <>
+                <StatusTag status={app.status} />
+                <button className="button button-icon" type="button" onClick={() => void detail.reload()} title={t.refresh}>
+                  {icons.refresh}
+                  <span className="visually-hidden">{t.refresh}</span>
+                </button>
+              </>
+            )}
+          />
+          {banner === "submitted" && <Notice tone="ok"><p>{t.submittedBanner}</p></Notice>}
+          {banner === "appealed" && <Notice tone="ok"><p>{t.appealedBanner}</p></Notice>}
+          {detail.error && <ErrorNotice error={detail.error} />}
+
+          <section className="panel">
+            <Timeline app={app} />
+            {app.status === "APPROVED_PENDING_CHAIN" && <p className="state-note state-note-pending">{t.pendingChain}</p>}
+            {app.status === "ACTIVE" && <p className="state-note state-note-active">{t.activeNote}</p>}
+          </section>
+
+          <section className="panel facts">
+            <div className="fact">
+              <span className="fact-label">{t.facts.canonical}</span>
+              <span className="fact-value mono">{app.canonicalSenderId}</span>
+            </div>
+            <div className="fact">
+              <span className="fact-label">{t.facts.assessment}</span>
+              <span className="fact-value">{lv.application.assessment[app.nameAssessment.result]}</span>
+            </div>
+            <div className="fact">
+              <span className="fact-label">{t.facts.kyb}</span>
+              <span className={`fact-value kyb-${app.mockKybStatus.toLowerCase()}`}>{lv.application.kyb[app.mockKybStatus]}</span>
+            </div>
+            <div className="fact">
+              <span className="fact-label">{t.facts.reviewer}</span>
+              <span className="fact-value mono">{app.lastReviewerId ?? lv.common.dash}</span>
+            </div>
+            <div className="fact">
+              <span className="fact-label">{t.facts.transaction}</span>
+              <span className="fact-value">{app.chainTxHash ? <Hex value={app.chainTxHash} /> : lv.common.dash}</span>
+            </div>
+            <div className="fact">
+              <span className="fact-label">{t.facts.applicationId}</span>
+              <span className="fact-value"><Hex value={app.id} keep={4} /></span>
+            </div>
+          </section>
+
+          <div className="grid-2">
+            <section className="panel">
+              <header className="panel-header"><h2>{t.flags}</h2></header>
+              <div className="panel-body">
+                {app.nameAssessment.reasons.length
+                  ? <RiskFlags assessment={app.nameAssessment} showHelp />
+                  : <p className="muted">{t.noFlags}</p>}
+              </div>
+              {app.decisionReason && (
+                <div className="panel-body bordered">
+                  <span className="fact-label">{t.decisionReason}</span>
+                  <p className="quote">{app.decisionReason}</p>
+                </div>
+              )}
+            </section>
+
+            {(app.status === "REJECTED" || app.appeal) && (
+              <section className="panel">
+                <header className="panel-header"><h2>{t.appeal.title}</h2></header>
+                <div className="panel-body">
+                  {app.appeal ? (
+                    <dl className="dl">
+                      <dt>{t.appeal.explanation}</dt>
+                      <dd className="quote">{app.appeal.explanation}</dd>
+                      <dt>{t.appeal.outcome}</dt>
+                      <dd>{lv.application.appealOutcomes[app.appeal.outcome]}</dd>
+                      {app.appeal.decidedBy && (
+                        <>
+                          <dt>{t.appeal.decidedBy}</dt>
+                          <dd className="mono">{app.appeal.decidedBy}</dd>
+                        </>
+                      )}
+                    </dl>
+                  ) : (
+                    <AppealForm
+                      id={app.id}
+                      token={token}
+                      onDone={() => {
+                        setBanner("appealed");
+                        void detail.reload();
+                      }}
+                    />
+                  )}
+                </div>
+              </section>
+            )}
+          </div>
+
+          <History entries={entries} cursor={historyCursor} onMore={() => void loadMoreHistory()} />
+        </>
+      )}
+    </>
+  );
+}

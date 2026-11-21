@@ -90,7 +90,7 @@ pnpm --dir apps/web build
 pnpm --dir apps/web test
 ```
 
-For M3, start with the six NestJS routes and the HTTP acceptance test. The acceptance test shows the sequence of roles, requests and response assertions for both approval and appeal. [API and responses](docs/m2-acceptance-and-business-guide.md#work-with-the-api) · [HTTP acceptance test](integrations/nest-api/test/application-smoke.mjs) · [Source map](docs/architecture.md)
+For M3, start with the NestJS application routes and the HTTP acceptance test. The acceptance test shows the sequence of roles, requests and response assertions for both approval and appeal. [API and responses](docs/m2-acceptance-and-business-guide.md#work-with-the-api) · [HTTP acceptance test](integrations/nest-api/test/application-smoke.mjs) · [Source map](docs/architecture.md)
 
 Solidity 0.8.38 targets Shanghai. The contract accepts 3–11 ASCII letters, digits, internal spaces or hyphens, with alphanumeric endpoints and at least one letter. Organisation and aggregator IDs are opaque `bytes32`. The contract stores neither personal evidence nor SMS content. [SenderRegistry](packages/contracts/contracts/SenderRegistry.sol) · [Contract tests](packages/contracts/test/SenderRegistry.ts) · [Runtime and dependencies](docs/runtime-and-dependencies.md)
 

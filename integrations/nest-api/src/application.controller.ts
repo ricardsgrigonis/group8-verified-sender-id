@@ -1,5 +1,6 @@
 import { BadRequestException, Body, Controller, Get, Header, Headers, Param, Post, Query } from "@nestjs/common";
 import { ApplicationIdentity } from "./application-identity.js";
+import { parseListQuery } from "./application-list.js";
 import { ApplicationService } from "./application.service.js";
 
 function object(body: unknown): Record<string, unknown> {
@@ -15,6 +16,13 @@ export class ApplicationController {
   submit(@Headers("authorization") auth: string | undefined, @Body() body: unknown) {
     const actor = this.identity.authenticate(auth, "applicant");
     return this.applications.submit(object(body), actor);
+  }
+
+  @Get()
+  @Header("Cache-Control", "private, no-store")
+  list(@Headers("authorization") auth: string | undefined, @Query() query: Record<string, unknown>) {
+    const principal = this.identity.authenticate(auth);
+    return this.applications.list(principal, parseListQuery(query));
   }
 
   @Get(":id")

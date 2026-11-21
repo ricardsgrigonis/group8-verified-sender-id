@@ -1,8 +1,38 @@
+import type { ReactNode } from "react";
 import { CHAIN_ID, Overview } from "./Overview.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { lv } from "./i18n/lv.ts";
+import { ApplicationDetail } from "./pages/ApplicationDetail.tsx";
+import { MyApplications } from "./pages/MyApplications.tsx";
+import { NewApplication } from "./pages/NewApplication.tsx";
+import { SessionPage } from "./pages/SessionPage.tsx";
+import { paths, usePath } from "./router.tsx";
+import { SessionProvider } from "./session.tsx";
 
-export function App() {
+const APPLICATION_PATH = /^\/pieteicejs\/pieteikumi\/([0-9a-f-]{36})$/i;
+
+function resolve(path: string): { crumbs: string[]; page: ReactNode } {
+  if (path === paths.session) return { crumbs: [lv.session.title], page: <SessionPage /> };
+  if (path === paths.newApplication) {
+    return { crumbs: [lv.nav.groups.applicant, lv.newApplication.title], page: <NewApplication /> };
+  }
+  if (path === paths.myApplications) {
+    return { crumbs: [lv.nav.groups.applicant, lv.myApplications.title], page: <MyApplications /> };
+  }
+  const match = APPLICATION_PATH.exec(path);
+  if (match?.[1]) {
+    const id = match[1].toLowerCase();
+    return {
+      crumbs: [lv.nav.groups.applicant, lv.myApplications.title, id.slice(0, 8)],
+      page: <ApplicationDetail key={id} id={id} />,
+    };
+  }
+  return { crumbs: [lv.overview.title], page: <Overview /> };
+}
+
+function Shell() {
+  const path = usePath();
+  const { crumbs, page } = resolve(path);
   return (
     <div className="shell">
       <Sidebar />
@@ -10,8 +40,12 @@ export function App() {
         <header className="topbar">
           <span className="breadcrumb">
             <span className="muted">{lv.app.title}</span>
-            <span className="breadcrumb-sep" aria-hidden="true">/</span>
-            <span>{lv.overview.title}</span>
+            {crumbs.map((crumb, index) => (
+              <span key={`${crumb}-${index}`} className="breadcrumb-part">
+                <span className="breadcrumb-sep" aria-hidden="true">/</span>
+                <span className={index === crumbs.length - 1 ? undefined : "muted"}>{crumb}</span>
+              </span>
+            ))}
           </span>
           <div className="chips">
             <span className="chip mono">{lv.topbar.chain} {CHAIN_ID}</span>
@@ -20,7 +54,7 @@ export function App() {
           </div>
         </header>
         <main className="content">
-          <Overview />
+          {page}
           <footer className="site-footer">
             <span>{lv.app.academicNotice}</span>
             <span>{lv.footer.group}</span>
@@ -28,5 +62,13 @@ export function App() {
         </main>
       </div>
     </div>
+  );
+}
+
+export function App() {
+  return (
+    <SessionProvider>
+      <Shell />
+    </SessionProvider>
   );
 }

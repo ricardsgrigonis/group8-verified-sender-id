@@ -2,7 +2,27 @@
 
 The M3 React interface gives applicants, verifiers and the simulated operators browser screens on top of the accepted M2 API. The interface text is Latvian. The code, API and documentation stay in English.
 
-**Status:** the interface skeleton is running. It shows the start page, the three planned sections and a live API status check. The applicant, verifier and operator/SMS screens follow in later M3 steps. [Roadmap](roadmap.md)
+**Status:** the overview and the applicant screens are running. The verifier and operator/SMS screens follow in later M3 steps. [Roadmap](roadmap.md)
+
+## Screens
+
+| Path | Screen | Needs |
+| --- | --- | --- |
+| `/` | Overview: API status, response time, sections and simulated network participants | Nothing |
+| `/loma` | Choose a synthetic actor and enter its token | Nothing |
+| `/pieteicejs/jauns` | New application with live checks of the 3–11 character profile and the case-insensitive canonical name | Applicant |
+| `/pieteicejs/pieteikumi` | The applicant's own applications, filterable by status | Applicant |
+| `/pieteicejs/pieteikumi/:id` | Status timeline, key facts, name warnings, decision reason, appeal and audit history | Applicant |
+
+The timeline keeps **approved, waiting for the chain** (`APPROVED_PENDING_CHAIN`) visually separate from **active** (`ACTIVE`). An active name shows its transaction hash, and the screen notes that each operator refreshes its own registry copy with a delay. Lists and the detail view refresh every 10 seconds while the tab is visible, so a decision made in another tab appears without a reload.
+
+## Choose an actor
+
+Open **Darbojas kā** (bottom of the sidebar) or `/loma`. Each of the four synthetic actors (`applicant-a`, `applicant-b`, `reviewer-a`, `reviewer-b`) has its own token in `infra/besu/generated/m2/tokens.json`. Paste the token into that actor's row. Several actors can be connected at once, and **Izmantot** switches between them, which is useful for a demonstration.
+
+The interface checks that the token belongs to the chosen role before accepting it. It sends a role-restricted request for an application ID that does not exist. The correct role receives "not found" and the wrong role "forbidden". The request runs in a rolled-back transaction, so nothing is written.
+
+Tokens stay in the tab's memory only: not in local storage, cookies or the URL. Reloading the page clears them. Do not paste tokens into chat, screenshots or issue reports.
 
 ## Start the interface
 
@@ -46,7 +66,7 @@ The server is dependency-free Node in [server.mjs](../apps/web/server.mjs) and r
 
 ## Credentials
 
-The demo bearer tokens identify individual synthetic actors. They are never part of the source code or the browser bundle. The web smoke test reads the lab token files and fails if any token appears in a served file. Entering a token at runtime arrives with the applicant and verifier screens. The verifier signing key stays in the NestJS container.
+The demo bearer tokens identify individual synthetic actors. They are never part of the source code or the browser bundle. The web smoke test reads the lab token files and fails if any token appears in a served file. Tokens are entered at runtime on `/loma`. The verifier signing key stays in the NestJS container.
 
 ## Language
 
@@ -80,6 +100,9 @@ Review the lockfile difference and run `pnpm audit` before committing.
 | Test | Covers |
 | --- | --- |
 | [server.test.mjs](../apps/web/server.test.mjs) | Static files and client-side route fallback, path traversal, security headers, header allowlist, fixed upstream, size limit, 502/504 handling. Runs in the image build and in CI without Docker. |
+| [senderId.test.ts](../apps/web/src/senderId.test.ts) | The form's sender-name hints match the contract profile. |
+| [application-list.test.mjs](../integrations/nest-api/test/application-list.test.mjs) | List query rules: status filters, page size, unknown parameters and tampered cursors. |
+| [application-smoke.mjs](../integrations/nest-api/test/application-smoke.mjs) | Against the running lab, also checks that applicants list only their own submissions, reviewers list all, filters and pages work, and bad parameters return 400. |
 | [smoke.mjs](../apps/web/smoke.mjs) | Against the running lab: Latvian page and bundle, CSP, `/api/readyz` through the proxy, 401 for anonymous reads, and no lab token in any served file. |
 
 CI runs both in the [M3 workflow](../.github/workflows/m3-web.yml), including a fresh lab.
