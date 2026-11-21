@@ -758,3 +758,80 @@ a.actor:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
+
+/* ===================== Slice 4: operator screens ===================== */
+
+.panel-intro { margin: 0; padding: 0.75rem 1.1rem 0; font-size: 0.86rem; }
+
+.sms-form { display: flex; flex-wrap: wrap; gap: 0.9rem 1.1rem; align-items: flex-end; padding: 1.1rem; }
+.field { display: flex; flex-direction: column; gap: 0.35rem; }
+.field-grow { flex: 1 1 12rem; }
+.field-grow .input { font-size: 1.15rem; letter-spacing: 0.04em; }
+.sms-send { align-self: flex-end; }
+
+.decision-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; }
+
+.decision-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1rem 1.1rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  border-top-width: 4px;
+  background: var(--surface);
+}
+.decision-allow { border-top-color: var(--ok); }
+.decision-block { border-top-color: var(--error); }
+.decision-error { border-top-color: var(--warn); }
+.decision-operator { font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); }
+.decision-action { font-size: 1.6rem; font-weight: 750; letter-spacing: 0.04em; }
+.decision-allow .decision-action { color: var(--ok); }
+.decision-block .decision-action { color: var(--error); }
+.decision-error .decision-action { color: var(--warn); font-size: 1.1rem; }
+.decision-reason { font-weight: 600; color: var(--text-strong); }
+.decision-help { font-size: 0.86rem; color: var(--muted); }
+.decision-meta { font-size: 0.8rem; margin-top: 0.3rem; padding-top: 0.5rem; border-top: 1px solid var(--border); }
+
+.log-results { display: inline-flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+.log-pill { font-family: var(--mono); font-size: 0.75rem; padding: 0.05rem 0.4rem; border-radius: 4px; border: 1px solid currentColor; }
+.pill-allow { color: var(--ok); background: var(--ok-soft); }
+.pill-block { color: var(--error); background: var(--error-soft); }
+.log-reason { font-size: 0.82rem; }
+
+.operator-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; }
+.operator-card { border-top-width: 3px; }
+.operator-fresh { border-top-color: var(--ok); }
+.operator-stale { border-top-color: var(--error); }
+.operator-unavailable { border-top-color: var(--faint); }
+.operator-card h2 { font-size: 1.05rem; letter-spacing: 0.06em; }
+.operator-stats { display: flex; flex-wrap: wrap; }
+.operator-stats .stat { flex: 1 1 5.5rem; min-width: 0; padding: 0.85rem 1.1rem; }
+
+.freshness { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.82rem; font-weight: 600; }
+.freshness-fresh { color: var(--ok); }
+.freshness-fresh .state-dot { background: var(--ok); box-shadow: 0 0 0 4px var(--ok-soft); }
+.freshness-stale { color: var(--error); }
+.freshness-stale .state-dot { background: var(--error); box-shadow: 0 0 0 4px var(--error-soft); }
+.freshness-unavailable { color: var(--faint); }
+
+.freshness-bar { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 1.1rem 0.9rem; border-top: 1px solid var(--border); font-size: 0.78rem; }
+.freshness-progress { flex: 1; height: 0.45rem; appearance: none; border: none; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.freshness-progress::-webkit-progress-bar { background: var(--surface-2); border-radius: 999px; }
+.freshness-progress::-webkit-progress-value { border-radius: 999px; background: var(--ok); }
+.freshness-progress::-moz-progress-bar { border-radius: 999px; background: var(--ok); }
+.freshness-progress.freshness-stale::-webkit-progress-value { background: var(--error); }
+.freshness-progress.freshness-stale::-moz-progress-bar { background: var(--error); }
+.freshness-progress.freshness-unavailable::-webkit-progress-value { background: var(--faint); }
+.freshness-progress.freshness-unavailable::-moz-progress-bar { background: var(--faint); }
+
+.input-small { padding: 0.3rem 0.55rem; font-size: 0.85rem; width: 11rem; }
+.tag-warn { color: var(--warn); border-color: rgba(227, 169, 63, 0.45); background: var(--warn-soft); }
+.tag + .tag { margin-left: 0.3rem; }
+
+.row-differs td { background: var(--warn-soft); }
+.reg { font-size: 0.82rem; font-weight: 600; }
+.reg-active { color: var(--ok); }
+.reg-revoked { color: var(--error); }
+.reg-missing { color: var(--faint); font-weight: 400; font-style: italic; }
+

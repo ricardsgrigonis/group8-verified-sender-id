@@ -46,8 +46,8 @@ const navigation: Group[] = [
   {
     heading: groups.operators,
     items: [
-      { label: items.smsCheck, icon: icons.message },
-      { label: items.snapshots, icon: icons.layers },
+      { label: items.smsCheck, icon: icons.message, to: paths.smsCheck, match: (p) => p === paths.smsCheck },
+      { label: items.snapshots, icon: icons.layers, to: paths.snapshots, match: (p) => p === paths.snapshots },
     ],
   },
 ];

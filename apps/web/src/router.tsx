@@ -13,6 +13,8 @@ export const paths = {
   reviewerQueue: "/verificetajs/rinda",
   reviewerRegistration: "/verificetajs/registracija",
   reviewerApplication: (id: string) => `/verificetajs/pieteikumi/${id}`,
+  smsCheck: "/operatori/sms",
+  snapshots: "/operatori/kopijas",
 } as const;
 
 const listeners = new Set<() => void>();
