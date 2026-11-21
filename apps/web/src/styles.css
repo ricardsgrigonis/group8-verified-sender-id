@@ -834,3 +834,4 @@ a.actor:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .reg-active { color: var(--ok); }
 .reg-revoked { color: var(--error); }
 .reg-missing { color: var(--faint); font-weight: 400; font-style: italic; }
+

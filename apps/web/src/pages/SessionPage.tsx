@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Notice, PageHeader } from "../components.tsx";
 import { lv } from "../i18n/lv.ts";
 import {
-  ACTORS, SMS_CREDENTIALS, useSession, type ActorInfo, type ConnectError, type SmsCredentialId,
+  ACTORS, SMS_CREDENTIALS, useSession, type ActorInfo, type ConnectError, type SmsCredentialId, type SmsVerifyError,
 } from "../session.tsx";
 
 function ConnectForm({ actor }: { actor: ActorInfo }) {
@@ -48,17 +48,18 @@ function ConnectForm({ actor }: { actor: ActorInfo }) {
 function SmsCredentialForm({ id }: { id: SmsCredentialId }) {
   const { saveSms } = useSession();
   const [value, setValue] = useState("");
-  const [invalid, setInvalid] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<SmsVerifyError | null>(null);
   const inputId = `sms-${id}`;
 
-  function submit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
-    if (saveSms(id, value)) {
-      setValue("");
-      setInvalid(false);
-    } else {
-      setInvalid(true);
-    }
+    setBusy(true);
+    setError(null);
+    const result = await saveSms(id, value);
+    setBusy(false);
+    setError(result);
+    if (!result) setValue("");
   }
 
   return (
@@ -72,10 +73,13 @@ function SmsCredentialForm({ id }: { id: SmsCredentialId }) {
         spellCheck={false}
         value={value}
         onChange={(event) => setValue(event.target.value)}
-        aria-invalid={invalid ? true : undefined}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${inputId}-error` : undefined}
       />
-      <button className="button" type="submit" disabled={value.trim() === ""}>{lv.smsParticipants.save}</button>
-      {invalid && <p className="field-error">{lv.smsParticipants.formatError}</p>}
+      <button className="button" type="submit" disabled={busy || value.trim() === ""}>
+        {busy ? lv.session.connecting : lv.smsParticipants.save}
+      </button>
+      {error && <p id={`${inputId}-error`} className="field-error">{lv.smsParticipants.errors[error]}</p>}
     </form>
   );
 }
