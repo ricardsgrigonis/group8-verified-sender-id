@@ -7,8 +7,9 @@ import { formatDateTime } from "../format.ts";
 import { icons } from "../icons.tsx";
 import { lv } from "../i18n/lv.ts";
 import { Link, paths, useNavigationState } from "../router.tsx";
-import { useSession } from "../session.tsx";
+import { useSession, type Role } from "../session.tsx";
 import { useApi } from "../useApi.ts";
+import { ReviewerActions } from "./ReviewerActions.tsx";
 
 type StepState = "done" | "current" | "todo" | "failed" | "pending";
 type Step = { key: string; label: string; state: StepState; note?: string };
@@ -165,30 +166,34 @@ function AppealForm({ id, token, onDone }: { id: string; token: string; onDone: 
   );
 }
 
-export function ApplicationDetail({ id }: { id: string }) {
+export function ApplicationDetail({ id, role }: { id: string; role: Role }) {
   const { active } = useSession();
   const navState = useNavigationState<{ banner?: "submitted" | "appealed" }>();
   const [banner, setBanner] = useState(navState?.banner ?? null);
   const [older, setOlder] = useState<{ entries: HistoryEntry[]; cursor: string | null } | null>(null);
-  const token = active?.role === "applicant" ? active.token : null;
+  const token = active?.role === role ? active.token : null;
   const t = lv.detail;
+  const back = role === "reviewer"
+    ? { to: paths.reviewerQueue, label: lv.review.back }
+    : { to: paths.myApplications, label: t.back };
 
   const detail = useApi<Detail>(
     token ? (signal) => apiRequest(`/applications/${id}`, { token, signal }) : null,
     [token, id],
   );
 
-  if (!token) {
+  if (!token || !active) {
     return (
       <>
-        <PageHeader title={lv.myApplications.title} />
-        <RoleRequired role="applicant" />
+        <PageHeader title={back.label} />
+        <RoleRequired role={role} />
       </>
     );
   }
 
   const data = detail.data;
   const app = data?.application;
+  const applicantId = data?.history.find((entry) => entry.action === "SUBMITTED")?.actor_id ?? null;
   const entries = data ? [...data.history, ...(older?.entries ?? [])] : [];
   const historyCursor = older ? older.cursor : data?.nextHistoryCursor ?? null;
 
@@ -205,7 +210,7 @@ export function ApplicationDetail({ id }: { id: string }) {
 
   return (
     <>
-      <Link className="back-link" to={paths.myApplications}>← {t.back}</Link>
+      <Link className="back-link" to={back.to}>← {back.label}</Link>
       {detail.error && !app && <ErrorNotice error={detail.error} />}
       {app && (
         <>
@@ -231,7 +236,23 @@ export function ApplicationDetail({ id }: { id: string }) {
             {app.status === "ACTIVE" && <p className="state-note state-note-active">{t.activeNote}</p>}
           </section>
 
+          {role === "reviewer" && data && (
+            <ReviewerActions
+              app={app}
+              history={entries}
+              token={token}
+              reviewerId={active.id}
+              onChange={() => void detail.reload()}
+            />
+          )}
+
           <section className="panel facts">
+            {role === "reviewer" && (
+              <div className="fact">
+                <span className="fact-label">{lv.review.applicant}</span>
+                <span className="fact-value mono">{applicantId ?? lv.common.dash}</span>
+              </div>
+            )}
             <div className="fact">
               <span className="fact-label">{t.facts.canonical}</span>
               <span className="fact-value mono">{app.canonicalSenderId}</span>
@@ -274,7 +295,7 @@ export function ApplicationDetail({ id }: { id: string }) {
               )}
             </section>
 
-            {(app.status === "REJECTED" || app.appeal) && (
+            {((role === "applicant" && app.status === "REJECTED") || app.appeal) && (
               <section className="panel">
                 <header className="panel-header"><h2>{t.appeal.title}</h2></header>
                 <div className="panel-body">

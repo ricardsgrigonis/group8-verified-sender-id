@@ -10,6 +10,9 @@ export const paths = {
   myApplications: "/pieteicejs/pieteikumi",
   newApplication: "/pieteicejs/jauns",
   application: (id: string) => `/pieteicejs/pieteikumi/${id}`,
+  reviewerQueue: "/verificetajs/rinda",
+  reviewerRegistration: "/verificetajs/registracija",
+  reviewerApplication: (id: string) => `/verificetajs/pieteikumi/${id}`,
 } as const;
 
 const listeners = new Set<() => void>();

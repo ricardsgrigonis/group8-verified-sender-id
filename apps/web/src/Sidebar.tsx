@@ -29,8 +29,18 @@ const navigation: Group[] = [
   {
     heading: groups.reviewer,
     items: [
-      { label: items.queue, icon: icons.queue },
-      { label: items.registration, icon: icons.block },
+      {
+        label: items.queue,
+        icon: icons.queue,
+        to: paths.reviewerQueue,
+        match: (p) => p === paths.reviewerQueue || p.startsWith("/verificetajs/pieteikumi/"),
+      },
+      {
+        label: items.registration,
+        icon: icons.block,
+        to: paths.reviewerRegistration,
+        match: (p) => p === paths.reviewerRegistration,
+      },
     ],
   },
   {
