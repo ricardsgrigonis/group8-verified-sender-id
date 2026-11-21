@@ -2,7 +2,7 @@
 
 The M3 React interface gives applicants, verifiers and the simulated operators browser screens on top of the accepted M2 API. The interface text is Latvian. The code, API and documentation stay in English.
 
-**Status:** the overview, applicant, verifier and operator/SMS screens are running. [Roadmap](roadmap.md)
+**Status:** the overview, applicant, verifier and operator/SMS screens are running. For the demonstration sequence and its business meaning, see the [M3 acceptance and demonstration guide](m3-acceptance-and-business-guide.md). [Roadmap](roadmap.md)
 
 ## Screens
 
