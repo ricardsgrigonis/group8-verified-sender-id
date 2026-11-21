@@ -1,3 +1,4 @@
+import { PageHeader } from "./components.tsx";
 import { icons } from "./icons.tsx";
 import { lv } from "./i18n/lv.ts";
 import { useReadiness } from "./useReadiness.ts";
@@ -80,7 +81,11 @@ function SectionsTable() {
                 <td className="strong">{row.section}</td>
                 <td>{row.actor}</td>
                 <td className="muted">{row.actions}</td>
-                <td><span className="tag tag-planned">{t.planned}</span></td>
+                <td>
+                  {row.ready
+                    ? <span className="tag tag-ready">{t.available}</span>
+                    : <span className="tag tag-planned">{t.planned}</span>}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -128,10 +133,7 @@ function ParticipantsTable() {
 export function Overview() {
   return (
     <>
-      <div className="page-header">
-        <h1>{lv.overview.title}</h1>
-        <span className="page-meta">{lv.overview.subtitle}</span>
-      </div>
+      <PageHeader title={lv.overview.title} meta={lv.overview.subtitle} />
       <StatStrip />
       <div className="grid-2">
         <SectionsTable />

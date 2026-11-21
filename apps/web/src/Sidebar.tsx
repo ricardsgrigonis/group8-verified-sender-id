@@ -1,19 +1,29 @@
 import type { ReactNode } from "react";
 import { BrandMark, icons } from "./icons.tsx";
 import { lv } from "./i18n/lv.ts";
+import { Link, paths, usePath } from "./router.tsx";
+import { useSession } from "./session.tsx";
 
-type Item = { label: string; icon: ReactNode; active?: boolean };
+type Item = { label: string; icon: ReactNode; to?: string; match?: (path: string) => boolean };
 type Group = { heading: string; items: Item[] };
 
 const { groups, items } = lv.nav;
 
 const navigation: Group[] = [
-  { heading: groups.overview, items: [{ label: items.dashboard, icon: icons.dashboard, active: true }] },
+  {
+    heading: groups.overview,
+    items: [{ label: items.dashboard, icon: icons.dashboard, to: paths.overview, match: (p) => p === "/" }],
+  },
   {
     heading: groups.applicant,
     items: [
-      { label: items.myApplications, icon: icons.document },
-      { label: items.newApplication, icon: icons.plus },
+      {
+        label: items.myApplications,
+        icon: icons.document,
+        to: paths.myApplications,
+        match: (p) => p.startsWith(paths.myApplications),
+      },
+      { label: items.newApplication, icon: icons.plus, to: paths.newApplication, match: (p) => p === paths.newApplication },
     ],
   },
   {
@@ -32,7 +42,29 @@ const navigation: Group[] = [
   },
 ];
 
+function ActorBox() {
+  const { active } = useSession();
+  const path = usePath();
+  return (
+    <Link
+      to={paths.session}
+      className={`actor${path === paths.session ? " actor-current" : ""}`}
+      aria-current={path === paths.session ? "page" : undefined}
+    >
+      <span className={`actor-avatar${active ? ` actor-avatar-${active.role}` : ""}`}>{icons.user}</span>
+      <span className="actor-text">
+        <span className="actor-label">{lv.actor.label}</span>
+        <span className="actor-name mono">{active ? active.id : lv.actor.none}</span>
+        <span className="actor-hint">{active ? lv.actor.roles[active.role] : lv.actor.hint}</span>
+      </span>
+      <span className="actor-change" aria-hidden="true">›</span>
+      <span className="visually-hidden">{lv.actor.change}</span>
+    </Link>
+  );
+}
+
 export function Sidebar() {
+  const path = usePath();
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -49,35 +81,38 @@ export function Sidebar() {
           <div className="nav-group" key={group.heading}>
             <h2 className="nav-heading">{group.heading}</h2>
             <ul>
-              {group.items.map((item) => (
-                <li key={item.label}>
-                  {item.active ? (
-                    <a className="nav-item active" href="/" aria-current="page">
+              {group.items.map((item) => {
+                if (!item.to) {
+                  return (
+                    <li key={item.label}>
+                      <span className="nav-item disabled" aria-disabled="true">
+                        {item.icon}
+                        <span>{item.label}</span>
+                        <span className="nav-soon">{lv.nav.soon}</span>
+                      </span>
+                    </li>
+                  );
+                }
+                const current = item.match?.(path) ?? false;
+                return (
+                  <li key={item.label}>
+                    <Link
+                      className={`nav-item${current ? " active" : ""}`}
+                      to={item.to}
+                      aria-current={current ? "page" : undefined}
+                    >
                       {item.icon}
                       <span>{item.label}</span>
-                    </a>
-                  ) : (
-                    <span className="nav-item disabled" aria-disabled="true">
-                      {item.icon}
-                      <span>{item.label}</span>
-                      <span className="nav-soon">{lv.nav.soon}</span>
-                    </span>
-                  )}
-                </li>
-              ))}
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ))}
       </nav>
 
-      <div className="actor">
-        <span className="actor-avatar">{icons.user}</span>
-        <div className="actor-text">
-          <span className="actor-label">{lv.actor.label}</span>
-          <span className="actor-name">{lv.actor.none}</span>
-          <span className="actor-hint">{lv.actor.hint}</span>
-        </div>
-      </div>
+      <ActorBox />
     </aside>
   );
 }

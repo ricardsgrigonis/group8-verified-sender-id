@@ -5,6 +5,7 @@ import type { PoolClient } from "pg";
 import { SnapshotService } from "./snapshot.service.js";
 import { ApplicationChain } from "./application-chain.js";
 import { mockKyb, type Principal } from "./application-identity.js";
+import { encodeListCursor, type ListQuery } from "./application-list.js";
 import {
   appealRejection, assessSenderName, canonicalizeSenderId, decideApplication,
   recordMockKyb, recordTrustedChainRegistration, requireReviewText, requireUuid, submitApplication,
@@ -37,6 +38,26 @@ const loadApplication = `
   LEFT JOIN sender_application_appeals ap USING (application_id)
   WHERE a.application_id = $1
 `;
+// Newest first. Applicants are limited to their own submissions, matching lookup().
+const listApplications = `
+  SELECT a.application_id AS id, a.requested_sender_id, a.canonical_sender_id, a.status,
+    a.name_assessment, a.risk_codes, a.mock_kyb_status, a.applicant_principal_id,
+    a.chain_tx_hash, ap.outcome AS appeal_outcome,
+    to_char(a.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at,
+    to_char(a.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at
+  FROM sender_applications a
+  LEFT JOIN sender_application_appeals ap USING (application_id)
+  WHERE ($1::text IS NULL OR a.applicant_principal_id = $1)
+    AND ($2::text[] IS NULL OR a.status = ANY($2::text[]))
+    AND ($3::timestamptz IS NULL OR (a.created_at, a.application_id) < ($3::timestamptz, $4::uuid))
+  ORDER BY a.created_at DESC, a.application_id DESC
+  LIMIT $5
+`;
+type ListedRow = {
+  id: string; requested_sender_id: string; canonical_sender_id: string; status: string;
+  name_assessment: string; risk_codes: string[]; mock_kyb_status: string; applicant_principal_id: string;
+  chain_tx_hash: string | null; appeal_outcome: string | null; created_at: string; updated_at: string;
+};
 type Body = Record<string, unknown>;
 
 function applyRule<T>(errorType: typeof BadRequestException | typeof ConflictException, operation: () => T): T {
@@ -156,6 +177,38 @@ export class ApplicationService {
       const rows = history.rows.slice(0, pageSize);
       const nextHistoryCursor = history.rows.length > pageSize ? rows[pageSize - 1].sequence : null;
       return { application: record, history: rows, nextHistoryCursor };
+    });
+  }
+
+  async list(principal: Principal, query: ListQuery) {
+    return this.withTransaction(async (client) => {
+      const { rows } = await client.query<ListedRow>(listApplications, [
+        principal.role === "applicant" ? principal.id : null,
+        query.statuses,
+        query.before?.createdAt ?? null,
+        query.before?.id ?? null,
+        query.limit + 1,
+      ]);
+      const page = rows.slice(0, query.limit);
+      const last = page.at(-1);
+      return {
+        applications: page.map((row) => ({
+          id: row.id,
+          requestedSenderId: row.requested_sender_id,
+          canonicalSenderId: row.canonical_sender_id,
+          status: row.status,
+          nameAssessment: { result: row.name_assessment, reasons: row.risk_codes },
+          mockKybStatus: row.mock_kyb_status,
+          applicantId: row.applicant_principal_id,
+          appealOutcome: row.appeal_outcome,
+          chainTxHash: row.chain_tx_hash,
+          createdAt: row.created_at,
+          updatedAt: row.updated_at,
+        })),
+        nextCursor: rows.length > query.limit && last
+          ? encodeListCursor({ createdAt: last.created_at, id: last.id })
+          : null,
+      };
     });
   }
 
