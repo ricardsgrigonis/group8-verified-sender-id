@@ -80,10 +80,24 @@ assert.equal(duplicate.nameAssessment.result, "RESERVED");
 await verify(duplicate.id, reviewer, "fixture:demo-b");
 await approve(duplicate.id, reviewer, 409);
 
+// These fixed demo names can be registered permanently on a reused lab chain,
+// for example during a browser demonstration. The assessment then correctly
+// reports ALREADY_REGISTERED instead of the review flag. A fresh lab, such as
+// CI, still requires the review flag.
+function assertReviewFlag(application, flag) {
+  const { result, reasons } = application.nameAssessment;
+  if (result === "RESERVED") {
+    assert.deepEqual(reasons, ["ALREADY_REGISTERED"]);
+    console.log(`  note: ${application.canonicalSenderId} is already registered on this lab chain; ${flag} not re-checked`);
+    return;
+  }
+  assert.ok(reasons.includes(flag), `${application.canonicalSenderId}: expected ${flag}, got ${JSON.stringify(reasons)}`);
+}
+
 const lookalike = await submit("Swedbnk");
-assert.ok(lookalike.nameAssessment.reasons.includes("LOOKALIKE"));
-assert.ok((await submit("CSDD")).nameAssessment.reasons.includes("PROTECTED_NAME"));
-assert.ok((await submit("CSDD-LV")).nameAssessment.reasons.includes("BRAND_VARIANT"));
+assertReviewFlag(lookalike, "LOOKALIKE");
+assertReviewFlag(await submit("CSDD"), "PROTECTED_NAME");
+assertReviewFlag(await submit("CSDD-LV"), "BRAND_VARIANT");
 await verify(lookalike.id);
 await approve(lookalike.id, reviewer, 409);
 await reject(lookalike.id);
