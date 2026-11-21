@@ -1,10 +1,9 @@
 import { useMemo, useState } from "react";
 import { getSnapshot, OPERATORS, type OperatorId, type OperatorSnapshot, type PublicRegistration } from "../api.ts";
 import { ErrorNotice, Notice, PageHeader } from "../components.tsx";
-import { lv } from "../i18n/lv.ts";
+import { useT } from "../i18n/index.tsx";
 import { useApi } from "../useApi.ts";
 
-const t = lv.snapshots;
 const POLL_MS = 3_000;
 const MAX_ROWS = 100;
 
@@ -13,6 +12,8 @@ function useSnapshot(operator: OperatorId) {
 }
 
 function OperatorCard({ operator, snapshot }: { operator: OperatorId; snapshot: OperatorSnapshot | null }) {
+  const lv = useT();
+  const t = lv.snapshots;
   const state = !snapshot?.available ? "unavailable" : snapshot.fresh ? "fresh" : "stale";
   const label = state === "fresh" ? t.fresh : state === "stale" ? t.stale : t.unavailable;
   const age = snapshot?.ageSeconds ?? null;
@@ -56,6 +57,8 @@ function OperatorCard({ operator, snapshot }: { operator: OperatorId; snapshot: 
 type Row = { name: string; cells: Record<OperatorId, PublicRegistration | null>; differs: boolean };
 
 export function Snapshots() {
+  const lv = useT();
+  const t = lv.snapshots;
   const lmt = useSnapshot("LMT");
   const tele2 = useSnapshot("Tele2");
   const bite = useSnapshot("Bite");

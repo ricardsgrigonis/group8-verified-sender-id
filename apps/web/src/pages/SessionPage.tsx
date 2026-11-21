@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { Notice, PageHeader } from "../components.tsx";
-import { lv } from "../i18n/lv.ts";
+import { useT } from "../i18n/index.tsx";
 import {
   ACTORS, SMS_CREDENTIALS, useSession, type ActorInfo, type ConnectError, type SmsCredentialId, type SmsVerifyError,
 } from "../session.tsx";
 
 function ConnectForm({ actor }: { actor: ActorInfo }) {
+  const lv = useT();
   const { connect } = useSession();
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
@@ -46,6 +47,7 @@ function ConnectForm({ actor }: { actor: ActorInfo }) {
 }
 
 function SmsCredentialForm({ id }: { id: SmsCredentialId }) {
+  const lv = useT();
   const { saveSms } = useSession();
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
@@ -85,6 +87,7 @@ function SmsCredentialForm({ id }: { id: SmsCredentialId }) {
 }
 
 function SmsParticipants() {
+  const lv = useT();
   const { smsTokens, forgetSms } = useSession();
   const t = lv.smsParticipants;
   return (
@@ -138,6 +141,7 @@ function SmsParticipants() {
 }
 
 export function SessionPage() {
+  const lv = useT();
   const { tokens, active, use, forget } = useSession();
   const t = lv.session;
   return (

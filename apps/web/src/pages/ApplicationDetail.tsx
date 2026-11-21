@@ -5,7 +5,8 @@ import {
 import { ErrorNotice, Hex, Notice, PageHeader, RiskFlags, RoleRequired, StatusTag } from "../components.tsx";
 import { formatDateTime } from "../format.ts";
 import { icons } from "../icons.tsx";
-import { lv } from "../i18n/lv.ts";
+import { useT } from "../i18n/index.tsx";
+import type { Dictionary } from "../i18n/lv.ts";
 import { Link, paths, useNavigationState } from "../router.tsx";
 import { useSession, type Role } from "../session.tsx";
 import { useApi } from "../useApi.ts";
@@ -15,7 +16,7 @@ type StepState = "done" | "current" | "todo" | "failed" | "pending";
 type Step = { key: string; label: string; state: StepState; note?: string };
 
 /** Status timeline. APPROVED_PENDING_CHAIN and ACTIVE are deliberately distinct steps. */
-export function buildTimeline(app: ApplicationRecord): Step[] {
+export function buildTimeline(app: ApplicationRecord, lv: Dictionary): Step[] {
   const t = lv.detail.timeline;
   const s = app.status;
   const steps: Step[] = [
@@ -43,9 +44,10 @@ export function buildTimeline(app: ApplicationRecord): Step[] {
 }
 
 function Timeline({ app }: { app: ApplicationRecord }) {
+  const lv = useT();
   return (
     <ol className="timeline" aria-label={lv.detail.timeline.title}>
-      {buildTimeline(app).map((step) => (
+      {buildTimeline(app, lv).map((step) => (
         <li key={step.key} className={`step step-${step.state}`} aria-current={step.state === "current" || step.state === "pending" ? "step" : undefined}>
           <span className="step-dot" aria-hidden="true" />
           <span className="step-label">{step.label}</span>
@@ -56,7 +58,7 @@ function Timeline({ app }: { app: ApplicationRecord }) {
   );
 }
 
-function historyDetails(entry: HistoryEntry) {
+function historyDetails(entry: HistoryEntry, lv: Dictionary) {
   const d = entry.details ?? {};
   const record = entry.record;
   switch (entry.action) {
@@ -84,6 +86,7 @@ function historyDetails(entry: HistoryEntry) {
 }
 
 function History({ entries, cursor, onMore }: { entries: HistoryEntry[]; cursor: string | null; onMore: () => void }) {
+  const lv = useT();
   const t = lv.detail.history;
   return (
     <section className="panel">
@@ -109,7 +112,7 @@ function History({ entries, cursor, onMore }: { entries: HistoryEntry[]; cursor:
                   {(lv.application.actions as Record<string, string>)[entry.action] ?? entry.action}
                 </td>
                 <td className="mono">{entry.actor_id}</td>
-                <td>{historyDetails(entry)}</td>
+                <td>{historyDetails(entry, lv)}</td>
               </tr>
             ))}
           </tbody>
@@ -125,6 +128,7 @@ function History({ entries, cursor, onMore }: { entries: HistoryEntry[]; cursor:
 }
 
 function AppealForm({ id, token, onDone }: { id: string; token: string; onDone: () => void }) {
+  const lv = useT();
   const t = lv.detail.appeal;
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -167,6 +171,7 @@ function AppealForm({ id, token, onDone }: { id: string; token: string; onDone: 
 }
 
 export function ApplicationDetail({ id, role }: { id: string; role: Role }) {
+  const lv = useT();
   const { active } = useSession();
   const navState = useNavigationState<{ banner?: "submitted" | "appealed" }>();
   const [banner, setBanner] = useState(navState?.banner ?? null);

@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { apiRequest, type ApiError, type ApplicationRecord, type HistoryEntry } from "../api.ts";
 import { ErrorNotice, Hex } from "../components.tsx";
-import { lv } from "../i18n/lv.ts";
+import { useT } from "../i18n/index.tsx";
 
-const t = lv.review;
 const EVIDENCE = ["fixture:demo-a", "fixture:demo-b", "fixture:inactive"] as const;
 type Evidence = (typeof EVIDENCE)[number];
 const OPEN_FOR_DECISION = new Set(["SUBMITTED", "UNDER_REVIEW", "APPEALED"]);
@@ -21,6 +20,8 @@ function Check({ ok }: { ok: boolean }) {
 }
 
 function KybStep({ app, history, token, onChange }: Props) {
+  const lv = useT();
+  const t = lv.review;
   const [evidence, setEvidence] = useState<Evidence>("fixture:demo-a");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -72,6 +73,8 @@ function KybStep({ app, history, token, onChange }: Props) {
 }
 
 function DecisionStep({ app, token, reviewerId, onChange }: Props) {
+  const lv = useT();
+  const t = lv.review;
   const [decision, setDecision] = useState<"APPROVE" | "REJECT">("REJECT");
   const [reason, setReason] = useState("");
   const [rights, setRights] = useState(false);
@@ -182,6 +185,8 @@ type RegState =
   | { kind: "failed"; error: ApiError };
 
 function RegistrationStep({ app, token, onChange }: Props) {
+  const lv = useT();
+  const t = lv.review;
   const [state, setState] = useState<RegState>({ kind: "idle" });
   const r = t.registration;
 
@@ -232,6 +237,8 @@ function RegistrationStep({ app, token, onChange }: Props) {
 }
 
 export function ReviewerActions(props: Props) {
+  const lv = useT();
+  const t = lv.review;
   const { app } = props;
   let body;
   if (OPEN_FOR_DECISION.has(app.status)) {

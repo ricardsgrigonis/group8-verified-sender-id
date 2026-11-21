@@ -1,15 +1,16 @@
 import type { ReactNode } from "react";
 import { BrandMark, icons } from "./icons.tsx";
-import { lv } from "./i18n/lv.ts";
+import { useT } from "./i18n/index.tsx";
+import type { Dictionary } from "./i18n/lv.ts";
 import { Link, paths, usePath } from "./router.tsx";
 import { useSession } from "./session.tsx";
 
 type Item = { label: string; icon: ReactNode; to?: string; match?: (path: string) => boolean };
 type Group = { heading: string; items: Item[] };
 
-const { groups, items } = lv.nav;
-
-const navigation: Group[] = [
+function buildNavigation(lv: Dictionary): Group[] {
+  const { groups, items } = lv.nav;
+  return [
   {
     heading: groups.overview,
     items: [{ label: items.dashboard, icon: icons.dashboard, to: paths.overview, match: (p) => p === "/" }],
@@ -51,8 +52,10 @@ const navigation: Group[] = [
     ],
   },
 ];
+}
 
 function ActorBox() {
+  const lv = useT();
   const { active } = useSession();
   const path = usePath();
   return (
@@ -74,6 +77,7 @@ function ActorBox() {
 }
 
 export function Sidebar() {
+  const lv = useT();
   const path = usePath();
   return (
     <aside className="sidebar">
@@ -87,7 +91,7 @@ export function Sidebar() {
       </div>
 
       <nav className="nav" aria-label={lv.nav.label}>
-        {navigation.map((group) => (
+        {buildNavigation(lv).map((group) => (
           <div className="nav-group" key={group.heading}>
             <h2 className="nav-heading">{group.heading}</h2>
             <ul>

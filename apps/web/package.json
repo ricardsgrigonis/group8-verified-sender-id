@@ -11,7 +11,7 @@
     "dev": "vite",
     "typecheck": "tsc --project tsconfig.json",
     "build": "tsc --project tsconfig.json && vite build",
-    "test": "node --test server.test.mjs src/*.test.ts",
+    "test": "node --test server.test.mjs src/*.test.ts src/i18n/*.test.ts",
     "start": "node server.mjs"
   },
   "dependencies": {

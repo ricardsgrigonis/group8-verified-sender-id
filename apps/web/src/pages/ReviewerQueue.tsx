@@ -3,15 +3,16 @@ import { apiRequest, type ApiError, type ApplicationPage, type ApplicationSummar
 import { ErrorNotice, Hex, PageHeader, RiskFlags, RoleRequired, StatusTag } from "../components.tsx";
 import { formatDateTime } from "../format.ts";
 import { icons } from "../icons.tsx";
-import { lv } from "../i18n/lv.ts";
+import { useT } from "../i18n/index.tsx";
+import type { Dictionary } from "../i18n/lv.ts";
 import { Link, navigate, paths } from "../router.tsx";
 import { useSession } from "../session.tsx";
 import { useApi } from "../useApi.ts";
 
 type Tab = { key: string; label: string; statuses: string | null };
 
-const t = lv.queue;
-const MODES = {
+function modes(t: Dictionary["queue"]) {
+  return {
   queue: {
     title: t.title,
     subtitle: t.subtitle,
@@ -29,13 +30,17 @@ const MODES = {
       { key: "active", label: t.tabs.active, statuses: "ACTIVE" },
     ] as Tab[],
   },
-} as const;
+  };
+}
+type Mode = keyof ReturnType<typeof modes>;
 
 const PAGE_SIZE = 25;
 
-export function ReviewerQueue({ mode }: { mode: keyof typeof MODES }) {
+export function ReviewerQueue({ mode }: { mode: Mode }) {
+  const lv = useT();
+  const t = lv.queue;
   const { active } = useSession();
-  const config = MODES[mode];
+  const config = modes(t)[mode];
   const [tabKey, setTabKey] = useState(config.tabs[0]!.key);
   const [older, setOlder] = useState<{ items: ApplicationSummary[]; cursor: string | null } | null>(null);
   const [moreError, setMoreError] = useState<ApiError | null>(null);

@@ -1,6 +1,6 @@
 # M3 web interface: acceptance and demonstration
 
-M3 adds a Latvian browser interface to the accepted M2 lab. An organisation applies for a sender name, a verifier reviews and registers it on the blockchain, and the simulated operators LMT, Tele2 and Bite decide on SMS from their own local registry copies. This guide gives the setup, the automated check, and a browser walkthrough of the six demonstration actions, with what each one shows in business terms. Screens and technical details are in the [web interface guide](web-interface.md).
+M3 adds a browser interface to the accepted M2 lab, in Latvian with an English option. An organisation applies for a sender name, a verifier reviews and registers it on the blockchain, and the simulated operators LMT, Tele2 and Bite decide on SMS from their own local registry copies. This guide gives the setup, the automated check, and a browser walkthrough of the six demonstration actions, with what each one shows in business terms. Screens and technical details are in the [web interface guide](web-interface.md).
 
 All identities, companies, evidence and SMS traffic are synthetic. Nothing connects to real operators or registers.
 
@@ -33,7 +33,9 @@ The check registers new synthetic names permanently on the lab chain. On a lab w
 
 ## Prepare the browser
 
-Open **Darbojas kā** at the bottom of the sidebar (or `/loma`).
+The interface opens in Latvian. Use **LV | EN** in the top bar to switch the whole interface to English at any time; this guide uses the Latvian labels.
+
+Open **Darbojas kā** (English: **Acting as**) at the bottom of the sidebar (or `/loma`).
 
 - **Actors:** paste each token from `infra/besu/generated/m2/tokens.json` into its row: `applicant-a`, `applicant-b`, `reviewer-a`, `reviewer-b`. The interface checks that the token belongs to that role. **Izmantot** switches between connected actors.
 - **SMS participants:** paste `aggregatorA` first, then `aggregatorB`, `clientGood` and `clientOther` from `infra/besu/generated/api/secrets.json`. Each key is verified with a read-only SMS check at LMT, and a key in the wrong row is refused.
