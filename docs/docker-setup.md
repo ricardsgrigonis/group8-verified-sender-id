@@ -80,3 +80,5 @@ If another dependency is reported, review the package and its required script be
 ## Acceptance workflows
 
 The contract workflow runs the contract tests and deploys to Hardhat. The integrated workflow exercises real Besu, PostgreSQL, operator synchronization, SMS admission and NestJS. On `main` and milestone branches CI also runs the documented fresh-lab setup, repeats acceptance on the seeded M1 stack, and tests independent appeal review under PostgreSQL contention. [Contract checks](../.github/workflows/contracts.yml) · [Integrated checks](../.github/workflows/m1-sync.yml) · [M2 checks](../.github/workflows/m2-review.yml)
+
+The M3 workflow builds and tests the web interface, then starts a fresh lab with `scripts/m3-lab.sh` and runs the M2 acceptance and web smoke tests. [M3 checks](../.github/workflows/m3-web.yml) · [Web interface guide](web-interface.md)
