@@ -62,6 +62,8 @@ async function main() {
   }
   assert(served.some((text) => text.includes("API ir pieejams")),
     "Latvian interface text not found in the bundle");
+  assert(served.some((text) => text.includes("API is available")),
+    "English interface text not found in the bundle");
 
   const route = await get("/pieteikumi");
   assert(route.response.status === 200 && route.text.includes('lang="lv"'),
@@ -122,6 +124,7 @@ async function main() {
   assert(leaked.length === 0, `${leaked.length} lab token(s) found in browser-served files`);
 
   console.log("PASS: M3 Latvian web interface, security headers and same-origin API proxy.");
+  console.log("  Latvian and English interface text present in the bundle.");
   console.log(`  ${assetPaths.length} bundle file(s) served; NestJS ready via /api; anonymous reads refused (401).`);
   console.log(`  None of the ${secrets.length} synthetic lab tokens appear in browser-served files.`);
   console.log(`  LMT registry copy fresh at block ${snapshot.blockNumber} without client data; ${smsChecks} SMS checks through the proxy.`);

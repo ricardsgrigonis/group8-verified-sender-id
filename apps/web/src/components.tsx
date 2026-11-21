@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { ApiError, ApplicationStatus, NameAssessment, RiskCode } from "./api.ts";
 import { shortHex } from "./format.ts";
-import { lv } from "./i18n/lv.ts";
+import { useT } from "./i18n/index.tsx";
 import { Link, paths } from "./router.tsx";
 
 /** Status tag. Each status has its own colour AND marker so colour is not the only cue. */
@@ -15,6 +15,7 @@ const statusMarker: Record<ApplicationStatus, string> = {
 };
 
 export function StatusTag({ status }: { status: ApplicationStatus }) {
+  const lv = useT();
   return (
     <span className={`status-tag status-${status.toLowerCase()}`}>
       <span aria-hidden="true">{statusMarker[status]}</span>
@@ -24,6 +25,7 @@ export function StatusTag({ status }: { status: ApplicationStatus }) {
 }
 
 export function RiskFlags({ assessment, showHelp = false }: { assessment: NameAssessment; showHelp?: boolean }) {
+  const lv = useT();
   if (assessment.reasons.length === 0) {
     return <span className="risk-none">{lv.application.assessment.AVAILABLE}</span>;
   }
@@ -44,6 +46,7 @@ export function Hex({ value, keep }: { value: string; keep?: number }) {
 }
 
 export function ErrorNotice({ error }: { error: ApiError }) {
+  const lv = useT();
   return (
     <div className="notice notice-error" role="alert">
       <p>{lv.errors[error.code]}</p>
@@ -73,11 +76,12 @@ export function PageHeader({ title, meta, actions }: { title: string; meta?: str
 
 /** Shown when the active actor does not have the role a page needs. */
 export function RoleRequired({ role }: { role: "applicant" | "reviewer" }) {
+  const lv = useT();
   return (
     <section className="panel empty-state">
       <h2>{lv.session.required}</h2>
       <p className="muted">
-        {lv.session.requiredDetail} „{lv.actor.roles[role]}”.
+        {lv.session.requiredDetail(lv.actor.roles[role])}
       </p>
       <Link className="button button-primary" to={paths.session}>{lv.session.choose}</Link>
     </section>

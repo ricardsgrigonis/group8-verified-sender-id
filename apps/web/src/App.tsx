@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { CHAIN_ID, Overview } from "./Overview.tsx";
 import { Sidebar } from "./Sidebar.tsx";
-import { lv } from "./i18n/lv.ts";
+import { LANGUAGES, LanguageProvider, useLanguage, useT } from "./i18n/index.tsx";
+import type { Dictionary } from "./i18n/lv.ts";
 import { ApplicationDetail } from "./pages/ApplicationDetail.tsx";
 import { MyApplications } from "./pages/MyApplications.tsx";
 import { NewApplication } from "./pages/NewApplication.tsx";
@@ -15,7 +16,7 @@ import { SessionProvider } from "./session.tsx";
 const APPLICATION_PATH = /^\/pieteicejs\/pieteikumi\/([0-9a-f-]{36})$/i;
 const REVIEW_PATH = /^\/verificetajs\/pieteikumi\/([0-9a-f-]{36})$/i;
 
-function resolve(path: string): { crumbs: string[]; page: ReactNode } {
+function resolve(path: string, lv: Dictionary): { crumbs: string[]; page: ReactNode } {
   if (path === paths.session) return { crumbs: [lv.session.title], page: <SessionPage /> };
   if (path === paths.newApplication) {
     return { crumbs: [lv.nav.groups.applicant, lv.newApplication.title], page: <NewApplication /> };
@@ -53,9 +54,31 @@ function resolve(path: string): { crumbs: string[]; page: ReactNode } {
   return { crumbs: [lv.overview.title], page: <Overview /> };
 }
 
+/** LV | EN switch in the top bar. */
+function LanguageToggle() {
+  const { language, setLanguage, t } = useLanguage();
+  return (
+    <div className="language-toggle" role="group" aria-label={t.topbar.language}>
+      {LANGUAGES.map((option) => (
+        <button
+          key={option}
+          type="button"
+          lang={option}
+          className={`language-option${option === language ? " language-active" : ""}`}
+          aria-pressed={option === language}
+          onClick={() => setLanguage(option)}
+        >
+          {option.toUpperCase()}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Shell() {
+  const lv = useT();
   const path = usePath();
-  const { crumbs, page } = resolve(path);
+  const { crumbs, page } = resolve(path, lv);
   return (
     <div className="shell">
       <Sidebar />
@@ -73,7 +96,7 @@ function Shell() {
           <div className="chips">
             <span className="chip mono">{lv.topbar.chain} {CHAIN_ID}</span>
             <span className="chip">{lv.topbar.consensus}</span>
-            <span className="chip chip-warn">{lv.topbar.synthetic}</span>
+            <LanguageToggle />
           </div>
         </header>
         <main className="content">
@@ -90,8 +113,10 @@ function Shell() {
 
 export function App() {
   return (
-    <SessionProvider>
-      <Shell />
-    </SessionProvider>
+    <LanguageProvider>
+      <SessionProvider>
+        <Shell />
+      </SessionProvider>
+    </LanguageProvider>
   );
 }

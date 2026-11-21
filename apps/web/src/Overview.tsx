@@ -1,27 +1,26 @@
 import { PageHeader } from "./components.tsx";
 import { icons } from "./icons.tsx";
-import { lv } from "./i18n/lv.ts";
+import { formatTime } from "./format.ts";
+import { useT } from "./i18n/index.tsx";
+import type { Dictionary } from "./i18n/lv.ts";
 import { useReadiness } from "./useReadiness.ts";
 
 /** Lab configuration (see compose.api.yaml BESU_EXPECTED_CHAIN_ID). */
 export const CHAIN_ID = 13378;
 
-const timeFormat = new Intl.DateTimeFormat("lv-LV", {
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-});
-
-const statusText = {
-  checking: { long: lv.status.checking, short: lv.status.checking, detail: "" },
-  ready: { long: lv.status.ready, short: lv.status.readyShort, detail: "" },
-  unavailable: { long: lv.status.unavailable, short: lv.status.unavailableShort, detail: lv.status.unavailableDetail },
-  unreachable: { long: lv.status.unreachable, short: lv.status.unreachableShort, detail: lv.status.unreachableDetail },
-} as const;
+function statusText(lv: Dictionary) {
+  return {
+    checking: { long: lv.status.checking, short: lv.status.checking, detail: "" },
+    ready: { long: lv.status.ready, short: lv.status.readyShort, detail: "" },
+    unavailable: { long: lv.status.unavailable, short: lv.status.unavailableShort, detail: lv.status.unavailableDetail },
+    unreachable: { long: lv.status.unreachable, short: lv.status.unreachableShort, detail: lv.status.unreachableDetail },
+  } as const;
+}
 
 function StatStrip() {
+  const lv = useT();
   const { readiness, latencyMs, checkedAt, refresh } = useReadiness();
-  const text = statusText[readiness];
+  const text = statusText(lv)[readiness];
   const s = lv.overview.stats;
   return (
     <section className="panel stats" aria-label={s.api}>
@@ -37,7 +36,7 @@ function StatStrip() {
         <span className="stat-label">{s.latency}</span>
       </div>
       <div className="stat">
-        <span className="stat-value mono">{checkedAt ? timeFormat.format(checkedAt) : "—"}</span>
+        <span className="stat-value mono">{checkedAt ? formatTime(checkedAt) : "—"}</span>
         <span className="stat-label">{s.checkedAt}</span>
       </div>
       <div className="stat">
@@ -58,6 +57,7 @@ function StatStrip() {
 }
 
 function SectionsTable() {
+  const lv = useT();
   const t = lv.overview.sections;
   return (
     <section className="panel">
@@ -96,6 +96,7 @@ function SectionsTable() {
 }
 
 function ParticipantsTable() {
+  const lv = useT();
   const t = lv.overview.participants;
   return (
     <section className="panel">
@@ -131,6 +132,7 @@ function ParticipantsTable() {
 }
 
 export function Overview() {
+  const lv = useT();
   return (
     <>
       <PageHeader title={lv.overview.title} meta={lv.overview.subtitle} />

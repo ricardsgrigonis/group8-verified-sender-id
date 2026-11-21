@@ -4,12 +4,11 @@ import {
 } from "../api.ts";
 import { Notice, PageHeader } from "../components.tsx";
 import { formatTime } from "../format.ts";
-import { lv } from "../i18n/lv.ts";
+import { useT } from "../i18n/index.tsx";
 import { Link, paths } from "../router.tsx";
 import { useSession, type SmsCredentialId } from "../session.tsx";
 import { useApi } from "../useApi.ts";
 
-const t = lv.sms;
 type Outcome = { operator: OperatorId; decision: SmsDecision | null; error: ApiError | null };
 type LogEntry = {
   at: Date;
@@ -23,6 +22,8 @@ const AGGREGATORS: SmsCredentialId[] = ["aggregatorA", "aggregatorB"];
 const CLIENTS: SmsCredentialId[] = ["clientGood", "clientOther"];
 
 function DecisionCard({ outcome }: { outcome: Outcome }) {
+  const lv = useT();
+  const t = lv.sms;
   const { operator, decision, error } = outcome;
   if (!decision) {
     return (
@@ -57,6 +58,8 @@ function CredentialSelect({ id, label, options, value, onChange }: {
   value: SmsCredentialId | null;
   onChange: (value: SmsCredentialId | null) => void;
 }) {
+  const lv = useT();
+  const t = lv.sms;
   const { smsTokens } = useSession();
   return (
     <div className="field">
@@ -79,6 +82,8 @@ function CredentialSelect({ id, label, options, value, onChange }: {
 }
 
 export function SmsCheck() {
+  const lv = useT();
+  const t = lv.sms;
   const { smsTokens } = useSession();
   const [sender, setSender] = useState("");
   const [aggregator, setAggregator] = useState<SmsCredentialId | null>("aggregatorA");

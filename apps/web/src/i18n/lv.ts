@@ -1,6 +1,6 @@
 /**
- * Latvian interface text. Keep every user-visible string here so that an
- * English dictionary with the same shape can be added later.
+ * Latvian interface text (the default language). Every user-visible string
+ * lives here; en.ts must provide the same keys (enforced by the Dictionary type).
  */
 export const lv = {
   app: {
@@ -61,13 +61,13 @@ export const lv = {
       UNAVAILABLE: "API pašlaik nav pieejams. Mēģiniet vēlreiz.",
     },
     required: "Šai sadaļai nepieciešama loma",
-    requiredDetail: "Lai turpinātu, izvēlieties dalībnieku ar lomu",
+    requiredDetail: (role: string) => `Lai turpinātu, izvēlieties dalībnieku ar lomu „${role}”.`,
     choose: "Izvēlēties lomu",
   },
   topbar: {
     chain: "Ķēde",
     consensus: "QBFT · 4 validatori",
-    synthetic: "Sintētiski dati",
+    language: "Valoda",
   },
   overview: {
     title: "Pārskats",
@@ -456,6 +456,6 @@ export const lv = {
   footer: {
     group: "Latvijas Universitāte · Blokķēdes biznesā · 8. grupa",
   },
-} as const;
+};
 
 export type Dictionary = typeof lv;

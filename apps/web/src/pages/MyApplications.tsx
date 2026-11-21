@@ -6,7 +6,7 @@ import {
 import { ErrorNotice, PageHeader, RiskFlags, RoleRequired, StatusTag } from "../components.tsx";
 import { formatDateTime } from "../format.ts";
 import { icons } from "../icons.tsx";
-import { lv } from "../i18n/lv.ts";
+import { useT } from "../i18n/index.tsx";
 import { Link, navigate, paths } from "../router.tsx";
 import { useSession } from "../session.tsx";
 import { useApi } from "../useApi.ts";
@@ -14,6 +14,7 @@ import { useApi } from "../useApi.ts";
 const PAGE_SIZE = 25;
 
 export function MyApplications() {
+  const lv = useT();
   const { active } = useSession();
   const [status, setStatus] = useState<ApplicationStatus | "">("");
   const [older, setOlder] = useState<{ items: ApplicationSummary[]; cursor: string | null } | null>(null);

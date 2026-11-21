@@ -1,6 +1,6 @@
 # M3 web interface
 
-The M3 React interface gives applicants, verifiers and the simulated operators browser screens on top of the accepted M2 API. The interface text is Latvian. The code, API and documentation stay in English.
+The M3 React interface gives applicants, verifiers and the simulated operators browser screens on top of the accepted M2 API. The interface is in Latvian by default, with English available from the **LV | EN** switch in the top bar. The code, API and documentation stay in English.
 
 **Status:** the overview, applicant, verifier and operator/SMS screens are running. For the demonstration sequence and its business meaning, see the [M3 acceptance and demonstration guide](m3-acceptance-and-business-guide.md). [Roadmap](roadmap.md)
 
@@ -107,7 +107,9 @@ The demo bearer tokens identify individual synthetic actors. They are never part
 
 ## Language
 
-All interface text lives in [src/i18n/lv.ts](../apps/web/src/i18n/lv.ts). Components import text from there instead of embedding strings, so an English dictionary with the same shape can be added later without touching the screens. Dates and times use the `lv-LV` locale.
+Latvian is the default. The **LV | EN** switch in the top bar changes every screen at once, without a reload, and keeps the connected actors and keys. The choice is a display preference and is remembered in the browser's local storage; credentials are not.
+
+All interface text lives in two dictionaries: [lv.ts](../apps/web/src/i18n/lv.ts) and [en.ts](../apps/web/src/i18n/en.ts). Components read the active one through `useT()` from [i18n/index.tsx](../apps/web/src/i18n/index.tsx) instead of embedding strings. `en.ts` is typed as the Latvian dictionary's shape, so a missing or extra key fails the build, and [dictionaries.test.ts](../apps/web/src/i18n/dictionaries.test.ts) also checks the keys and that no text is empty. Dates and times follow the language (`lv-LV` or `en-GB`). To change a text, edit both dictionaries. The product name "Trusted Sender Names" is not translated.
 
 ## Develop the interface
 

@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { apiRequest, type ApiError, type ApplicationRecord } from "../api.ts";
 import { ErrorNotice, PageHeader, RoleRequired } from "../components.tsx";
-import { lv } from "../i18n/lv.ts";
+import { useT } from "../i18n/index.tsx";
 import { navigate, paths } from "../router.tsx";
 import { canonicalSenderId, checkSenderId, isValidSenderId } from "../senderId.ts";
 import { useSession } from "../session.tsx";
 
 export function NewApplication() {
+  const lv = useT();
   const { active } = useSession();
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
