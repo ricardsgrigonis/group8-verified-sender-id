@@ -8,10 +8,11 @@
     "node": ">=26.13.0 <27"
   },
   "scripts": {
-    "build": "node -e \"require('node:fs').copyFileSync('../../packages/application-review/src/workflow.mts', 'src/application-workflow.ts')\" && tsc --project tsconfig.json",
+    "build": "tsc --project tsconfig.json",
     "start": "node --experimental-strip-types dist/main.js"
   },
   "dependencies": {
+    "@trusted-sender/application-review": "link:../../packages/application-review",
     "@nestjs/common": "12.4.0",
     "@nestjs/core": "12.4.0",
     "@nestjs/platform-express": "12.4.0",

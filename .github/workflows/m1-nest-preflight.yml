@@ -12,6 +12,7 @@ on:
       - 'packages/sms-gateway-core/src/gateway.d.mts'
       - 'packages/sms-policy/src/evaluate.mts'
       - 'packages/registry-abi/src/**'
+      - 'packages/application-review/**'
       - '.github/workflows/m1-nest-preflight.yml'
   workflow_dispatch:
 

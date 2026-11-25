@@ -12,7 +12,7 @@ The accepted M0/M1 baseline provides the SenderRegistry contract, four Besu QBFT
 | Persist the application, review, appeal and audit entry in one transaction. Coordinate registration and retries | [Application service](../integrations/nest-api/src/application.service.ts) · [Application schema](../infra/postgres/migrations/003_applications.sql) · [Registration and audit schema](../infra/postgres/migrations/004_registration_audit.sql) |
 | Check reservations, sign as the lab verifier, validate the receipt and registry event | [Chain adapter](../integrations/nest-api/src/application-chain.ts) · [SenderRegistry contract](../packages/contracts/contracts/SenderRegistry.sol) |
 
-Edit the workflow rules in `packages/application-review/src/workflow.mts`. The Nest build copies that source into its TypeScript project. The generated copy is ignored by Git.
+Edit the workflow rules in `packages/application-review/src/workflow.mts`. The Nest API depends on that package (`@trusted-sender/application-review`, linked from its own `package.json`) and imports the rules by package name. Nothing is copied at build time.
 
 ## Decisions and state
 

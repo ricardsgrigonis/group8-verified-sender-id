@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { ConflictException, HttpException, Injectable, OnModuleDestroy, ServiceUnavailableException } from "@nestjs/common";
 import { Contract, getAddress, Interface, JsonRpcProvider, Wallet, Transaction, keccak256, toUtf8Bytes, FetchRequest } from "ethers";
-import type { ApplicationRecord } from "./application-workflow.js";
+import type { ApplicationRecord } from "@trusted-sender/application-review";
 import { SENDER_REGISTRY_ABI } from "../../../packages/registry-abi/src/sender-registry.mjs";
 
 const abi = new Interface(SENDER_REGISTRY_ABI);

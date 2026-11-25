@@ -9,7 +9,7 @@ import {
   appealRejection, assessSenderName, canonicalizeSenderId, decideApplication,
   recordMockKyb, recordTrustedChainRegistration, requireReviewText, requireUuid, submitApplication,
   type ApplicationRecord,
-} from "./application-workflow.js";
+} from "@trusted-sender/application-review";
 
 type Stored = {
   record: ApplicationRecord;

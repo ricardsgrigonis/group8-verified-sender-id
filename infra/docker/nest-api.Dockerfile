@@ -10,6 +10,7 @@ COPY --chown=node:node integrations/nest-api/package.json \
   integrations/nest-api/pnpm-workspace.yaml \
   integrations/nest-api/pnpm-lock.yaml \
   integrations/nest-api/tsconfig.json ./integrations/nest-api/
+COPY --chown=node:node packages/application-review/package.json ./packages/application-review/
 COPY --chown=node:node packages/application-review/src/workflow.mts ./packages/application-review/src/
 COPY --chown=node:node integrations/nest-api/src ./integrations/nest-api/src
 COPY --chown=node:node packages/sms-gateway-core/src/gateway.mjs \
