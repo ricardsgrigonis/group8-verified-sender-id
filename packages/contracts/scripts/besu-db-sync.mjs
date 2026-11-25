@@ -11,8 +11,8 @@
  */
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
 import { Interface, JsonRpcProvider, keccak256, toUtf8Bytes } from "ethers";
+import { SENDER_REGISTRY_ABI } from "../../registry-abi/src/sender-registry.mjs";
 import {
   applyRegistryScan, emptyOperatorState,
 } from "../../sms-policy/src/snapshot.mts";
@@ -27,7 +27,6 @@ const OPERATOR = process.env.OPERATOR_ID;
 const RPC = process.env.BESU_RPC_URL ?? "http://besu-lmt:8545";
 const CHAIN = Number(process.env.BESU_EXPECTED_CHAIN_ID ?? "13378");
 const DEPLOYMENT = process.env.BESU_DEPLOYMENT_FILE ?? "/deployment/deployment.json";
-const ARTIFACT = resolve("packages/contracts/artifacts/contracts/SenderRegistry.sol/SenderRegistry.json");
 const BATCH_BLOCKS = Number(process.env.SYNC_BATCH_SIZE ?? "500");
 const INTERVAL_MS = Number(process.env.SYNC_POLL_MS ?? "3000");
 const ONCE = process.env.SYNC_ONCE === "1";
@@ -187,17 +186,14 @@ async function scanOne(provider, iface, registryAddress, state, targetBlock = nu
 
 async function main() {
   configCheck();
-  const [deployment, artifact] = await Promise.all([
-    readFile(DEPLOYMENT, "utf8").then(JSON.parse),
-    readFile(ARTIFACT, "utf8").then(JSON.parse),
-  ]);
+  const deployment = JSON.parse(await readFile(DEPLOYMENT, "utf8"));
   check(deployment.chainId === CHAIN && ADDR.test(deployment.contractAddress),
     "Deployment record is invalid or for a different chain");
   const provider = new JsonRpcProvider(RPC);
   check(Number((await provider.getNetwork()).chainId) === CHAIN, "Wrong Besu chain");
   check(await provider.getCode(deployment.contractAddress) !== "0x",
     "Deployed SenderRegistry bytecode not found");
-  const iface = new Interface(artifact.abi);
+  const iface = new Interface(SENDER_REGISTRY_ABI);
   const registryAddress = deployment.contractAddress.toLowerCase();
 
   console.log(`[${OPERATOR}] starting Besu → PostgreSQL sync: chain ${CHAIN}, contract ${registryAddress}`);

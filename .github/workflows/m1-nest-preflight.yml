@@ -11,6 +11,7 @@ on:
       - 'packages/sms-gateway-core/src/gateway.mjs'
       - 'packages/sms-gateway-core/src/gateway.d.mts'
       - 'packages/sms-policy/src/evaluate.mts'
+      - 'packages/registry-abi/src/**'
       - '.github/workflows/m1-nest-preflight.yml'
   workflow_dispatch:
 
@@ -47,6 +48,7 @@ jobs:
               test -s integrations/nest-api/dist/main.js
               test -s packages/sms-gateway-core/src/gateway.mjs
               test -s packages/sms-policy/src/evaluate.mts
+              test -s packages/registry-abi/src/sender-registry.mjs
               node --check integrations/nest-api/dist/main.js
               node --check packages/sms-gateway-core/src/gateway.mjs
               echo "PASS: isolated NestJS candidate compiled using frozen dependencies."

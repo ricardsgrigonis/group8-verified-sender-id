@@ -14,6 +14,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { SENDER_REGISTRY_ABI } from "../../packages/registry-abi/src/sender-registry.mjs";
 import { Contract, JsonRpcProvider, Wallet } from "./chain-ethers.mjs";
 import { runPsql } from "./postgres.mjs";
 
@@ -23,7 +24,6 @@ const API = process.env.SMS_API_URL ?? "http://sms-api:3000";
 const DIR = process.env.SMS_FIXTURE_DIR ?? "/fixture/api";
 const DEPLOYMENT_FILE = process.env.BESU_DEPLOYMENT_FILE ?? "/deployment/deployment.json";
 const SIGNER_FILE = process.env.BESU_VERIFIER_KEY_FILE ?? "/roles/verifier.key";
-const ABI_FILE = resolve("packages/contracts/artifacts/contracts/SenderRegistry.sol/SenderRegistry.json");
 const TEST_FILE = resolve(DIR, "revocation-test.json");
 const MAX_AGE = Number(process.env.MAX_SNAPSHOT_AGE_SECONDS ?? 60);
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -50,9 +50,8 @@ function safeSql(text) {
 }
 
 async function makeContract() {
-  const [record, artifact, key] = await Promise.all([
+  const [record, key] = await Promise.all([
     readFile(DEPLOYMENT_FILE, "utf8").then(JSON.parse),
-    readFile(ABI_FILE, "utf8").then(JSON.parse),
     readFile(SIGNER_FILE, "utf8").then((data) => data.trim()),
   ]);
   const provider = new JsonRpcProvider(RPC);
@@ -61,7 +60,7 @@ async function makeContract() {
   assert.notEqual(await provider.getCode(record.contractAddress), "0x");
   const verifier = new Wallet(key.startsWith("0x") ? key : "0x" + key, provider);
   assert.equal(verifier.address.toLowerCase(), record.verifierAddress.toLowerCase());
-  return new Contract(record.contractAddress, artifact.abi, verifier);
+  return new Contract(record.contractAddress, SENDER_REGISTRY_ABI, verifier);
 }
 
 async function requestDecision(operator, name, secrets) {

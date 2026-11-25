@@ -1,5 +1,6 @@
-# M1 Besu -> PostgreSQL worker. Reuses the verified Solidity ABI artifact,
-# ethers and SMS reducer bundled in the locally built contract-tools image.
+# M1 Besu -> PostgreSQL worker. Reuses ethers and the SMS reducer bundled in
+# the locally built contract-tools image. The worker takes the contract
+# interface from packages/registry-abi, not from the compiled artifact.
 FROM trusted-sender-contracts:dev
 
 USER root

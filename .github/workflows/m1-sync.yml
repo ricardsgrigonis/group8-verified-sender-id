@@ -21,6 +21,7 @@ jobs:
         run: |
           node --check packages/contracts/scripts/besu-db-sync.mjs
           node --check packages/contracts/scripts/besu-db-sync-smoke.mjs
+          node --check packages/registry-abi/src/sender-registry.mjs
           node --check packages/sms-gateway-core/src/gateway.mjs
           node --check apps/sms-gateway/postgres.mjs
           node --check apps/sms-gateway/server.mjs

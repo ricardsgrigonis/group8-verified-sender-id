@@ -9,6 +9,7 @@
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { SENDER_REGISTRY_ABI } from "../../packages/registry-abi/src/sender-registry.mjs";
 import { Contract, JsonRpcProvider, Wallet, keccak256, toUtf8Bytes } from "./chain-ethers.mjs";
 import { runPsql } from "./postgres.mjs";
 import { prepareSmsFixture } from "./seed-state.mjs";
@@ -18,7 +19,6 @@ const CHAIN = BigInt(process.env.BESU_EXPECTED_CHAIN_ID ?? "13378");
 const DEPLOYMENT = process.env.BESU_DEPLOYMENT_FILE ?? "/deployment/deployment.json";
 const VERIFIER_KEY = process.env.BESU_VERIFIER_KEY_FILE ?? "/roles/verifier.key";
 const FIXTURE_DIR = process.env.SMS_FIXTURE_DIR ?? "/fixture/api";
-const ARTIFACT = resolve("packages/contracts/artifacts/contracts/SenderRegistry.sol/SenderRegistry.json");
 const token = () => randomBytes(32).toString("base64url");
 const sha256 = (secret) => createHash("sha256").update(secret).digest("hex");
 
@@ -34,9 +34,8 @@ function trustedSql(value) {
 }
 
 async function main() {
-  const [deployment, artifact, key] = await Promise.all([
+  const [deployment, key] = await Promise.all([
     readFile(DEPLOYMENT, "utf8").then(JSON.parse),
-    readFile(ARTIFACT, "utf8").then(JSON.parse),
     readFile(VERIFIER_KEY, "utf8").then((x) => x.trim()),
   ]);
   const provider = new JsonRpcProvider(RPC);
@@ -60,7 +59,7 @@ async function main() {
   const clientGood = randomUUID();
   const clientOther = randomUUID();
   const validUntil = Math.floor(Date.now() / 1000) + 7 * 86400;
-  const contract = new Contract(deployment.contractAddress, artifact.abi, verifier);
+  const contract = new Contract(deployment.contractAddress, SENDER_REGISTRY_ABI, verifier);
   const zeroGas = { type: 0, gasPrice: 0n, gasLimit: 500_000n };
 
   const reg = await contract.registerSender(senderId, organisationId, validUntil, zeroGas);

@@ -32,7 +32,7 @@ warning. The Compose commands below include all relevant overlay files at once.
 ## Build the two worker images
 
 First rebuild the existing contract-tools image, since the synchronizer imports
-`ethers`, the compiled Solidity ABI and the tested SMS snapshot reducer from it:
+`ethers` and the tested SMS snapshot reducer from it. It no longer reads the compiled Solidity ABI: the contract interface comes from `packages/registry-abi`:
 
 ```bash
 docker compose build hardhat-node

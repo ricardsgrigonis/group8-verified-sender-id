@@ -2,14 +2,9 @@ import { readFileSync } from "node:fs";
 import { ConflictException, HttpException, Injectable, OnModuleDestroy, ServiceUnavailableException } from "@nestjs/common";
 import { Contract, getAddress, Interface, JsonRpcProvider, Wallet, Transaction, keccak256, toUtf8Bytes, FetchRequest } from "ethers";
 import type { ApplicationRecord } from "./application-workflow.js";
+import { SENDER_REGISTRY_ABI } from "../../../packages/registry-abi/src/sender-registry.mjs";
 
-const abi = new Interface([
-  "function getRegistration(string) view returns (tuple(string canonicalSenderId, bytes32 organisationId, uint64 validUntil, uint8 status))",
-  "function registerSender(string,bytes32,uint64)",
-  "function hasRole(bytes32,address) view returns (bool)",
-  "error SenderIdNotRegistered(bytes32)",
-  "event SenderRegistered(bytes32 indexed senderIdKey,bytes32 indexed organisationId,string canonicalSenderId,uint64 validUntil,address indexed verifier)",
-]);
+const abi = new Interface(SENDER_REGISTRY_ABI);
 const chainId = 13378n;
 
 type RegistrationReceipt =
