@@ -1,5 +1,6 @@
-# PostgreSQL with an Evolve migration step. Stands on its own:
+# PostgreSQL with an Evolve migration step.
 #
+#   docker compose -f compose.setup.yaml up            # once: generates the passwords
 #   docker compose -f compose.evolve.yaml up --build
 #
 # Order of work:
@@ -9,23 +10,29 @@
 #                  infra/postgres/migrations that its changelog table does not
 #                  list yet, then exits. Nothing is applied twice.
 #
-# A service that needs the finished schema should wait for the migration:
+# Passwords are Compose secrets: one file each under
+# infra/besu/generated/secrets/, written by compose.setup.yaml and mounted at
+# /run/secrets/<name>. Nothing here reads a password from the environment, so
+# this file needs no env file. Each service gets only the secrets it uses.
+#
+# A service that needs the finished schema should wait for the migration and
+# log in as the application user (APP_DB_USER below), not as the owner:
 #   depends_on:
 #     db-migrate:
 #       condition: service_completed_successfully
-# and connect as the application user (APP_DB_USER below), not as the owner.
+#   secrets: [db_app_password]
 #
 # This file replaces compose.postgres.yaml; do not pass both. It uses its own
 # volume, so it never touches a database created by the existing lab scripts.
-# Reset with: docker compose -f compose.evolve.yaml down --volumes
-#
-# Passwords default to "test" for local development only.
+# The passwords are applied when that volume is first created, so reset both
+# together: docker compose -f compose.evolve.yaml down --volumes, then remove
+# infra/besu/generated/secrets/.
 
 x-database: &database
   APP_DB_NAME: trusted_sender
   APP_DB_SCHEMA: trusted_sender
   APP_DB_OWNER: trusted_sender_owner
-  APP_DB_OWNER_PASSWORD: ${APP_DB_OWNER_PASSWORD:-test}
+  APP_DB_OWNER_PASSWORD_FILE: /run/secrets/db_owner_password
 
 services:
   postgres:
@@ -35,12 +42,16 @@ services:
       <<: *database
       # Superuser, used only by the one-time init script.
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:-test}
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_superuser_password
       POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
       APP_DB_USER: trusted_sender_app
-      APP_DB_USER_PASSWORD: ${APP_DB_USER_PASSWORD:-test}
+      APP_DB_USER_PASSWORD_FILE: /run/secrets/db_app_password
       APP_DB_TABLESPACE: trusted_sender_data
       APP_DB_TABLESPACE_DIR: /var/lib/postgresql/tablespaces/trusted_sender_data
+    secrets:
+      - db_superuser_password
+      - db_owner_password
+      - db_app_password
     ports:
       - "127.0.0.1:${POSTGRES_HOST_PORT:-15432}:5432"
     volumes:
@@ -57,6 +68,9 @@ services:
 
   db-migrate:
     image: trusted-sender-evolve:dev
+    # Evolve ships its Linux CLI for x86-64 only. On ARM hosts (Apple silicon)
+    # this makes Docker run the image under emulation instead of failing.
+    platform: linux/amd64
     build:
       context: ./infra/docker
       dockerfile: evolve.Dockerfile
@@ -68,8 +82,18 @@ services:
       <<: *database
       DB_HOST: postgres
       DB_PORT: "5432"
+    secrets:
+      - db_owner_password
     volumes:
       - ./infra/postgres/migrations:/migrations:ro
+
+secrets:
+  db_superuser_password:
+    file: ./infra/besu/generated/secrets/db_superuser_password
+  db_owner_password:
+    file: ./infra/besu/generated/secrets/db_owner_password
+  db_app_password:
+    file: ./infra/besu/generated/secrets/db_app_password
 
 volumes:
   postgres18-evolve-data:

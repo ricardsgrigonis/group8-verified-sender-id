@@ -5,8 +5,9 @@
 -- Tables and functions are NOT created here: Evolve applies the versioned
 -- files in infra/postgres/migrations afterwards, connected as the owner role.
 --
--- Names and passwords come from the container environment (see the
--- x-database block in compose.evolve.yaml), so each value is defined once.
+-- Names come from the container environment (see compose.evolve.yaml), so each
+-- value is defined once. Passwords come from secret files: the environment
+-- only says where each file is mounted.
 \set ON_ERROR_STOP on
 
 \getenv db_name APP_DB_NAME
@@ -14,9 +15,18 @@
 \getenv tablespace_name APP_DB_TABLESPACE
 \getenv tablespace_dir APP_DB_TABLESPACE_DIR
 \getenv owner_role APP_DB_OWNER
-\getenv owner_password APP_DB_OWNER_PASSWORD
 \getenv app_role APP_DB_USER
-\getenv app_password APP_DB_USER_PASSWORD
+-- psql replaces the backquoted command with its output, minus a trailing
+-- newline. The shell, not psql, expands the *_FILE variables.
+\set owner_password `cat "$APP_DB_OWNER_PASSWORD_FILE"`
+\set app_password `cat "$APP_DB_USER_PASSWORD_FILE"`
+
+-- An empty password would create roles that can never log in.
+SELECT :'owner_password' <> '' AND :'app_password' <> '' AS passwords_present \gset
+\if :passwords_present
+\else
+  DO $$ BEGIN RAISE EXCEPTION 'A database password file is missing or empty. Run compose.setup.yaml first.'; END $$;
+\endif
 
 -- 1. Roles ------------------------------------------------------------------
 -- Owner: owns the database, schema and every migrated object. Used by Evolve.

@@ -51,9 +51,15 @@ if [ "$count" -eq 0 ]; then
 fi
 echo "Staged $count migration file(s) from $source_dir"
 
+# The owner password arrives as a mounted secret file, never as a variable.
+password_file="${APP_DB_OWNER_PASSWORD_FILE:?set APP_DB_OWNER_PASSWORD_FILE to the mounted secret file}"
+[ -r "$password_file" ] || { echo "Cannot read the owner password file $password_file" >&2; exit 1; }
+owner_password="$(cat "$password_file")"
+[ -n "$owner_password" ] || { echo "The owner password file $password_file is empty" >&2; exit 1; }
+
 # Connection values must not contain ';' (the connection-string separator).
 exec evolve "${EVOLVE_COMMAND:-migrate}" postgresql \
-  --connection-string "Server=${DB_HOST};Port=${DB_PORT:-5432};Database=${APP_DB_NAME};User Id=${APP_DB_OWNER};Password=${APP_DB_OWNER_PASSWORD};" \
+  --connection-string "Server=${DB_HOST};Port=${DB_PORT:-5432};Database=${APP_DB_NAME};User Id=${APP_DB_OWNER};Password=${owner_password};" \
   --location "$staged_dir" \
   --schema "$APP_DB_SCHEMA" \
   --metadata-table-schema "${EVOLVE_METADATA_SCHEMA:-evolve}" \
