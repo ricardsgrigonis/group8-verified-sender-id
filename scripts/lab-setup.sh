@@ -71,7 +71,9 @@ secrets() {
   # users (postgres, evolve, node), so the files are readable by all of them.
   # The folder is what keeps them private on the host.
   chmod 444 "$dir"/db_*_password
-  chmod 700 "$dir"
+  # 700 suits a host folder. A Docker volume mounted whole into containers
+  # that run as other users needs 755, set through LAB_SECRETS_DIR_MODE.
+  chmod "${LAB_SECRETS_DIR_MODE:-700}" "$dir"
   hand_over "$dir"
 }
 
@@ -126,7 +128,9 @@ write_lab_env() {
     public_key="${public_key:2}"
   fi
   [[ "$public_key" =~ ^[a-fA-F0-9]{128}$ ]] || fail "Unexpected key.pub format; cannot build the bootnode address."
-  enode="enode://${public_key}@172.29.188.11:30303"
+  # The LMT validator's fixed address on the chain network. A second lab on the
+  # same machine needs its own subnet, hence the override.
+  enode="enode://${public_key}@${LAB_BOOTNODE_ADDRESS:-172.29.188.11}:30303"
 
   if [[ -e "$env_file" ]]; then
     grep -qxF "BESU_BOOTNODE_ENODE=$enode" "$env_file" ||

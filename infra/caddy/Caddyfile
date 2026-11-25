@@ -1,0 +1,54 @@
+# Routes for the sandbox proxy (compose.sandbox.yaml).
+# Everything is served from one address; a path prefix selects the service
+# and is removed before the request is passed on.
+#
+# To publish another service, add a handle_path block here and put that
+# service on the "edge" network in compose.sandbox.yaml.
+
+{
+	# No admin endpoint and no certificates: plain HTTP on localhost only.
+	admin off
+	auto_https off
+}
+
+:80 {
+	header X-Content-Type-Options nosniff
+
+	handle /healthz {
+		respond "ok" 200
+	}
+
+	# /api/applications -> NestJS /applications
+	handle_path /api/* {
+		reverse_proxy api:3000
+	}
+
+	# /gateway/v1/operators/LMT/sms-check -> Node gateway /v1/operators/LMT/sms-check
+	handle_path /gateway/* {
+		reverse_proxy sms-gateway:3000
+	}
+
+	handle / {
+		header Content-Type "text/plain; charset=utf-8"
+		respond <<TEXT
+			Trusted Sender Names sandbox
+
+			/api/healthz                              NestJS API is running
+			/api/readyz                               NestJS API can reach PostgreSQL
+			/api/applications                         application review (needs a review token)
+			/api/v1/operators/{LMT|Tele2|Bite}/sms-check      SMS check, NestJS adapter (POST)
+			/gateway/healthz                          Node SMS gateway is running
+			/gateway/v1/operators/{LMT|Tele2|Bite}/sms-check  SMS check, Node adapter (POST)
+			/healthz                                  this proxy
+
+			PostgreSQL, the Besu validators and the sync workers are not published.
+
+			Tokens:
+			  docker compose -f compose.sandbox.yaml --profile tools run --rm tokens
+			TEXT 200
+	}
+
+	handle {
+		respond "Not found" 404
+	}
+}
