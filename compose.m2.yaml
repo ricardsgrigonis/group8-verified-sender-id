@@ -35,7 +35,7 @@ services:
       PGHOST: postgres
       PGUSER: ${POSTGRES_USER:?run scripts/db-init.sh}
       PGDATABASE: ${POSTGRES_DB:?run scripts/db-init.sh}
-      PGPASSWORD: ${POSTGRES_PASSWORD:?run scripts/db-init.sh}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-}
     volumes:
       - <<: *required-file
         source: ./infra/postgres/migrations/003_applications.sql

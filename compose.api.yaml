@@ -24,7 +24,8 @@ services:
       PGPORT: "5432"
       PGUSER: ${POSTGRES_USER:?run scripts/db-init.sh}
       PGDATABASE: ${POSTGRES_DB:?run scripts/db-init.sh}
-      PGPASSWORD: ${POSTGRES_PASSWORD:?run scripts/db-init.sh}
+      # Empty when compose.evolve-services.yaml supplies PGPASSWORD_FILE instead.
+      PGPASSWORD: ${POSTGRES_PASSWORD:-}
     volumes:
       - ./infra/besu/generated/deployment.json:/deployment/deployment.json:ro
       - ./infra/besu/generated/roles/verifier.key:/roles/verifier.key:ro
@@ -49,7 +50,7 @@ services:
       PGPORT: "5432"
       PGUSER: ${POSTGRES_USER:?run scripts/db-init.sh}
       PGDATABASE: ${POSTGRES_DB:?run scripts/db-init.sh}
-      PGPASSWORD: ${POSTGRES_PASSWORD:?run scripts/db-init.sh}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-}
     volumes:
       - ./infra/besu/generated/api/credentials.json:/fixture/credentials.json:ro
     ports:
@@ -88,7 +89,7 @@ services:
       PGPORT: "5432"
       PGUSER: ${POSTGRES_USER:?run scripts/db-init.sh}
       PGDATABASE: ${POSTGRES_DB:?run scripts/db-init.sh}
-      PGPASSWORD: ${POSTGRES_PASSWORD:?run scripts/db-init.sh}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-}
     volumes:
       - ./infra/besu/generated/deployment.json:/deployment/deployment.json:ro
       - ./infra/besu/generated/roles/verifier.key:/roles/verifier.key:ro

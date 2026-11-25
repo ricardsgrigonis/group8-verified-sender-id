@@ -18,9 +18,12 @@
 # Afterwards:
 #   - compose.evolve.yaml mounts the password files as Compose secrets and
 #     needs no env file at all.
-#   - the chain and the older overlays take the generated env file:
+#   - the chain and the service overlays take the generated env file, which
+#     holds no password:
 #       docker compose --env-file infra/besu/generated/lab.env \
 #         -f compose.yaml -f compose.besu.yaml --profile besu up -d
+#   - compose.evolve-services.yaml shows the full command that runs the sync
+#     workers, the SMS gateway and the API on that database.
 #
 # Full reset: remove infra/besu/generated/ together with the Besu and
 # PostgreSQL volumes. Keys, passwords and stored data only make sense as a set.

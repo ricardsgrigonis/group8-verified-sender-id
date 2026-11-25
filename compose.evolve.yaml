@@ -23,7 +23,8 @@
 #   secrets: [db_app_password]
 #   environment:
 #     PGPASSWORD_FILE: /run/secrets/db_app_password
-# The API, the sync worker and the SMS gateway all read PGPASSWORD_FILE.
+# compose.evolve-services.yaml does exactly this for the sync workers, the SMS
+# gateway and the NestJS API.
 #
 # This file replaces compose.postgres.yaml; do not pass both. It uses its own
 # volume, so it never touches a database created by the existing lab scripts.
