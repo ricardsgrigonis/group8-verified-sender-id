@@ -180,7 +180,7 @@ PASS: real local DB-backed SMS ALLOW/BLOCK and independent aggregator/client cre
 For offline policy/credential tests (no Docker, network or database needed):
 
 ```bash
-node --experimental-strip-types --test apps/sms-gateway/*.test.mjs
+node --experimental-strip-types --test packages/sms-gateway-core/test/*.test.mjs apps/sms-gateway/*.test.mjs
 ```
 
 The offline suite covers both the framework-independent policy bridge and

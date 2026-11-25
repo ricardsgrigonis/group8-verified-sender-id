@@ -5,7 +5,7 @@
  */
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
-import { validateCredentialConfig } from "./gateway.mjs";
+import { validateCredentialConfig } from "../../packages/sms-gateway-core/src/gateway.mjs";
 import { createSmsHttpHandler } from "./http.mjs";
 import { loadOperatorSnapshot } from "./postgres.mjs";
 

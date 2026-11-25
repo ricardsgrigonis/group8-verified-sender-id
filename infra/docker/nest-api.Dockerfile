@@ -12,8 +12,8 @@ COPY --chown=node:node integrations/nest-api/package.json \
   integrations/nest-api/tsconfig.json ./integrations/nest-api/
 COPY --chown=node:node packages/application-review/src/workflow.mts ./packages/application-review/src/
 COPY --chown=node:node integrations/nest-api/src ./integrations/nest-api/src
-COPY --chown=node:node apps/sms-gateway/gateway.mjs \
-  apps/sms-gateway/gateway.d.mts ./apps/sms-gateway/
+COPY --chown=node:node packages/sms-gateway-core/src/gateway.mjs \
+  packages/sms-gateway-core/src/gateway.d.mts ./packages/sms-gateway-core/src/
 COPY --chown=node:node packages/sms-policy/src/evaluate.mts \
   ./packages/sms-policy/src/evaluate.mts
 

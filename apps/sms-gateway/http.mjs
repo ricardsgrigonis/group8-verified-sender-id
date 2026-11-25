@@ -1,9 +1,10 @@
 /**
  * Framework-neutral request handler for the M1 academic SMS gateway.
- * All principal trust checks and policy decisions remain in gateway.mjs.
+ * All principal trust checks and policy decisions remain in the shared
+ * packages/sms-gateway-core, which the NestJS adapter uses as well.
  * Inject a trusted snapshot loader for isolated HTTP tests and NestJS reuse.
  */
-import { decideSms } from "./gateway.mjs";
+import { decideSms } from "../../packages/sms-gateway-core/src/gateway.mjs";
 
 function jsonReply(res, code, value) {
   res.writeHead(code, {

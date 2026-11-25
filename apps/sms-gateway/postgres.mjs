@@ -7,7 +7,7 @@
  * A pooled driver should replace process-per-request SQL for production.
  */
 import { spawn } from "node:child_process";
-import { OPERATOR_IDS } from "./gateway.mjs";
+import { OPERATOR_IDS } from "../../packages/sms-gateway-core/src/gateway.mjs";
 
 const SNAPSHOT_SQL = (operator) => `
   SELECT jsonb_build_object(

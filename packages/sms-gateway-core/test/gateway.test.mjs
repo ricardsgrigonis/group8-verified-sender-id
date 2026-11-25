@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
   decideSms, identifyPrincipal, validateCredentialConfig, bearerToken,
-} from "./gateway.mjs";
+} from "../src/gateway.mjs";
 
 const now = 1_800_000_000;
 const aggregatorA = "0x" + "1".repeat(64);

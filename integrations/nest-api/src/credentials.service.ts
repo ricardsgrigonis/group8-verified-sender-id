@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import {
   validateCredentialConfig,
   type TrustedCredentials,
-} from "../../../apps/sms-gateway/gateway.mjs";
+} from "../../../packages/sms-gateway-core/src/gateway.mjs";
 
 /**
  * Digest-only academic tokens are read at startup; raw secrets are NEVER

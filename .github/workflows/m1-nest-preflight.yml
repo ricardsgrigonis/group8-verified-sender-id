@@ -8,8 +8,8 @@ on:
     paths:
       - 'integrations/nest-api/**'
       - 'infra/docker/nest-*.Dockerfile'
-      - 'apps/sms-gateway/gateway.mjs'
-      - 'apps/sms-gateway/gateway.d.mts'
+      - 'packages/sms-gateway-core/src/gateway.mjs'
+      - 'packages/sms-gateway-core/src/gateway.d.mts'
       - 'packages/sms-policy/src/evaluate.mts'
       - '.github/workflows/m1-nest-preflight.yml'
   workflow_dispatch:
@@ -45,9 +45,9 @@ jobs:
           docker run --rm --network none --entrypoint /bin/sh \
             trusted-sender-nest:dev -ec '
               test -s integrations/nest-api/dist/main.js
-              test -s apps/sms-gateway/gateway.mjs
+              test -s packages/sms-gateway-core/src/gateway.mjs
               test -s packages/sms-policy/src/evaluate.mts
               node --check integrations/nest-api/dist/main.js
-              node --check apps/sms-gateway/gateway.mjs
+              node --check packages/sms-gateway-core/src/gateway.mjs
               echo "PASS: isolated NestJS candidate compiled using frozen dependencies."
             '
