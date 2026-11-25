@@ -1,0 +1,16 @@
+{
+  "name": "@trusted-sender/sms-gateway",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.18.0",
+  "engines": {
+    "node": ">=26.13.0 <27"
+  },
+  "scripts": {
+    "start": "node --experimental-strip-types server.mjs"
+  },
+  "dependencies": {
+    "ethers": "6.17.0"
+  }
+}

@@ -10,7 +10,7 @@ import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { SENDER_REGISTRY_ABI } from "../../packages/registry-abi/src/sender-registry.mjs";
-import { Contract, JsonRpcProvider, Wallet, keccak256, toUtf8Bytes } from "./chain-ethers.mjs";
+import { Contract, JsonRpcProvider, Wallet, keccak256, toUtf8Bytes } from "ethers";
 import { runPsql } from "./postgres.mjs";
 import { prepareSmsFixture } from "./seed-state.mjs";
 

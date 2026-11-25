@@ -15,7 +15,7 @@ import { randomBytes } from "node:crypto";
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { SENDER_REGISTRY_ABI } from "../../packages/registry-abi/src/sender-registry.mjs";
-import { Contract, JsonRpcProvider, Wallet } from "./chain-ethers.mjs";
+import { Contract, JsonRpcProvider, Wallet } from "ethers";
 import { runPsql } from "./postgres.mjs";
 
 const stage = process.argv[2];

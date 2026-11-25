@@ -7,15 +7,16 @@
  * - PostgreSQL applies events, snapshot rows and cursor in ONE transaction.
  * - Restart resumes from the last committed block and rejects divergent history.
  *
- * The trusted dev container carries the psql CLI but no new npm dependency.
+ * Its only npm dependency is ethers, declared in this folder's package.json.
+ * The container also carries the psql CLI, used to reach PostgreSQL.
  */
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { Interface, JsonRpcProvider, keccak256, toUtf8Bytes } from "ethers";
-import { SENDER_REGISTRY_ABI } from "../../registry-abi/src/sender-registry.mjs";
+import { SENDER_REGISTRY_ABI } from "../../packages/registry-abi/src/sender-registry.mjs";
 import {
   applyRegistryScan, emptyOperatorState,
-} from "../../sms-policy/src/snapshot.mts";
+} from "../../packages/sms-policy/src/snapshot.mts";
 
 const OPERATORS = new Set(["LMT", "Tele2", "Bite"]);
 const EVENT_NAMES = new Set([

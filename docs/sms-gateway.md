@@ -63,25 +63,24 @@ docker buildx build --load -f infra/docker/sync.Dockerfile \
 
 ### Verify the Besu fixture's ethers dependency before seeding
 
-pnpm keeps packages' dependencies isolated. The academic chain-writing fixture
-tools (`seed-fixture.mjs` and `revocation-smoke.mjs`) now import ethers
-through `apps/sms-gateway/chain-ethers.mjs`, which resolves the **existing**
-dependency installed under `packages/contracts`. No new npm package or
-lockfile update is needed. The **contracts Dockerfile fails its build** if
-the fixture import no longer resolves.
+The academic chain-writing fixture tools (`seed-fixture.mjs` and
+`revocation-smoke.mjs`) import `ethers` directly. `apps/sms-gateway` declares
+it in its own `package.json` with its own frozen `pnpm-lock.yaml`, isolated
+from the root workspace like `integrations/nest-api`. The HTTP server itself
+still has no npm dependency. The **sync Dockerfile fails its build** if the
+import does not resolve.
 
-After rebuilding **both** Docker images, verify this without touching the
-database or blockchain:
+`trusted-sender-sync:dev` no longer builds on the contract-tools image, so the
+two images can be rebuilt in either order. To verify the dependency without
+touching the database or blockchain:
 
 ```bash
-docker run --rm --network none trusted-sender-sync:dev \
-  node --input-type=module -e 'import("./apps/sms-gateway/chain-ethers.mjs").then(m => { if (!m.version.startsWith("6.")) throw new Error("Unexpected ethers version"); console.log("PASS: fixture ethers resolves from contracts workspace"); })'
+docker run --rm --network none --workdir /workspace/apps/sms-gateway trusted-sender-sync:dev \
+  node --input-type=module -e 'import("ethers").then(m => { if (!m.version.startsWith("6.")) throw new Error("Unexpected ethers version"); console.log("PASS: ethers resolves from this service"); })'
 ```
 
-If an older local image reports `ERR_MODULE_NOT_FOUND: Cannot find package
-'ethers' imported from apps/sms-gateway/seed-fixture.mjs`, the image was built
-before this fix. `git pull --ff-only`, rebuild
-`trusted-sender-contracts:dev` **first**, then rebuild
+If a local image reports `ERR_MODULE_NOT_FOUND: Cannot find package 'ethers'`,
+it was built from an older checkout. `git pull --ff-only`, rebuild
 `trusted-sender-sync:dev`, and rerun the import check. The import error
 occurs before any registration transaction is submitted, so it cannot
 partially register a sender; keep the already prepared API fixture directory.

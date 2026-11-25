@@ -94,4 +94,4 @@ services:
     environment:
       <<: *sync-environment
       OPERATOR_ID: LMT
-    command: ["node", "--experimental-strip-types", "packages/contracts/scripts/besu-db-sync-smoke.mjs"]
+    command: ["node", "--experimental-strip-types", "apps/registry-sync/besu-db-sync-smoke.mjs"]

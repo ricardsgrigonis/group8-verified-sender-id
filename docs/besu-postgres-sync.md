@@ -31,14 +31,13 @@ warning. The Compose commands below include all relevant overlay files at once.
 
 ## Build the two worker images
 
-First rebuild the existing contract-tools image, since the synchronizer imports
-`ethers` and the tested SMS snapshot reducer from it. It no longer reads the compiled Solidity ABI: the contract interface comes from `packages/registry-abi`:
+The contract-tools image deploys the registry and runs the contract checks:
 
 ```bash
 docker compose build hardhat-node
 ```
 
-Then build the new worker image:
+The worker image is independent of it and can be built before or after:
 
 ```bash
 docker buildx build --load \
@@ -46,10 +45,14 @@ docker buildx build --load \
   -t trusted-sender-sync:dev .
 ```
 
-The worker image adds Debian's `psql` client to the trusted Node tools image.
-No new npm package or lockfile change is needed. It uses `psql` to transmit
-hex-encoded JSON payloads to a SQL function, avoiding SQL interpolation of
-untrusted event values. The package manager does not run at worker startup.
+The synchronizer lives in `apps/registry-sync` with its own `package.json`
+and frozen `pnpm-lock.yaml`; `ethers` is its only npm dependency. The image
+starts from the pinned Node image, adds Debian's `psql` client and copies in
+the shared SMS snapshot reducer and the contract interface from
+`packages/registry-abi`. It does not read the compiled Solidity artifact. It
+uses `psql` to transmit hex-encoded JSON payloads to a SQL function, avoiding
+SQL interpolation of untrusted event values. The package manager does not run
+at worker startup.
 
 ## Apply migration 002 to the EXISTING PostgreSQL volume
 
