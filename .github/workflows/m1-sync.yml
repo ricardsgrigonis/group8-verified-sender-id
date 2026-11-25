@@ -22,6 +22,7 @@ jobs:
           node --check apps/registry-sync/besu-db-sync.mjs
           node --check apps/registry-sync/besu-db-sync-smoke.mjs
           node --check packages/registry-abi/src/sender-registry.mjs
+          node --check packages/postgres-password/src/postgres-password.mjs
           node --check packages/sms-gateway-core/src/gateway.mjs
           node --check apps/sms-gateway/postgres.mjs
           node --check apps/sms-gateway/server.mjs
@@ -101,7 +102,7 @@ jobs:
       - name: Test gateway credentials and policy without external services
         run: |
           docker run --rm --network none trusted-sender-contracts:dev \
-            node --experimental-strip-types --test packages/sms-gateway-core/test/*.test.mjs apps/sms-gateway/*.test.mjs
+            node --experimental-strip-types --test packages/sms-gateway-core/test/*.test.mjs packages/postgres-password/test/*.test.mjs apps/sms-gateway/*.test.mjs
       - name: Prepare isolated API fixture directory without validator mounts
         run: bash scripts/api-fixture-init.sh
       - name: Seed active real Besu Sender ID and off-chain client accounts

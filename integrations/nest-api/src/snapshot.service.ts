@@ -2,6 +2,7 @@ import { Injectable, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import pg from "pg";
 const { Pool } = pg;
 import { SNAPSHOT_QUERY } from "./snapshot-query.js";
+import { postgresPassword } from "../../../packages/postgres-password/src/postgres-password.mjs";
 
 type Snapshot = {
   operatorId: string;
@@ -37,7 +38,8 @@ export class SnapshotService implements OnModuleInit, OnModuleDestroy {
       port,
       user: requiredEnv("PGUSER"),
       database: requiredEnv("PGDATABASE"),
-      password: requiredEnv("PGPASSWORD"),
+      // From PGPASSWORD_FILE (a mounted secret) or PGPASSWORD.
+      password: postgresPassword(),
       max: 8,
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 3_000,

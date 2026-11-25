@@ -13,6 +13,7 @@
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { Interface, JsonRpcProvider, keccak256, toUtf8Bytes } from "ethers";
+import { postgresPassword } from "../../packages/postgres-password/src/postgres-password.mjs";
 import { SENDER_REGISTRY_ABI } from "../../packages/registry-abi/src/sender-registry.mjs";
 import {
   applyRegistryScan, emptyOperatorState,
@@ -37,6 +38,8 @@ function check(condition, message) {
 }
 const sleep = (ms) => new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
 
+let databasePassword;
+
 function configCheck() {
   check(OPERATORS.has(OPERATOR), "OPERATOR_ID must be LMT, Tele2 or Bite");
   check(Number.isSafeInteger(CHAIN) && CHAIN > 0, "Invalid expected chain ID");
@@ -44,9 +47,11 @@ function configCheck() {
     "SYNC_BATCH_SIZE must be from 1 to 2000");
   check(Number.isSafeInteger(INTERVAL_MS) && INTERVAL_MS >= 1000,
     "SYNC_POLL_MS must be >= 1000");
-  for (const key of ["PGHOST", "PGUSER", "PGDATABASE", "PGPASSWORD"]) {
+  for (const key of ["PGHOST", "PGUSER", "PGDATABASE"]) {
     check(process.env[key], `Missing PostgreSQL configuration: ${key}`);
   }
+  // From PGPASSWORD_FILE (a mounted secret) or PGPASSWORD; fails here if neither.
+  databasePassword = postgresPassword();
 }
 
 function hex32(value, label) {
@@ -91,7 +96,7 @@ function sqlJson(value) {
 async function psql(query) {
   return await new Promise((resolveResult, reject) => {
     const child = spawn("psql", ["-X", "-A", "-t", "-q", "-v", "ON_ERROR_STOP=1"], {
-      env: { ...process.env, PGCONNECT_TIMEOUT: "5" },
+      env: { ...process.env, PGPASSWORD: databasePassword, PGCONNECT_TIMEOUT: "5" },
       stdio: ["pipe", "pipe", "pipe"],
     });
     let stdout = "";

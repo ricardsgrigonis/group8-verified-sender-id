@@ -19,6 +19,8 @@ COPY --chown=node:node packages/sms-policy/src/evaluate.mts \
   ./packages/sms-policy/src/evaluate.mts
 COPY --chown=node:node packages/registry-abi/src/sender-registry.mjs \
   packages/registry-abi/src/sender-registry.d.mts ./packages/registry-abi/src/
+COPY --chown=node:node packages/postgres-password/src/postgres-password.mjs \
+  packages/postgres-password/src/postgres-password.d.mts ./packages/postgres-password/src/
 
 RUN chown node:node /workspace
 USER node

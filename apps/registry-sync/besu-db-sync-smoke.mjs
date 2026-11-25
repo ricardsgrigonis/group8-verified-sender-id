@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { JsonRpcProvider } from "ethers";
+import { postgresPassword } from "../../packages/postgres-password/src/postgres-password.mjs";
 
 const RPC = process.env.BESU_RPC_URL ?? "http://besu-lmt:8545";
 const DEPLOYMENT = process.env.BESU_DEPLOYMENT_FILE ?? "/deployment/deployment.json";
@@ -16,7 +17,8 @@ const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, mil
 async function query(sql) {
   return await new Promise((resolve, reject) => {
     const child = spawn("psql", ["-X", "-A", "-t", "-q", "-v", "ON_ERROR_STOP=1"], {
-      env: { ...process.env, PGCONNECT_TIMEOUT: "5" },
+      // From PGPASSWORD_FILE (a mounted secret) or PGPASSWORD.
+      env: { ...process.env, PGPASSWORD: postgresPassword(), PGCONNECT_TIMEOUT: "5" },
       stdio: ["pipe", "pipe", "pipe"],
     });
     let output = "";

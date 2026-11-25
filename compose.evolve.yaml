@@ -21,6 +21,9 @@
 #     db-migrate:
 #       condition: service_completed_successfully
 #   secrets: [db_app_password]
+#   environment:
+#     PGPASSWORD_FILE: /run/secrets/db_app_password
+# The API, the sync worker and the SMS gateway all read PGPASSWORD_FILE.
 #
 # This file replaces compose.postgres.yaml; do not pass both. It uses its own
 # volume, so it never touches a database created by the existing lab scripts.

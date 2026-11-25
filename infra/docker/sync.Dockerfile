@@ -33,6 +33,7 @@ RUN pnpm --dir apps/registry-sync install --frozen-lockfile \
 COPY --chown=node:node packages/sms-policy/src ./packages/sms-policy/src
 COPY --chown=node:node packages/registry-abi/src ./packages/registry-abi/src
 COPY --chown=node:node packages/sms-gateway-core/src ./packages/sms-gateway-core/src
+COPY --chown=node:node packages/postgres-password/src ./packages/postgres-password/src
 COPY --chown=node:node apps/registry-sync ./apps/registry-sync
 COPY --chown=node:node apps/sms-gateway ./apps/sms-gateway
 
