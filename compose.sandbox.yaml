@@ -41,6 +41,9 @@
 # This file is self-contained and separate from the other compose.*.yaml files
 # and the lab scripts; they keep working as before. It keeps all state in its
 # own Docker volumes and its own chain subnet, so it can sit next to them.
+# A second sandbox (the Playwright tests' tsr-e2e project) needs its own
+# project name, port and chain subnet: -p tsr-e2e with SANDBOX_HTTP_PORT and
+# SANDBOX_CHAIN_PREFIX (default 172.29.189, the first three address bytes).
 # Port 80 is used unless SANDBOX_HTTP_PORT says otherwise. On Windows port 80
 # is often taken already; then start with SANDBOX_HTTP_PORT=8080 (or any free
 # port) and open http://localhost:8080/ instead.
@@ -178,7 +181,7 @@ services:
     # logging prints a stack trace about it. "localhost" always resolves.
     hostname: localhost
     environment:
-      LAB_BOOTNODE_ADDRESS: 172.29.189.11
+      LAB_BOOTNODE_ADDRESS: ${SANDBOX_CHAIN_PREFIX:-172.29.189}.11
     entrypoint:
       - /bin/bash
       - -ec
@@ -326,13 +329,13 @@ services:
     command:
       - --config-file=/chain/besu.toml
       - --node-private-key-file=/chain/validators/lmt/key
-      - --p2p-host=172.29.189.11
+      - --p2p-host=${SANDBOX_CHAIN_PREFIX:-172.29.189}.11
     volumes:
       - chain:/chain:ro
       - besu-lmt-data:/var/lib/besu
     networks:
       chain:
-        ipv4_address: 172.29.189.11
+        ipv4_address: ${SANDBOX_CHAIN_PREFIX:-172.29.189}.11
 
   besu-tele2:
     <<: *besu-follower
@@ -342,13 +345,13 @@ services:
     command:
       - --config-file=/chain/besu.toml
       - --node-private-key-file=/chain/validators/tele2/key
-      - --p2p-host=172.29.189.12
+      - --p2p-host=${SANDBOX_CHAIN_PREFIX:-172.29.189}.12
     volumes:
       - chain:/chain:ro
       - besu-tele2-data:/var/lib/besu
     networks:
       chain:
-        ipv4_address: 172.29.189.12
+        ipv4_address: ${SANDBOX_CHAIN_PREFIX:-172.29.189}.12
 
   besu-bite:
     <<: *besu-follower
@@ -358,13 +361,13 @@ services:
     command:
       - --config-file=/chain/besu.toml
       - --node-private-key-file=/chain/validators/bite/key
-      - --p2p-host=172.29.189.13
+      - --p2p-host=${SANDBOX_CHAIN_PREFIX:-172.29.189}.13
     volumes:
       - chain:/chain:ro
       - besu-bite-data:/var/lib/besu
     networks:
       chain:
-        ipv4_address: 172.29.189.13
+        ipv4_address: ${SANDBOX_CHAIN_PREFIX:-172.29.189}.13
 
   besu-verifier:
     <<: *besu-follower
@@ -374,13 +377,13 @@ services:
     command:
       - --config-file=/chain/besu.toml
       - --node-private-key-file=/chain/validators/verifier/key
-      - --p2p-host=172.29.189.14
+      - --p2p-host=${SANDBOX_CHAIN_PREFIX:-172.29.189}.14
     volumes:
       - chain:/chain:ro
       - besu-verifier-data:/var/lib/besu
     networks:
       chain:
-        ipv4_address: 172.29.189.14
+        ipv4_address: ${SANDBOX_CHAIN_PREFIX:-172.29.189}.14
 
   # A port that answers is not a chain that accepts transactions. About a
   # minute after start the validators finish connecting to each other, and the
@@ -718,7 +721,7 @@ networks:
   chain:
     ipam:
       config:
-        - subnet: 172.29.189.0/24
+        - subnet: ${SANDBOX_CHAIN_PREFIX:-172.29.189}.0/24
   # PostgreSQL and the services that use it.
   backend:
   # The proxy, the web server and the HTTP services behind them; nothing else

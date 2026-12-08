@@ -1,0 +1,4 @@
+# Isolated from the root workspace, like apps/web and integrations/nest-api,
+# so the browser test tooling never changes the root lockfile.
+packages:
+  - "."
