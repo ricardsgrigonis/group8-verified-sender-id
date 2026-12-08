@@ -2,10 +2,12 @@
 #
 #   docker compose -f compose.sandbox.yaml up -d --wait
 #
-# Then open http://localhost/ for the list of paths. Nothing else is published:
+# Then open http://localhost/ for the web interface. Nothing else is published:
 #
-#   http://localhost/api/...       NestJS API (application review and SMS checks)
+#   http://localhost/              web interface (React, LV/EN)
+#   http://localhost/api/...       NestJS API, through the web server
 #   http://localhost/gateway/...   Node SMS gateway
+#   http://localhost/sandbox       list of paths
 #   http://localhost/healthz       the proxy itself
 #
 # The routes are in infra/caddy/Caddyfile.
@@ -24,12 +26,13 @@
 #                       confirms the network is settled
 #   4. contract-deploy  deploys the registry once and records its address
 #   5. sms-seed         registers one demo Sender ID and its SMS credentials
-#   6. sync-*, sms-gateway, api
-#   7. proxy            only once the API and the gateway are healthy
+#   6. sync-*, sms-gateway, api, then web once the API is healthy
+#   7. proxy            only once the web server and the gateway are healthy
 #
 # Every step is safe to repeat: "up" on a running sandbox changes nothing.
 #
-# Tokens for calling the API (review actors and SMS participants):
+# Tokens for the web interface's "Darbojas kā" / "Acting as" page (/loma) and
+# for calling the API directly (review actors and SMS participants):
 #   docker compose -f compose.sandbox.yaml --profile tools run --rm tokens
 #
 # Reset everything, including chain history and all generated secrets:
@@ -38,7 +41,9 @@
 # This file is self-contained and separate from the other compose.*.yaml files
 # and the lab scripts; they keep working as before. It keeps all state in its
 # own Docker volumes and its own chain subnet, so it can sit next to them.
-# Port 80 is used unless SANDBOX_HTTP_PORT says otherwise.
+# Port 80 is used unless SANDBOX_HTTP_PORT says otherwise. On Windows port 80
+# is often taken already; then start with SANDBOX_HTTP_PORT=8080 (or any free
+# port) and open http://localhost:8080/ instead.
 
 name: trusted-sender-sandbox
 
@@ -61,6 +66,12 @@ x-nest-image: &nest-image
   build:
     context: .
     dockerfile: infra/docker/nest-api.Dockerfile
+
+x-web-image: &web-image
+  image: trusted-sender-web:dev
+  build:
+    context: .
+    dockerfile: infra/docker/web.Dockerfile
 
 # --- shared settings ----------------------------------------------------------
 
@@ -535,13 +546,37 @@ services:
       retries: 12
       start_period: 15s
 
+  # The React interface. Its server serves the built bundle and forwards
+  # /api/* to NestJS with the prefix removed, passing on only the Accept,
+  # Authorization, X-Client-Authorization and Content-Type headers.
+  web:
+    <<: *web-image
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      WEB_PORT: "8080"
+      # The NestJS service is called "api" here, not "sms-api-nest" as in
+      # compose.web.yaml.
+      API_UPSTREAM_URL: http://api:3000
+      API_TIMEOUT_MS: ${WEB_API_TIMEOUT_MS:-120000}
+    networks: [edge]
+    healthcheck:
+      # The web server's own check; it does not contact the API.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+
   # === 7. The one public entrance =============================================
 
   proxy:
     image: caddy:2.11.9-alpine
     restart: unless-stopped
     depends_on:
-      api:
+      web:
         condition: service_healthy
       sms-gateway:
         condition: service_healthy
@@ -552,7 +587,8 @@ services:
       - "127.0.0.1:${SANDBOX_HTTP_PORT:-80}:80"
     networks: [edge]
     healthcheck:
-      # Through the proxy to the API's database-backed readiness check.
+      # Through the proxy and the web server to the API's database-backed
+      # readiness check.
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/api/readyz"]
       interval: 10s
       timeout: 5s
@@ -576,7 +612,7 @@ services:
         const read = (file) => JSON.parse(require("node:fs").readFileSync(file, "utf8"));
         const fixture = read("/sms/fixture.json");
         console.log(JSON.stringify({
-          note: "Synthetic sandbox credentials. Send each as: Authorization: Bearer <token>",
+          note: "Synthetic sandbox credentials. In the web interface paste them on /loma (Darbojas kā / Acting as): each review token into its actor's row, each SMS key into the row of the same name. For the API send each as: Authorization: Bearer <token>",
           review: read("/review/tokens.json"),
           sms: { senderId: fixture.senderId, ...read("/sms/secrets.json") },
         }, null, 2));
@@ -685,8 +721,8 @@ networks:
         - subnet: 172.29.189.0/24
   # PostgreSQL and the services that use it.
   backend:
-  # The proxy and the two HTTP services it fronts; nothing else is reachable
-  # from the proxy.
+  # The proxy, the web server and the HTTP services behind them; nothing else
+  # is reachable from the proxy.
   edge:
 
 volumes:

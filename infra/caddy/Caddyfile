@@ -1,6 +1,8 @@
 # Routes for the sandbox proxy (compose.sandbox.yaml).
-# Everything is served from one address; a path prefix selects the service
-# and is removed before the request is passed on.
+# Everything is served from one address. The web interface gets every path
+# not listed below, including /api/*: its own server forwards those to NestJS
+# with the prefix removed and only a few headers passed on, and adds the
+# interface's security headers (CSP and others).
 #
 # To publish another service, add a handle_path block here and put that
 # service on the "edge" network in compose.sandbox.yaml.
@@ -18,28 +20,31 @@
 		respond "ok" 200
 	}
 
-	# /api/applications -> NestJS /applications
-	handle_path /api/* {
-		reverse_proxy api:3000
-	}
-
 	# /gateway/v1/operators/LMT/sms-check -> Node gateway /v1/operators/LMT/sms-check
 	handle_path /gateway/* {
 		reverse_proxy sms-gateway:3000
 	}
 
-	handle / {
+	handle /sandbox {
 		header Content-Type "text/plain; charset=utf-8"
 		respond <<TEXT
 			Trusted Sender Names sandbox
 
+			/                                         web interface (LV/EN)
+			/loma                                     choose who you act as; paste the tokens here
 			/api/healthz                              NestJS API is running
 			/api/readyz                               NestJS API can reach PostgreSQL
 			/api/applications                         application review (needs a review token)
+			/api/v1/operators/{LMT|Tele2|Bite}/snapshot       operator registry copy (public)
 			/api/v1/operators/{LMT|Tele2|Bite}/sms-check      SMS check, NestJS adapter (POST)
 			/gateway/healthz                          Node SMS gateway is running
 			/gateway/v1/operators/{LMT|Tele2|Bite}/sms-check  SMS check, Node adapter (POST)
 			/healthz                                  this proxy
+			/sandbox                                  this list
+
+			/api/* goes through the web server, which accepts GET, HEAD and POST
+			and passes on only Accept, Authorization, X-Client-Authorization and
+			Content-Type.
 
 			PostgreSQL, the Besu validators and the sync workers are not published.
 
@@ -48,7 +53,8 @@
 			TEXT 200
 	}
 
+	# The web interface and, through it, /api/*.
 	handle {
-		respond "Not found" 404
+		reverse_proxy web:8080
 	}
 }
