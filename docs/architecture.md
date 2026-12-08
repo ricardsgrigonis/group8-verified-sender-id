@@ -28,6 +28,8 @@ Three independent workers poll Besu over HTTP JSON-RPC, validate event origin an
 
 ## Planned M3/M4 work
 
-React provides the planned applicant and reviewer screens. The accepted WebSocket target will notify workers about registry changes. Durable scan cursors, replay of missed blocks, HTTP reconciliation, atomic PostgreSQL updates and bounded freshness remain part of that design. [Roadmap](roadmap.md)
+The M3 React interface in `apps/web` provides the applicant, verifier and operator screens. Its web service serves the bundle and forwards `/api/*` to NestJS on the same origin. [Web interface](web-interface.md) · [Static server and proxy](../apps/web/server.mjs) · [Latvian text](../apps/web/src/i18n/lv.ts)
+
+The accepted WebSocket target will notify workers about registry changes. Durable scan cursors, replay of missed blocks, HTTP reconciliation, atomic PostgreSQL updates and bounded freshness remain part of that design. [Roadmap](roadmap.md)
 
 The consortium, applicants, reviewers and SMS routes are academic simulations. Naming rights and business identity depend on off-chain evidence and human judgment.

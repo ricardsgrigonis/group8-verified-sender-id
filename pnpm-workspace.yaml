@@ -4,6 +4,8 @@ packages:
   # These services have their own workspace and lockfile.
   - "!apps/registry-sync"
   - "!apps/sms-gateway"
+  # The React interface has its own workspace and lockfile.
+  - "!apps/web"
 
 # Run only explicitly reviewed dependency install scripts.
 # Required by Hardhat's esbuild toolchain with pnpm 12.
