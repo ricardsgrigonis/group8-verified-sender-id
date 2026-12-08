@@ -1,8 +1,8 @@
 import {
   Body, Controller, Get, Headers, HttpCode, Param, Post, Res,
 } from "@nestjs/common";
-import { SmsService } from "./sms.service.js";
-import { SnapshotService } from "./snapshot.service.js";
+import { maxSnapshotAgeSeconds, SmsService } from "./sms.service.js";
+import { isOperatorId, SnapshotService } from "./snapshot.service.js";
 
 type HttpResponse = {
   status: (status: number) => unknown;
@@ -15,7 +15,25 @@ type HttpResponse = {
  */
 @Controller("v1/operators")
 export class SmsController {
-  constructor(private readonly sms: SmsService) {}
+  constructor(private readonly sms: SmsService, private readonly snapshots: SnapshotService) {}
+
+  /**
+   * Read-only view of one operator's local registry copy for the M3 interface:
+   * chain-derived rows and freshness only, never client grants.
+   */
+  @Get(":operator/snapshot")
+  async snapshot(
+    @Param("operator") operatorId: string,
+    @Res({ passthrough: true }) response: HttpResponse,
+  ): Promise<unknown> {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    if (!isOperatorId(operatorId)) {
+      response.status(404);
+      return { error: "UNKNOWN_OPERATOR" };
+    }
+    return this.snapshots.publicSnapshot(operatorId, maxSnapshotAgeSeconds(), Math.floor(Date.now() / 1000));
+  }
 
   @Post(":operator/sms-check")
   @HttpCode(200)

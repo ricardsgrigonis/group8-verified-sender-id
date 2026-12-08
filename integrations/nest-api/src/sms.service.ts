@@ -6,6 +6,15 @@ import {
 import { CredentialsService } from "./credentials.service.js";
 import { SnapshotService } from "./snapshot.service.js";
 
+/** Shared by SMS decisions and the operator view so both use the same limit. */
+export function maxSnapshotAgeSeconds(): number {
+  const freshness = Number(process.env.MAX_SNAPSHOT_AGE_SECONDS ?? "60");
+  if (!Number.isSafeInteger(freshness) || freshness < 1 || freshness > 3600) {
+    throw new Error("Invalid trusted snapshot freshness setting");
+  }
+  return freshness;
+}
+
 @Injectable()
 export class SmsService {
   constructor(
@@ -18,10 +27,7 @@ export class SmsService {
     body: unknown,
     headers: Record<string, string | string[] | undefined>,
   ): Promise<SmsResult> {
-    const freshness = Number(process.env.MAX_SNAPSHOT_AGE_SECONDS ?? "60");
-    if (!Number.isSafeInteger(freshness) || freshness < 1 || freshness > 3600) {
-      throw new Error("Invalid trusted snapshot freshness setting");
-    }
+    const freshness = maxSnapshotAgeSeconds();
     try {
       return await decideSms({
         operatorId,

@@ -54,13 +54,14 @@ The default URL is `http://127.0.0.1:13001`. Send JSON for POST requests and an 
 | Route | Actor | Body or result |
 | --- | --- | --- |
 | `POST /applications` | Applicant | `senderId`. Returns the application ID, canonical name and assessment. |
+| `GET /applications` | Applicant (own submissions) or reviewer (all) | Added in M3. Newest first. Optional `status` (comma-separated), `limit` (1–100, default 25) and `before` (the previous page's `nextCursor`). Returns `applications` and `nextCursor`. |
 | `GET /applications/:id` | Owning applicant or reviewer | Application and up to 50 audit entries in chronological order. Pass a non-null `nextHistoryCursor` as `?after=<cursor>` to read the next page. |
 | `POST /applications/:id/verification` | Reviewer | `evidenceRef` chosen from `fixture:demo-a`, `fixture:demo-b` and `fixture:inactive`. Records the business and representation checks. |
 | `POST /applications/:id/decision` | Reviewer | `decision` (`APPROVE` or `REJECT`) and `reason`. Approval of a flagged name also requires `rightsEvidenceReviewed: true`. The same endpoint decides an open appeal. |
 | `POST /applications/:id/appeal` | Owning applicant | `explanation`. One appeal per rejected application. |
 | `POST /applications/:id/registration` | Reviewer | Send `{}`. Registers a previously approved application or returns its prior confirmed result. |
 
-A successful POST returns HTTP 201 and the application record. Save its `id` from the submission response. GET returns HTTP 200 with `application`, `history` and `nextHistoryCursor`. Treat the cursor as a string. The M2 API retrieves one known application ID at a time. A reviewer queue or list endpoint is a separate M3 design choice. [Controller](../integrations/nest-api/src/application.controller.ts) · [Executable request sequences](../integrations/nest-api/test/application-smoke.mjs)
+A successful POST returns HTTP 201 and the application record. Save its `id` from the submission response. GET returns HTTP 200 with `application`, `history` and `nextHistoryCursor`. Treat the cursor as a string. M3 adds the list route: an applicant sees only applications that the same principal submitted, and a reviewer sees all of them. The list carries summaries; read the audit history through `GET /applications/:id`. [Controller](../integrations/nest-api/src/application.controller.ts) · [Executable request sequences](../integrations/nest-api/test/application-smoke.mjs)
 
 | HTTP response | Handling in an applicant or reviewer screen |
 | --- | --- |
