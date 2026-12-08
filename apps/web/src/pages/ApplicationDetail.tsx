@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   apiRequest, type ApiError, type ApplicationDetail as Detail, type ApplicationRecord, type HistoryEntry,
 } from "../api.ts";
@@ -7,6 +7,7 @@ import { formatDateTime } from "../format.ts";
 import { icons } from "../icons.tsx";
 import { useT } from "../i18n/index.tsx";
 import type { Dictionary } from "../i18n/lv.ts";
+import { loadHistoryPages } from "../paging.ts";
 import { Link, paths, useNavigationState } from "../router.tsx";
 import { useSession, type Role } from "../session.tsx";
 import { useApi } from "../useApi.ts";
@@ -175,17 +176,31 @@ export function ApplicationDetail({ id, role }: { id: string; role: Role }) {
   const { active } = useSession();
   const navState = useNavigationState<{ banner?: "submitted" | "appealed" }>();
   const [banner, setBanner] = useState(navState?.banner ?? null);
-  const [older, setOlder] = useState<{ entries: HistoryEntry[]; cursor: string | null } | null>(null);
   const token = active?.role === role ? active.token : null;
   const t = lv.detail;
   const back = role === "reviewer"
     ? { to: paths.reviewerQueue, label: lv.review.back }
     : { to: paths.myApplications, label: t.back };
 
+  // History pages shown. Every refresh reloads all of them (see paging.ts), so
+  // new entries also appear after "load more" was used.
+  const historyKey = `${token ?? ""}|${id}`;
+  const [historyPages, setHistoryPages] = useState({ key: historyKey, pages: 1 });
+  const pages = historyPages.key === historyKey ? historyPages.pages : 1;
+
   const detail = useApi<Detail>(
-    token ? (signal) => apiRequest(`/applications/${id}`, { token, signal }) : null,
-    [token, id],
+    token
+      ? (signal) => loadHistoryPages(
+        (after) => apiRequest<Detail>(`/applications/${id}${after ? `?after=${after}` : ""}`, { token, signal }),
+        pages,
+      )
+      : null,
+    [token, id, pages],
   );
+  // useApi clears its data while more history pages load; keep showing the
+  // entries already loaded for this application meanwhile.
+  const lastDetail = useRef<{ key: string; data: Detail } | null>(null);
+  if (detail.data) lastDetail.current = { key: historyKey, data: detail.data };
 
   if (!token || !active) {
     return (
@@ -196,21 +211,14 @@ export function ApplicationDetail({ id, role }: { id: string; role: Role }) {
     );
   }
 
-  const data = detail.data;
+  const data = detail.data ?? (lastDetail.current?.key === historyKey ? lastDetail.current.data : null);
   const app = data?.application;
   const applicantId = data?.history.find((entry) => entry.action === "SUBMITTED")?.actor_id ?? null;
-  const entries = data ? [...data.history, ...(older?.entries ?? [])] : [];
-  const historyCursor = older ? older.cursor : data?.nextHistoryCursor ?? null;
+  const entries = data?.history ?? [];
+  const historyCursor = data?.nextHistoryCursor ?? null;
 
-  async function loadMoreHistory() {
-    if (!historyCursor || !token) return;
-    const result = await apiRequest<Detail>(`/applications/${id}?after=${historyCursor}`, { token });
-    if (result.ok) {
-      setOlder((current) => ({
-        entries: [...(current?.entries ?? []), ...result.data.history],
-        cursor: result.data.nextHistoryCursor,
-      }));
-    }
+  function loadMoreHistory() {
+    setHistoryPages({ key: historyKey, pages: pages + 1 });
   }
 
   return (
@@ -332,7 +340,7 @@ export function ApplicationDetail({ id, role }: { id: string; role: Role }) {
             )}
           </div>
 
-          <History entries={entries} cursor={historyCursor} onMore={() => void loadMoreHistory()} />
+          <History entries={entries} cursor={historyCursor} onMore={loadMoreHistory} />
         </>
       )}
     </>

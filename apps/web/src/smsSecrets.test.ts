@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { PublicRegistration } from "./api.ts";
-import { classifyAggregatorCheck, classifyClientCheck, normaliseSmsToken, testSenders } from "./smsSecrets.ts";
+import {
+  classifyAggregatorIdentity, classifyClientCheck, DEMO_AGGREGATOR_IDS, normaliseSmsToken, testSenders,
+} from "./smsSecrets.ts";
 
 const key = (c: string) => c.repeat(43);
 const registration = (name: string, overrides: Partial<PublicRegistration> = {}): PublicRegistration => ({
@@ -28,12 +30,17 @@ test("tests with active unexpired names, those with an aggregator first", () => 
   assert.deepEqual(names, ["routed", "plain"]);
 });
 
-test("an aggregator key is valid once the operator recognises it", () => {
-  for (const reason of ["AGGREGATOR_NOT_AUTHORISED", "CLIENT_UNAUTHENTICATED", "ALLOWED"] as const) {
-    assert.equal(classifyAggregatorCheck(reason), null, reason);
-  }
-  assert.equal(classifyAggregatorCheck("AGGREGATOR_UNAUTHENTICATED"), "NOT_AGGREGATOR");
-  assert.equal(classifyAggregatorCheck("SNAPSHOT_STALE"), "UNAVAILABLE");
+test("an aggregator key must belong to its row's aggregator", () => {
+  const as = (id: string | null) => ({ aggregator: id === null ? null : { id }, client: null });
+  assert.equal(classifyAggregatorIdentity("aggregatorA", as(DEMO_AGGREGATOR_IDS.aggregatorA)), null);
+  assert.equal(classifyAggregatorIdentity("aggregatorB", as(DEMO_AGGREGATOR_IDS.aggregatorB)), null);
+  assert.equal(classifyAggregatorIdentity("aggregatorA", as(DEMO_AGGREGATOR_IDS.aggregatorA.toUpperCase().replace("0X", "0x"))), null);
+  // A and B swapped: both keys are valid, but in each other's rows.
+  assert.equal(classifyAggregatorIdentity("aggregatorA", as(DEMO_AGGREGATOR_IDS.aggregatorB)), "OTHER_AGGREGATOR");
+  assert.equal(classifyAggregatorIdentity("aggregatorB", as(DEMO_AGGREGATOR_IDS.aggregatorA)), "OTHER_AGGREGATOR");
+  assert.equal(classifyAggregatorIdentity("aggregatorA", as("0x" + "0".repeat(63) + "1")), "OTHER_AGGREGATOR");
+  // Not an aggregator key at all, for example a client key.
+  assert.equal(classifyAggregatorIdentity("aggregatorA", as(null)), "NOT_AGGREGATOR");
 });
 
 test("client keys must match the permission their row promises", () => {

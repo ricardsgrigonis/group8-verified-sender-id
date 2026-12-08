@@ -200,6 +200,27 @@ export function smsCheck(
   });
 }
 
+/** GET /session: the actor a review token belongs to. */
+export type SessionIdentity = { id: string; role: "applicant" | "reviewer"; organisation: string | null };
+
+export function getSession(token: string, signal?: AbortSignal) {
+  return apiRequest<SessionIdentity>("/session", { token, signal });
+}
+
+/** GET /v1/sms-identity: whose SMS keys these are; null when not recognised. */
+export type SmsIdentity = { aggregator: { id: string } | null; client: { id: string } | null };
+
+export function getSmsIdentity(
+  credentials: { aggregator?: string | null; client?: string | null },
+  signal?: AbortSignal,
+) {
+  return apiRequest<SmsIdentity>("/v1/sms-identity", {
+    signal,
+    token: credentials.aggregator ?? null,
+    headers: credentials.client ? { "X-Client-Authorization": `Bearer ${credentials.client}` } : {},
+  });
+}
+
 export type PublicRegistration = {
   canonicalSenderId: string;
   status: "ACTIVE" | "REVOKED";

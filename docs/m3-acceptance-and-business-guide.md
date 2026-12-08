@@ -37,8 +37,8 @@ The interface opens in Latvian. Use **LV | EN** in the top bar to switch the who
 
 Open **Darbojas kā** (English: **Acting as**) at the bottom of the sidebar (or `/loma`).
 
-- **Actors:** paste each token from `infra/besu/generated/m2/tokens.json` into its row: `applicant-a`, `applicant-b`, `reviewer-a`, `reviewer-b`. The interface checks that the token belongs to that role. **Izmantot** switches between connected actors.
-- **SMS participants:** paste `aggregatorA` first, then `aggregatorB`, `clientGood` and `clientOther` from `infra/besu/generated/api/secrets.json`. Each key is verified with a read-only SMS check at LMT, and a key in the wrong row is refused.
+- **Actors:** paste each token from `infra/besu/generated/m2/tokens.json` into its row: `applicant-a`, `applicant-b`, `reviewer-a`, `reviewer-b`. The interface checks that the token belongs to that actor. **Izmantot** switches between connected actors.
+- **SMS participants:** paste `aggregatorA` first, then `aggregatorB`, `clientGood` and `clientOther` from `infra/besu/generated/api/secrets.json`. Each aggregator key is checked against the aggregator it belongs to, each client key with a read-only SMS check at LMT, and a key in the wrong row is refused.
 - Copy each value completely. The keys can contain `-`, and double-clicking in many editors stops at a hyphen and selects only part of the key.
 - Keys stay in the tab's memory only. Reloading the page clears them. Do not paste keys into chat, screenshots or issue reports.
 

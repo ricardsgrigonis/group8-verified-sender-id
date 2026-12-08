@@ -2,19 +2,32 @@
  * SMS participant keys from infra/besu/generated/api/secrets.json.
  *
  * Every key looks alike, so a key pasted into the wrong row is easy to miss.
- * Each key is verified with a read-only SMS check: the operator's decision
- * shows whether it recognised the key as an aggregator or a client account.
+ * Aggregator keys are checked against the aggregator they belong to
+ * (GET /v1/sms-identity). Client keys are checked with a read-only SMS check:
+ * the operator's decision shows which permission the client account has.
  * These rules are pure so they can be unit-tested.
  */
-import type { PublicRegistration, SmsReason } from "./api.ts";
+import type { PublicRegistration, SmsIdentity, SmsReason } from "./api.ts";
 
 export const SMS_CREDENTIAL_IDS = ["aggregatorA", "aggregatorB", "clientGood", "clientOther"] as const;
 export type SmsCredentialId = (typeof SMS_CREDENTIAL_IDS)[number];
+export type AggregatorRow = "aggregatorA" | "aggregatorB";
+
+/**
+ * The demo aggregators' fixed IDs: keccak256 of "Group8 Demo Aggregator A" and
+ * "Group8 Demo Aggregator B", as apps/sms-gateway/seed-fixture.mjs creates
+ * them. Every lab and sandbox uses these same two IDs.
+ */
+export const DEMO_AGGREGATOR_IDS: Readonly<Record<AggregatorRow, string>> = {
+  aggregatorA: "0xa835c0257006e2a200df04fe066f2111f68ead11a9c1ba954a962558e6218a43",
+  aggregatorB: "0x3f6ef0459a2e8e95b2dd5c61a1f5eb807543793bdaea344b7149ad5e2f922b87",
+};
 
 export type SmsVerifyError =
   | "FORMAT"          // not a well-formed key
   | "DUPLICATE"       // already saved in another row or used as an actor token
   | "NOT_AGGREGATOR"  // operator did not recognise it as an aggregator
+  | "OTHER_AGGREGATOR" // a valid aggregator key, but of another aggregator than the row's
   | "NOT_CLIENT"      // operator did not recognise it as a client account
   | "SWAPPED"         // a valid client key, but with the other row's permission
   | "NEED_AGGREGATOR" // client rows are verified through aggregator A
@@ -43,10 +56,10 @@ const BEFORE_AGGREGATOR = new Set<SmsReason>([
   "SENDER_NOT_REGISTERED", "SENDER_REVOKED", "SENDER_EXPIRED",
 ]);
 
-/** Decision for an SMS sent with this key as the aggregator and no client key. */
-export function classifyAggregatorCheck(reason: SmsReason): SmsVerifyError | null {
-  if (BEFORE_AGGREGATOR.has(reason)) return "UNAVAILABLE";
-  return reason === "AGGREGATOR_UNAUTHENTICATED" ? "NOT_AGGREGATOR" : null;
+/** Whether the key in an aggregator row belongs to that row's aggregator. */
+export function classifyAggregatorIdentity(row: AggregatorRow, identity: SmsIdentity): SmsVerifyError | null {
+  if (!identity.aggregator) return "NOT_AGGREGATOR";
+  return identity.aggregator.id.toLowerCase() === DEMO_AGGREGATOR_IDS[row] ? null : "OTHER_AGGREGATOR";
 }
 
 /**

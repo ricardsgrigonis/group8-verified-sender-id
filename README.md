@@ -21,7 +21,7 @@ For an **existing, deployed and seeded M1 lab**, use its original checkout on `m
 
 ## Run the M3 web interface
 
-The Latvian React interface runs on top of the M2 lab: applicant, verifier and operator/SMS screens. Replace `m2-lab.sh` with `m3-lab.sh` in the commands above, or add the interface to an M2 lab that is already running:
+The React interface, in Latvian with an English option (LV | EN switch), runs on top of the M2 lab: applicant, verifier and operator/SMS screens. Replace `m2-lab.sh` with `m3-lab.sh` in the commands above, or add the interface to an M2 lab that is already running:
 
 ```bash
 bash scripts/m3-lab.sh web
