@@ -11,7 +11,8 @@
   --text: #e2e7ee;
   --text-strong: #f4f7fb;
   --muted: #8f9aab;
-  --faint: #6b7686;
+  /* Dimmer than --muted, but at least 4.5:1 on every surface, --surface-2 included. */
+  --faint: #838ea0;
   --accent: #4cc2d9;
   --accent-soft: rgba(76, 194, 217, 0.12);
   --ok: #4fc58c;

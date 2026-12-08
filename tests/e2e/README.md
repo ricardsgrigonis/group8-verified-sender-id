@@ -38,8 +38,8 @@ If a run fails, Playwright keeps traces, screenshots and videos in `test-results
 
 | Folder | Contents |
 | --- | --- |
-| `api/` | Requests without a browser: health, identities, access control, the application lifecycle, the SMS decision table |
-| `browser/` | Chromium: choosing an actor, registering a name through the screens |
+| `api/` | Requests without a browser: health, identities, access control, name rules and flags, the application lifecycle, appeals, paging, operator copies, the SMS decision table, SMS company authorisation, propagation time |
+| `browser/` | Chromium: actors and SMS keys on /loma, the demonstration actions A–E, the SMS company panel, long lists and history, language, accessibility (axe), browser storage and security policy |
 | `support/` | Tokens, unique names, API and browser helpers |
 
 ## Rules for tests

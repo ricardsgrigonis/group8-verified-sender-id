@@ -56,6 +56,17 @@ export async function activeName(request: APIRequestContext) {
   return { id: submitted.id as string, senderId, canonical: senderId.toLowerCase(), record };
 }
 
+/** The demo aggregators' IDs, as the seed script creates them. */
+export { DEMO_AGGREGATOR_IDS } from "../../../apps/web/src/smsSecrets.ts";
+
+/** A verifier allows or withdraws an SMS company for an active name (the panel's API). */
+export function setAggregator(
+  request: APIRequestContext, applicationId: string, aggregatorId: string, authorised: unknown,
+  reason: unknown = "E2E: contract with the SMS company checked", reviewer: Actor = "reviewer-a",
+) {
+  return as(request, reviewer).post(`/applications/${applicationId}/aggregators/${aggregatorId}`, { authorised, reason });
+}
+
 /**
  * Waits until every operator's own registry copy shows the name in the
  * expected state. Waits for the result, not for a fixed time, so the tests
