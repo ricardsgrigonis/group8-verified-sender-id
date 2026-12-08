@@ -1,4 +1,6 @@
 import { Module } from "@nestjs/common";
+import { AggregatorController } from "./aggregator.controller.js";
+import { AggregatorService } from "./aggregator.service.js";
 import { ApplicationChain } from "./application-chain.js";
 import { ApplicationController } from "./application.controller.js";
 import { ApplicationIdentity } from "./application-identity.js";
@@ -11,7 +13,12 @@ import { SnapshotService } from "./snapshot.service.js";
 
 @Module({
   imports: [],
-  controllers: [HealthController, SmsController, SmsIdentityController, ApplicationController, SessionController],
-  providers: [CredentialsService, SnapshotService, SmsService, ApplicationIdentity, ApplicationService, ApplicationChain],
+  controllers: [
+    HealthController, SmsController, SmsIdentityController, ApplicationController, SessionController, AggregatorController,
+  ],
+  providers: [
+    CredentialsService, SnapshotService, SmsService, ApplicationIdentity, ApplicationService, ApplicationChain,
+    AggregatorService,
+  ],
 })
 export class AppModule {}

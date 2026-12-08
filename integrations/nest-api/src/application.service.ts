@@ -5,6 +5,7 @@ import type { PoolClient } from "pg";
 import { SnapshotService } from "./snapshot.service.js";
 import { ApplicationChain } from "./application-chain.js";
 import { mockKyb, type Principal } from "./application-identity.js";
+import { lockVerifierNonce, requireNoUnconfirmedVerifierTransaction, withTransaction } from "./db-transaction.js";
 import { encodeListCursor, type ListQuery } from "./application-list.js";
 import {
   appealRejection, assessSenderName, canonicalizeSenderId, decideApplication,
@@ -18,7 +19,7 @@ type Stored = {
   signed_registration: string | null;
 };
 
-const loadApplication = `
+export const loadApplication = `
   SELECT a.applicant_principal_id AS applicant_id, a.signed_registration,
     jsonb_build_object(
       'id', a.application_id, 'organisationId', a.organisation_id,
@@ -60,7 +61,7 @@ type ListedRow = {
 };
 type Body = Record<string, unknown>;
 
-function applyRule<T>(errorType: typeof BadRequestException | typeof ConflictException, operation: () => T): T {
+export function applyRule<T>(errorType: typeof BadRequestException | typeof ConflictException, operation: () => T): T {
   try {
     return operation();
   } catch (error) {
@@ -72,25 +73,8 @@ function applyRule<T>(errorType: typeof BadRequestException | typeof ConflictExc
 export class ApplicationService {
   constructor(private readonly db: SnapshotService, private readonly chain: ApplicationChain) {}
 
-  private async withTransaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
-    const client = await this.db.connect();
-    let discardClient = false;
-    try {
-      await client.query("BEGIN");
-      const result = await work(client);
-      await client.query("COMMIT");
-      return result;
-    } catch (error) {
-      try {
-        await client.query("ROLLBACK");
-      } catch {
-        // The next borrower cannot safely use a connection with an unknown transaction state.
-        discardClient = true;
-      }
-      throw error;
-    } finally {
-      client.release(discardClient);
-    }
+  private withTransaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
+    return withTransaction(this.db, work);
   }
 
   private async lookup(client: PoolClient, id: string, principal: Principal): Promise<Stored> {
@@ -285,15 +269,12 @@ export class ApplicationService {
 
   async register(id: string, principal: Principal): Promise<ApplicationRecord> {
     const { record, raw } = await this.withTransaction(async (client) => {
-      // PostgreSQL releases the nonce-allocation lock on commit, rollback or disconnect.
-      const lock = await client.query<{ locked: boolean }>("SELECT pg_try_advisory_xact_lock(13378, 2) AS locked");
-      if (!lock.rows[0]?.locked) throw new ConflictException("Registration in progress, retry later");
+      await lockVerifierNonce(client, "Registration in progress, retry later");
       const row = await this.lookup(client, id, principal);
       if (row.record.status === "ACTIVE") return { record: row.record, raw: null };
       if (row.record.status !== "APPROVED_PENDING_CHAIN") throw new ConflictException("Approval required");
       if (row.signed_registration) return { record: row.record, raw: row.signed_registration };
-      const pending = await client.query("SELECT application_id FROM sender_applications WHERE signed_registration IS NOT NULL");
-      if (pending.rows.length) throw new ConflictException("A prior registration needs confirmation");
+      await requireNoUnconfirmedVerifierTransaction(client);
       const raw = await this.chain.sign(row.record);
       await client.query("UPDATE sender_applications SET signed_registration = $2 WHERE application_id = $1", [id, raw]);
       await this.audit(client, row.record, principal, "REGISTRATION_PREPARED");

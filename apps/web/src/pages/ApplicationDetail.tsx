@@ -11,6 +11,7 @@ import { loadHistoryPages } from "../paging.ts";
 import { Link, paths, useNavigationState } from "../router.tsx";
 import { useSession, type Role } from "../session.tsx";
 import { useApi } from "../useApi.ts";
+import { AggregatorPanel } from "./AggregatorPanel.tsx";
 import { ReviewerActions } from "./ReviewerActions.tsx";
 
 type StepState = "done" | "current" | "todo" | "failed" | "pending";
@@ -81,6 +82,17 @@ function historyDetails(entry: HistoryEntry, lv: Dictionary) {
     case "REGISTRATION_REVERTED":
     case "REGISTRATION_REPLACED":
       return typeof d.transactionHash === "string" ? <Hex value={d.transactionHash} keep={8} /> : null;
+    case "AGGREGATOR_CHANGE_PREPARED":
+    case "AGGREGATOR_AUTHORISED":
+    case "AGGREGATOR_UNAUTHORISED":
+    case "AGGREGATOR_CHANGE_REVERTED":
+    case "AGGREGATOR_CHANGE_REPLACED":
+      return (
+        <span>
+          {String(d.aggregatorName ?? "")} · {String(d.reason ?? "")}
+          {typeof d.transactionHash === "string" && <> · <Hex value={d.transactionHash} keep={8} /></>}
+        </span>
+      );
     default:
       return null;
   }
@@ -257,6 +269,10 @@ export function ApplicationDetail({ id, role }: { id: string; role: Role }) {
               reviewerId={active.id}
               onChange={() => void detail.reload()}
             />
+          )}
+
+          {role === "reviewer" && app.status === "ACTIVE" && (
+            <AggregatorPanel applicationId={app.id} token={token} onChange={() => void detail.reload()} />
           )}
 
           <section className="panel facts">

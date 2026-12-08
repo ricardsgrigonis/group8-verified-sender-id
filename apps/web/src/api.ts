@@ -166,6 +166,35 @@ export type ApplicationDetail = {
   nextHistoryCursor: string | null;
 };
 
+// ---------- SMS companies allowed to use a name (verifier only) ----------
+
+/** One aggregator's state for an active name. `authorised` is the registry's current answer. */
+export type AggregatorState = {
+  id: string;
+  displayName: string;
+  authorised: boolean;
+  pending: { authorised: boolean; transactionHash: string } | null;
+};
+export type AggregatorChange = {
+  aggregatorId: string;
+  authorised: boolean;
+  transactionHash: string | null;
+  changed: boolean;
+};
+
+export function getAggregatorStates(applicationId: string, token: string, signal?: AbortSignal) {
+  return apiRequest<{ aggregators: AggregatorState[] }>(`/applications/${applicationId}/aggregators`, { token, signal });
+}
+
+/** Retrying the same change is safe: the API reuses the transaction it signed first. */
+export function setAggregatorAuthorisation(
+  applicationId: string, aggregatorId: string, authorised: boolean, reason: string, token: string,
+) {
+  return apiRequest<AggregatorChange>(`/applications/${applicationId}/aggregators/${aggregatorId}`, {
+    token, method: "POST", body: { authorised, reason },
+  });
+}
+
 // ---------- Operators (see apps/sms-gateway and integrations/nest-api) ----------
 
 export const OPERATORS = ["LMT", "Tele2", "Bite"] as const;

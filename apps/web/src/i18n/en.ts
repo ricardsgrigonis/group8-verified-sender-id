@@ -176,6 +176,11 @@ export const en: Dictionary = {
       REGISTERED: "Registered on the blockchain",
       REGISTRATION_REVERTED: "Chain rejected the transaction",
       REGISTRATION_REPLACED: "Transaction replaced",
+      AGGREGATOR_CHANGE_PREPARED: "SMS company change prepared",
+      AGGREGATOR_AUTHORISED: "SMS company allowed to send",
+      AGGREGATOR_UNAUTHORISED: "SMS company permission withdrawn",
+      AGGREGATOR_CHANGE_REVERTED: "Chain rejected the SMS company change",
+      AGGREGATOR_CHANGE_REPLACED: "SMS company transaction replaced",
     },
   },
   newApplication: {
@@ -342,6 +347,25 @@ export const en: Dictionary = {
     waitingAppeal: "Application rejected. The applicant may submit one appeal.",
     finalRejected: "The appeal has been decided and the rejection upheld. No further actions are provided.",
     activeInfo: "The name is active in the registry. Operators see it once they refresh their registry copies.",
+  },
+  aggregators: {
+    title: "Authorised SMS companies",
+    intro:
+      "The verifier decides which SMS companies (aggregators) may send with this name. The change is signed and sent to the blockchain; operators see it once they refresh their registry copies. Client account permissions are managed by the SMS company itself.",
+    columns: { aggregator: "SMS company", state: "State", action: "Action" },
+    states: { on: "Allowed", off: "Not allowed", pending: "Waiting for the chain" },
+    reason: "Reason",
+    reasonPlaceholder: "Briefly describe the reason",
+    allow: "Allow",
+    withdraw: "Withdraw permission",
+    running: "Signing the transaction and waiting for block confirmation…",
+    retrying: (attempt: number, total: number) =>
+      `No confirmation yet. Trying again (${attempt}/${total})…`,
+    uncertain:
+      "The result is not known yet. Repeating the same change is safe: it finds the transaction already sent.",
+    done: "Saved on the blockchain. The operators' copies update within a few seconds:",
+    unchanged: "The registry already has this state; nothing was changed.",
+    copies: "Registry copies",
   },
   smsParticipants: {
     title: "SMS participants",

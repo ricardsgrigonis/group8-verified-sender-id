@@ -88,7 +88,12 @@ Do not approve and register `Swedbnk` in a demonstration. It would stay reserved
 
 ### D. Route authorisation
 
-Route authorisation is not exposed over HTTP in M3. The lab's seeded sender (`senderId` in `infra/besu/generated/api/fixture.json`) was registered with **Academic demo aggregator A** authorised. In **Reģistra kopijas** it is the only name with an aggregator in the last column. Names registered in action A have none.
+The lab's seeded sender (`senderId` in `infra/besu/generated/api/fixture.json`) was registered with **Academic demo aggregator A** authorised. In **Reģistra kopijas** it is the only name with an aggregator in the last column. Names registered in action A have none.
+
+1. As `reviewer-a`, open the name from action A (**Reģistrācija ķēdē** → **Aktīvie**). In **SMS uzņēmumi ar atļauju**, enter a reason and press **Atļaut** for **Academic demo aggregator A**. After a few seconds the row shows **Atļauts**.
+2. In **Reģistra kopijas** the name now lists aggregator A at all three operators.
+3. On **SMS pārbaude**, that name with **Agregators A** and **Klients ar atļauju** is now blocked with **Klientam nav atļaujas šim vārdam** instead of the aggregator reason: the SMS company may send it, but none of its client accounts has permission yet.
+4. **Atsaukt atļauju** withdraws it again; the copies and the SMS result follow.
 
 **Business meaning:** registering a name does not let anyone send with it. The verifier separately authorises which SMS companies may use it, and the operators check that permission.
 

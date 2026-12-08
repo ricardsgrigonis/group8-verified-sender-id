@@ -43,7 +43,10 @@ services:
       - <<: *required-file
         source: ./infra/postgres/migrations/004_registration_audit.sql
         target: /004.sql
-    command: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "/003.sql", "-f", "/004.sql"]
+      - <<: *required-file
+        source: ./infra/postgres/migrations/005_aggregator_authorisation.sql
+        target: /005.sql
+    command: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "/003.sql", "-f", "/004.sql", "-f", "/005.sql"]
 
   m2-api-smoke:
     image: trusted-sender-nest:dev

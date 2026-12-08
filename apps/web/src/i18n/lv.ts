@@ -177,6 +177,11 @@ export const lv = {
       REGISTERED: "Reģistrēts blokķēdē",
       REGISTRATION_REVERTED: "Ķēde noraidīja darījumu",
       REGISTRATION_REPLACED: "Darījums aizstāts",
+      AGGREGATOR_CHANGE_PREPARED: "SMS uzņēmuma izmaiņa sagatavota",
+      AGGREGATOR_AUTHORISED: "SMS uzņēmumam atļauts sūtīt",
+      AGGREGATOR_UNAUTHORISED: "SMS uzņēmuma atļauja atsaukta",
+      AGGREGATOR_CHANGE_REVERTED: "Ķēde noraidīja SMS uzņēmuma izmaiņu",
+      AGGREGATOR_CHANGE_REPLACED: "SMS uzņēmuma darījums aizstāts",
     },
   },
   newApplication: {
@@ -343,6 +348,25 @@ export const lv = {
     waitingAppeal: "Pieteikums noraidīts. Pieteicējs var iesniegt vienu apelāciju.",
     finalRejected: "Apelācija izskatīta, noraidījums atstāts spēkā. Turpmākas darbības nav paredzētas.",
     activeInfo: "Vārds ir aktīvs reģistrā. Operatori to ierauga, kad atjauno savas reģistra kopijas.",
+  },
+  aggregators: {
+    title: "SMS uzņēmumi ar atļauju",
+    intro:
+      "Verificētājs nosaka, kuri SMS uzņēmumi (agregatori) drīkst sūtīt ar šo vārdu. Izmaiņu paraksta un nosūta blokķēdei; operatori to ierauga, kad atjauno savas reģistra kopijas. Klientu kontu atļaujas pārvalda pats SMS uzņēmums.",
+    columns: { aggregator: "SMS uzņēmums", state: "Stāvoklis", action: "Darbība" },
+    states: { on: "Atļauts", off: "Nav atļauts", pending: "Gaida ķēdi" },
+    reason: "Pamatojums",
+    reasonPlaceholder: "Īsi aprakstiet iemeslu",
+    allow: "Atļaut",
+    withdraw: "Atsaukt atļauju",
+    running: "Paraksta darījumu un gaida bloka apstiprinājumu…",
+    retrying: (attempt: number, total: number) =>
+      `Apstiprinājums vēl nav saņemts. Mēģina vēlreiz (${attempt}/${total})…`,
+    uncertain:
+      "Rezultāts vēl nav zināms. Atkārtot to pašu izmaiņu ir droši: tā atrod jau nosūtīto darījumu.",
+    done: "Saglabāts blokķēdē. Operatoru kopijas atjaunosies dažu sekunžu laikā:",
+    unchanged: "Reģistrā jau ir šāds stāvoklis, nekas netika mainīts.",
+    copies: "Reģistra kopijas",
   },
   smsParticipants: {
     title: "SMS dalībnieki",
