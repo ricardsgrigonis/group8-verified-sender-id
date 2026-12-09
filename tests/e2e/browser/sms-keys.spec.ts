@@ -12,9 +12,10 @@ test("each SMS key is accepted only in its own row", async ({ page }) => {
   const sms = tokens().sms;
   await page.goto("/loma");
 
-  // Client keys are checked through aggregator A, so it comes first.
-  await pasteSmsKey(page, "clientGood", sms.clientGood);
-  await expect(error(page, "clientGood")).toHaveText(errors.NEED_AGGREGATOR);
+  // A client key is checked against its own account and needs no aggregator
+  // key first; an aggregator key is not a client key.
+  await pasteSmsKey(page, "clientGood", sms.aggregatorA);
+  await expect(error(page, "clientGood")).toHaveText(errors.NOT_CLIENT);
 
   // A and B are both valid aggregator keys: swapped, they are refused (review fix 2).
   await pasteSmsKey(page, "aggregatorA", sms.aggregatorB);

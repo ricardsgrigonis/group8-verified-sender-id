@@ -59,7 +59,7 @@ export async function pasteSmsKey(page: Page, row: SmsKey, key: string): Promise
   await smsRow(page, row).getByRole("button", { name: lv.smsParticipants.save }).click();
 }
 
-/** Saves all four SMS keys in their own rows, aggregator A first (client keys are checked with it). */
+/** Saves all four SMS keys in their own rows. */
 export async function saveSmsKeys(page: Page): Promise<void> {
   // goInApp keeps actors already connected; a page not opened yet needs a load.
   if (page.url() === "about:blank") await page.goto("/loma");

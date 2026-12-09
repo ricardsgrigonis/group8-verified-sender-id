@@ -112,6 +112,13 @@ export class AggregatorService {
         throw aggregatorChangeConflict(pending);
       }
       await requireNoUnconfirmedVerifierTransaction(client);
+      // The registry answers "not allowed" for every aggregator of an expired
+      // or revoked name, while PostgreSQL still has the application as ACTIVE.
+      // Refuse such a name first: otherwise withdrawing would be reported as
+      // already done while allowing is refused.
+      if (!await this.chain.senderActive(record.canonicalSenderId)) {
+        throw new ConflictException("Sender ID is not active on the registry");
+      }
       if (await this.chain.aggregatorAuthorised(record.canonicalSenderId, known.id) === authorised) {
         return { record, known, changeId: null, raw: null };
       }
@@ -138,8 +145,10 @@ export class AggregatorService {
     // Keep the slow network wait outside the pool, as registration does.
     const result = await this.chain.confirmAuthorisation(raw, record.canonicalSenderId, known.id, authorised);
     const outcome = await withTransaction(this.db, async (client) => {
-      const { rows: [row] } = await client.query<{ outcome: string | null; transaction_hash: string; reason: string }>(
-        "SELECT outcome, transaction_hash, reason FROM sender_aggregator_changes WHERE change_id = $1 FOR UPDATE",
+      const { rows: [row] } = await client.query<{
+        outcome: string | null; transaction_hash: string; reason: string; requested_by: string;
+      }>(
+        "SELECT outcome, transaction_hash, reason, requested_by FROM sender_aggregator_changes WHERE change_id = $1 FOR UPDATE",
         [changeId],
       );
       // Another request recorded this change's outcome first.
@@ -155,8 +164,12 @@ export class AggregatorService {
         reverted: "AGGREGATOR_CHANGE_REVERTED",
         replaced: "AGGREGATOR_CHANGE_REPLACED",
       };
+      // A retry by another reviewer completes the first reviewer's change. The
+      // entry's actor is the one whose request recorded the outcome, so the
+      // details name both: who decided (and gave the reason) and who confirmed.
       await this.audit(client, record, principal, actions[result.outcome], {
         aggregatorId: known.id, aggregatorName: known.displayName, authorised, reason: row.reason,
+        requestedBy: row.requested_by, confirmedBy: principal.id,
         transactionHash: result.hash,
         ...(result.outcome === "replaced" ? { replacementHash: result.replacementHash } : {}),
       });

@@ -6,7 +6,7 @@
  *
  * Never run against production Besu or real customers. Never commit outputs.
  */
-import { randomBytes, randomUUID, createHash } from "node:crypto";
+import { randomBytes, createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { SENDER_REGISTRY_ABI } from "../../packages/registry-abi/src/sender-registry.mjs";
@@ -56,8 +56,11 @@ async function main() {
   const organisationId = keccak256(toUtf8Bytes(`Group8 Demo Organisation ${senderId}`));
   const aggregatorA = keccak256(toUtf8Bytes("Group8 Demo Aggregator A"));
   const aggregatorB = keccak256(toUtf8Bytes("Group8 Demo Aggregator B"));
-  const clientGood = randomUUID();
-  const clientOther = randomUUID();
+  // Fixed, like the aggregator IDs: the web interface checks a pasted client
+  // key against the account it belongs to (GET /v1/sms-identity), so it keeps
+  // a copy of these two IDs in apps/web/src/smsSecrets.ts. Change both together.
+  const clientGood = "9b1f6a52-3c0e-4d7a-8f21-5a6e0c4d1a01";
+  const clientOther = "9b1f6a52-3c0e-4d7a-8f21-5a6e0c4d1a02";
   const validUntil = Math.floor(Date.now() / 1000) + 7 * 86400;
   const contract = new Contract(deployment.contractAddress, SENDER_REGISTRY_ABI, verifier);
   const zeroGas = { type: 0, gasPrice: 0n, gasLimit: 500_000n };

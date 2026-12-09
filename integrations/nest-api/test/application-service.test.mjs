@@ -374,6 +374,18 @@ test("a retry after a crash reuses the stored transaction instead of signing aga
   assert.deepEqual(audits(), ["REGISTERED"]);
 });
 
+test("a registration one reviewer prepared and another completed names both in the audit entry", async () => {
+  const { db, starting } = fakeDb([
+    twoPhases(stored(approvedRecord, raw), stored(approvedRecord, raw)),
+    ["action = 'REGISTRATION_PREPARED'", [{ actor_id: reviewer.id }]],
+  ]);
+  await service(db).register(applicationId, secondReviewer);
+  const entry = starting("INSERT INTO sender_application_audit").at(-1).params;
+  assert.equal(entry[1], secondReviewer.id);
+  assert.equal(entry[2], "REGISTERED");
+  assert.deepEqual(entry[4], { transactionHash: txHash, requestedBy: reviewer.id, confirmedBy: secondReviewer.id });
+});
+
 test("a reverted or replaced registration stays approved and is reported as a conflict", async () => {
   for (const [outcome, action, message] of [
     [{ outcome: "reverted", hash: txHash }, "REGISTRATION_REVERTED", "Registry rejected the registration transaction"],

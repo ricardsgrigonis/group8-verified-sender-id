@@ -32,7 +32,9 @@ function fakeDb(overrides = []) {
   const handlers = [
     ...overrides,
     ["pg_try_advisory_xact_lock", [{ locked: true }]],
-    ["WHERE change_id = $1 FOR UPDATE", [{ outcome: null, transaction_hash: "0x" + "a".repeat(64), reason: body.reason }]],
+    ["WHERE change_id = $1 FOR UPDATE", [{
+      outcome: null, transaction_hash: "0x" + "a".repeat(64), reason: body.reason, requested_by: reviewer.id,
+    }]],
     ["FROM sender_applications WHERE application_id = $1 FOR UPDATE", [{ application_id: applicationId }]],
     ["AS record", [{ record }]],
     ["FROM aggregator_directory", [
@@ -58,10 +60,11 @@ function fakeDb(overrides = []) {
   };
 }
 
-function fakeChain({ authorisedNow = false, outcome = { outcome: "confirmed", hash: "0x" + "b".repeat(64) } } = {}) {
+function fakeChain({ active = true, authorisedNow = false, outcome = { outcome: "confirmed", hash: "0x" + "b".repeat(64) } } = {}) {
   const calls = [];
   return {
     calls,
+    senderActive: async (...args) => { calls.push(["senderActive", ...args]); return active; },
     aggregatorAuthorised: async (...args) => { calls.push(["aggregatorAuthorised", ...args]); return authorisedNow; },
     signAuthorisation: async (...args) => { calls.push(["signAuthorisation", ...args]); return signAuthorisationTx(args[2]); },
     confirmAuthorisation: async (...args) => { calls.push(["confirmAuthorisation", ...args]); return outcome; },
@@ -95,6 +98,21 @@ test("an aggregator missing from the directory is refused", async () => {
   const { db } = fakeDb();
   const unknown = "0x" + "c".repeat(64);
   await assert.rejects(new AggregatorService(db, fakeChain()).change(applicationId, unknown, body, reviewer), { status: 400 });
+});
+
+test("an expired or revoked name is refused the same way for allowing and withdrawing", async () => {
+  // The registry reports every aggregator of such a name as not allowed, so a
+  // withdrawal must not pass as "already in that state".
+  for (const authorised of [true, false]) {
+    const { db, audits } = fakeDb();
+    const chain = fakeChain({ active: false, authorisedNow: false });
+    await assert.rejects(
+      new AggregatorService(db, chain).change(applicationId, aggregatorA, { ...body, authorised }, reviewer),
+      { status: 409, message: "Sender ID is not active on the registry" },
+    );
+    assert.deepEqual(chain.calls, [["senderActive", name]]);
+    assert.deepEqual(audits(), []);
+  }
 });
 
 test("nothing is signed when the registry already has the requested state", async () => {
@@ -163,6 +181,22 @@ test("a retry of the same unconfirmed change reuses its signed transaction", asy
   assert.ok(!chain.calls.some(([call]) => call === "signAuthorisation"));
   assert.equal(chain.calls.find(([call]) => call === "confirmAuthorisation")[1], raw);
   assert.deepEqual(audits(), ["AGGREGATOR_AUTHORISED"]);
+});
+
+test("a change one reviewer requested and another completed names both in the audit entry", async () => {
+  const raw = await signAuthorisationTx(true);
+  const secondReviewer = { role: "reviewer", id: "reviewer-b" };
+  const { db, statements } = fakeDb([["SELECT c.change_id", [unconfirmed({ signed_transaction: raw })]]]);
+  await new AggregatorService(db, fakeChain()).change(
+    applicationId, aggregatorA, { ...body, reason: "Retrying for reviewer A" }, secondReviewer,
+  );
+  const entry = statements.filter((s) => s.text.startsWith("INSERT INTO sender_application_audit")).at(-1).params;
+  assert.equal(entry[1], secondReviewer.id);
+  assert.equal(entry[2], "AGGREGATOR_AUTHORISED");
+  // The reason is the requester's; the retry's own reason does not replace it.
+  assert.equal(entry[4].reason, body.reason);
+  assert.equal(entry[4].requestedBy, reviewer.id);
+  assert.equal(entry[4].confirmedBy, secondReviewer.id);
 });
 
 test("an application ID in upper case is the same application: its retry completes and it is stored in lower case", async () => {

@@ -142,17 +142,22 @@ export class ApplicationChain implements OnModuleDestroy {
     }
   }
 
-  /** Signs setAggregatorAuthorization; the contract accepts it only for an active name. */
-  async signAuthorisation(name: string, aggregatorId: string, authorised: boolean): Promise<string> {
-    if (!this.signer || !this.provider || !this.contract) throw new ServiceUnavailableException();
-    let active: boolean;
+  /** Whether the registry has this name as active: registered, not revoked and not expired. */
+  async senderActive(name: string): Promise<boolean> {
     try {
-      if ((await this.provider.getNetwork()).chainId !== chainId) throw new Error("Unexpected registry network");
-      active = Boolean(await this.contract.isActive(name));
+      if (!this.provider || !this.contract || (await this.provider.getNetwork()).chainId !== chainId) {
+        throw new Error("Unexpected registry network");
+      }
+      return Boolean(await this.contract.isActive(name));
     } catch {
       throw new ServiceUnavailableException("Registry lookup failed");
     }
-    if (!active) throw new ConflictException("Sender ID is not active on the registry");
+  }
+
+  /** Signs setAggregatorAuthorization; the contract accepts it only for an active name. */
+  async signAuthorisation(name: string, aggregatorId: string, authorised: boolean): Promise<string> {
+    if (!this.signer || !this.provider || !this.contract) throw new ServiceUnavailableException();
+    if (!await this.senderActive(name)) throw new ConflictException("Sender ID is not active on the registry");
     try {
       return await this.signVerifierCall(this.provider, this.signer, this.contract,
         async () => abi.encodeFunctionData("setAggregatorAuthorization", [name, aggregatorId, authorised]));

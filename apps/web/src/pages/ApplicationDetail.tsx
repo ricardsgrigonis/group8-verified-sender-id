@@ -63,6 +63,11 @@ function Timeline({ app }: { app: ApplicationRecord }) {
 function historyDetails(entry: HistoryEntry, lv: Dictionary) {
   const d = entry.details ?? {};
   const record = entry.record;
+  // A chain change one reviewer started and another completed (by retrying it)
+  // is recorded under the one who completed it; show who decided.
+  const requestedBy = typeof d.requestedBy === "string" && d.requestedBy !== entry.actor_id
+    ? <span className="muted"> · {lv.detail.history.requestedBy(d.requestedBy)}</span>
+    : null;
   switch (entry.action) {
     case "MOCK_KYB_CHECKED": {
       const result = d.result === "VERIFIED" || d.result === "FAILED" ? lv.application.kyb[d.result] : String(d.result ?? "");
@@ -81,7 +86,9 @@ function historyDetails(entry: HistoryEntry, lv: Dictionary) {
     case "REGISTERED":
     case "REGISTRATION_REVERTED":
     case "REGISTRATION_REPLACED":
-      return typeof d.transactionHash === "string" ? <Hex value={d.transactionHash} keep={8} /> : null;
+      return typeof d.transactionHash === "string"
+        ? <span><Hex value={d.transactionHash} keep={8} />{requestedBy}</span>
+        : null;
     case "AGGREGATOR_CHANGE_PREPARED":
     case "AGGREGATOR_AUTHORISED":
     case "AGGREGATOR_UNAUTHORISED":
@@ -91,6 +98,7 @@ function historyDetails(entry: HistoryEntry, lv: Dictionary) {
         <span>
           {String(d.aggregatorName ?? "")} · {String(d.reason ?? "")}
           {typeof d.transactionHash === "string" && <> · <Hex value={d.transactionHash} keep={8} /></>}
+          {requestedBy}
         </span>
       );
     default:

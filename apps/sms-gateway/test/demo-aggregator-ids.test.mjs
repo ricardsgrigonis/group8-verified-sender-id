@@ -21,3 +21,19 @@ test("the web interface's demo aggregator IDs match the seed script", () => {
     assert.equal(copy, keccak256(toUtf8Bytes(label)), `apps/web/src/smsSecrets.ts ${row}`);
   }
 });
+
+// The same for the two demo client accounts: pasted client keys are checked
+// against these IDs, which the seed script sets as fixed values.
+test("the web interface's demo client account IDs match the seed script", () => {
+  const seed = readFileSync(new URL("../seed-fixture.mjs", here), "utf8");
+  const web = readFileSync(new URL("../../web/src/smsSecrets.ts", here), "utf8");
+  const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+  const ids = [];
+  for (const row of ["clientGood", "clientOther"]) {
+    const seeded = new RegExp(`const ${row} = "(${uuid})";`).exec(seed)?.[1];
+    assert.ok(seeded, `seed-fixture.mjs no longer sets ${row} to a fixed lower-case UUID`);
+    assert.equal(new RegExp(`${row}: "(${uuid})"`).exec(web)?.[1], seeded, `apps/web/src/smsSecrets.ts ${row}`);
+    ids.push(seeded);
+  }
+  assert.notEqual(ids[0], ids[1]);
+});

@@ -295,9 +295,19 @@ export class ApplicationService {
       await client.query("UPDATE sender_applications SET signed_registration = NULL WHERE application_id = $1", [id]);
       await this.save(client, next);
       const actions = { confirmed: "REGISTERED", reverted: "REGISTRATION_REVERTED", replaced: "REGISTRATION_REPLACED" };
-      const details = result.outcome === "replaced"
-        ? { transactionHash: result.hash, replacementHash: result.replacementHash }
-        : { transactionHash: result.hash };
+      // A retry by another reviewer completes the registration the first one
+      // prepared. The entry's actor is the one whose request recorded the
+      // outcome, so the details name both.
+      const { rows: [prepared] } = await client.query<{ actor_id: string }>(`
+        SELECT actor_id FROM sender_application_audit
+        WHERE application_id = $1 AND action = 'REGISTRATION_PREPARED'
+        ORDER BY sequence DESC LIMIT 1
+      `, [id]);
+      const details = {
+        transactionHash: result.hash,
+        ...(result.outcome === "replaced" ? { replacementHash: result.replacementHash } : {}),
+        requestedBy: prepared?.actor_id ?? principal.id, confirmedBy: principal.id,
+      };
       await this.audit(client, next, principal, actions[result.outcome], details);
       return next;
     });
