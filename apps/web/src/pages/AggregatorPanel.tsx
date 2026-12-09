@@ -13,7 +13,7 @@ type ChangeState =
   | { kind: "idle" }
   | { kind: "running"; attempt: number }
   | { kind: "uncertain" }
-  | { kind: "done"; changed: boolean }
+  | { kind: "done"; changed: boolean; retried: boolean }
   | { kind: "failed"; error: ApiError };
 
 type RowProps = {
@@ -41,7 +41,9 @@ function AggregatorRow({ applicationId, aggregator, token, onChange }: RowProps)
       const result = await setAggregatorAuthorisation(applicationId, aggregator.id, target, reason.trim(), token);
       if (result.ok) {
         setReason("");
-        setState({ kind: "done", changed: result.data.changed });
+        // After a lost answer the earlier attempt may have made the change, and
+        // this one then finds the registry already in the requested state.
+        setState({ kind: "done", changed: result.data.changed, retried: attempt > 1 });
         onChange();
         return;
       }
@@ -96,7 +98,7 @@ function AggregatorRow({ applicationId, aggregator, token, onChange }: RowProps)
         {state.kind === "uncertain" && <div className="notice notice-warn" role="status"><p>{t.uncertain}</p></div>}
         {state.kind === "done" && (
           <p className="muted" role="status">
-            {state.changed ? t.done : t.unchanged} <Link to={paths.snapshots}>{t.copies}</Link>
+            {state.changed ? t.done : state.retried ? t.doneEarlier : t.unchanged} <Link to={paths.snapshots}>{t.copies}</Link>
           </p>
         )}
         {state.kind === "failed" && <ErrorNotice error={state.error} />}

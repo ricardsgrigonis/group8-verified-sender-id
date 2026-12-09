@@ -366,6 +366,7 @@ export const lv = {
       "Rezultāts vēl nav zināms. Atkārtot to pašu izmaiņu ir droši: tā atrod jau nosūtīto darījumu.",
     done: "Saglabāts blokķēdē. Operatoru kopijas atjaunosies dažu sekunžu laikā:",
     unchanged: "Reģistrā jau ir šāds stāvoklis, nekas netika mainīts.",
+    doneEarlier: "Reģistrā ir šāds stāvoklis; izmaiņu, visticamāk, veica iepriekšējais mēģinājums.",
     copies: "Reģistra kopijas",
   },
   smsParticipants: {
@@ -474,6 +475,7 @@ export const lv = {
     UNAVAILABLE: "API vai blokķēde pašlaik nav pieejama. Mēģiniet vēlreiz.",
     NETWORK: "Neizdevās sazināties ar serveri.",
     UNKNOWN: "Notika neparedzēta kļūda.",
+    openWaiting: "Atvērt pieteikumu, kura blokķēdes darījums gaida apstiprinājumu",
     detail: "Tehniska informācija",
   },
   common: {

@@ -6,14 +6,14 @@ import { requireReviewText, requireUuid, type ApplicationRecord } from "@trusted
 import { ApplicationChain } from "./application-chain.js";
 import type { Principal } from "./application-identity.js";
 import { applyRule, loadApplication } from "./application.service.js";
-import { lockVerifierNonce, requireNoUnconfirmedVerifierTransaction, withTransaction } from "./db-transaction.js";
+import {
+  aggregatorChangeConflict, lockVerifierNonce, requireNoUnconfirmedVerifierTransaction, unconfirmedAggregatorChange,
+  withTransaction,
+} from "./db-transaction.js";
 import { SnapshotService } from "./snapshot.service.js";
 
 type Body = Record<string, unknown>;
 type Aggregator = { id: string; displayName: string };
-type PendingChange = {
-  change_id: string; application_id: string; aggregator_id: string; authorised: boolean; signed_transaction: string;
-};
 const AGGREGATOR_ID = /^0x[0-9a-fA-F]{64}$/;
 
 /**
@@ -37,11 +37,17 @@ export class AggregatorService {
   }
 
   // Reviewers only (checked by the controller), so no applicant filter.
-  private async lookup(client: PoolClient, id: string): Promise<ApplicationRecord> {
-    applyRule(BadRequestException, () => requireUuid(id, "Application ID"));
-    const locked = await client.query("SELECT application_id FROM sender_applications WHERE application_id = $1 FOR UPDATE", [id]);
-    if (!locked.rowCount) throw new NotFoundException("Application not found");
-    const { rows: [row] } = await client.query<{ record: ApplicationRecord }>(loadApplication, [id]);
+  // A change locks the application until its transaction ends; reading the
+  // states must not, or every open panel's refresh would wait behind a change
+  // that is talking to the chain.
+  private async lookup(client: PoolClient, id: string, lock: "lock" | "read"): Promise<ApplicationRecord> {
+    // Lower case, as PostgreSQL returns it: record.id is compared with stored IDs.
+    const applicationId = applyRule(BadRequestException, () => requireUuid(id, "Application ID"));
+    if (lock === "lock") {
+      await client.query("SELECT application_id FROM sender_applications WHERE application_id = $1 FOR UPDATE", [applicationId]);
+    }
+    const { rows: [row] } = await client.query<{ record: ApplicationRecord }>(loadApplication, [applicationId]);
+    if (!row) throw new NotFoundException("Application not found");
     if (row.record.status !== "ACTIVE") throw new ConflictException("Sender ID is not active on the registry");
     return row.record;
   }
@@ -61,14 +67,17 @@ export class AggregatorService {
 
   /** Each aggregator's state for this name, as the registry has it now. */
   async states(id: string) {
-    const { record, aggregators, pending } = await withTransaction(this.db, async (client) => ({
-      record: await this.lookup(client, id),
-      aggregators: await this.directory(client),
-      pending: (await client.query<{ aggregator_id: string; authorised: boolean; transaction_hash: string }>(
-        "SELECT aggregator_id, authorised, transaction_hash FROM sender_aggregator_changes WHERE application_id = $1 AND outcome IS NULL",
-        [id],
-      )).rows,
-    }));
+    const { record, aggregators, pending } = await withTransaction(this.db, async (client) => {
+      const record = await this.lookup(client, id, "read");
+      return {
+        record,
+        aggregators: await this.directory(client),
+        pending: (await client.query<{ aggregator_id: string; authorised: boolean; transaction_hash: string }>(
+          "SELECT aggregator_id, authorised, transaction_hash FROM sender_aggregator_changes WHERE application_id = $1 AND outcome IS NULL",
+          [record.id],
+        )).rows,
+      };
+    });
     return {
       aggregators: await Promise.all(aggregators.map(async (aggregator) => {
         const change = pending.find((row) => row.aggregator_id === aggregator.id);
@@ -90,19 +99,17 @@ export class AggregatorService {
 
     const prepared = await withTransaction(this.db, async (client) => {
       await lockVerifierNonce(client, "Another chain change is in progress, retry later");
-      const record = await this.lookup(client, id);
+      const record = await this.lookup(client, id, "lock");
       const known = (await this.directory(client)).find((entry) => entry.id.toLowerCase() === aggregator);
       if (!known) throw new BadRequestException("Unknown aggregator");
 
-      const { rows: [pending] } = await client.query<PendingChange>(
-        "SELECT change_id, application_id, aggregator_id, authorised, signed_transaction FROM sender_aggregator_changes WHERE outcome IS NULL",
-      );
+      const pending = await unconfirmedAggregatorChange(client);
       if (pending) {
         // A retry of the same change completes it; anything else must wait for it.
-        if (pending.application_id === id && pending.aggregator_id === known.id && pending.authorised === authorised) {
+        if (pending.application_id === record.id && pending.aggregator_id === known.id && pending.authorised === authorised) {
           return { record, known, changeId: pending.change_id, raw: pending.signed_transaction };
         }
-        throw new ConflictException("A prior aggregator change needs confirmation");
+        throw aggregatorChangeConflict(pending);
       }
       await requireNoUnconfirmedVerifierTransaction(client);
       if (await this.chain.aggregatorAuthorised(record.canonicalSenderId, known.id) === authorised) {
@@ -115,7 +122,7 @@ export class AggregatorService {
         INSERT INTO sender_aggregator_changes
           (change_id, application_id, aggregator_id, authorised, reason, requested_by, signed_transaction, transaction_hash)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-      `, [changeId, id, known.id, authorised, reason, principal.id, raw, Transaction.from(raw).hash]);
+      `, [changeId, record.id, known.id, authorised, reason, principal.id, raw, Transaction.from(raw).hash]);
       await this.audit(client, record, principal, "AGGREGATOR_CHANGE_PREPARED", {
         aggregatorId: known.id, aggregatorName: known.displayName, authorised, reason,
       });

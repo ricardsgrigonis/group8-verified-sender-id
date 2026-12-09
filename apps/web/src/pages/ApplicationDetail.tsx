@@ -7,7 +7,7 @@ import { formatDateTime } from "../format.ts";
 import { icons } from "../icons.tsx";
 import { useT } from "../i18n/index.tsx";
 import type { Dictionary } from "../i18n/lv.ts";
-import { loadHistoryPages } from "../paging.ts";
+import { loadedFor, loadHistoryPages, shownFor, type Loaded } from "../paging.ts";
 import { Link, paths, useNavigationState } from "../router.tsx";
 import { useSession, type Role } from "../session.tsx";
 import { useApi } from "../useApi.ts";
@@ -200,19 +200,19 @@ export function ApplicationDetail({ id, role }: { id: string; role: Role }) {
   const [historyPages, setHistoryPages] = useState({ key: historyKey, pages: 1 });
   const pages = historyPages.key === historyKey ? historyPages.pages : 1;
 
-  const detail = useApi<Detail>(
+  const detail = useApi<Loaded<Detail>>(
     token
-      ? (signal) => loadHistoryPages(
+      ? async (signal) => loadedFor(historyKey, await loadHistoryPages(
         (after) => apiRequest<Detail>(`/applications/${id}${after ? `?after=${after}` : ""}`, { token, signal }),
         pages,
-      )
+      ))
       : null,
     [token, id, pages],
   );
   // useApi clears its data while more history pages load; keep showing the
-  // entries already loaded for this application meanwhile.
-  const lastDetail = useRef<{ key: string; data: Detail } | null>(null);
-  if (detail.data) lastDetail.current = { key: historyKey, data: detail.data };
+  // entries already loaded for this application meanwhile (see shownFor).
+  const lastDetail = useRef<Loaded<Detail> | null>(null);
+  if (detail.data) lastDetail.current = detail.data;
 
   if (!token || !active) {
     return (
@@ -223,7 +223,7 @@ export function ApplicationDetail({ id, role }: { id: string; role: Role }) {
     );
   }
 
-  const data = detail.data ?? (lastDetail.current?.key === historyKey ? lastDetail.current.data : null);
+  const data = shownFor(historyKey, detail.data, lastDetail.current);
   const app = data?.application;
   const applicantId = data?.history.find((entry) => entry.action === "SUBMITTED")?.actor_id ?? null;
   const entries = data?.history ?? [];

@@ -365,6 +365,7 @@ export const en: Dictionary = {
       "The result is not known yet. Repeating the same change is safe: it finds the transaction already sent.",
     done: "Saved on the blockchain. The operators' copies update within a few seconds:",
     unchanged: "The registry already has this state; nothing was changed.",
+    doneEarlier: "The registry has this state; an earlier attempt probably made the change.",
     copies: "Registry copies",
   },
   smsParticipants: {
@@ -473,6 +474,7 @@ export const en: Dictionary = {
     UNAVAILABLE: "The API or the blockchain is not available right now. Please try again.",
     NETWORK: "Could not reach the server.",
     UNKNOWN: "An unexpected error occurred.",
+    openWaiting: "Open the application whose blockchain transaction is waiting for confirmation",
     detail: "Technical details",
   },
   common: {

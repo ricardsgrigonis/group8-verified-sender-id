@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { ApiResult, ApplicationDetail, ApplicationPage, ApplicationSummary, HistoryEntry } from "./api.ts";
-import { loadApplicationPages, loadHistoryPages, uniqueBy } from "./paging.ts";
+import { loadApplicationPages, loadedFor, loadHistoryPages, shownFor, uniqueBy } from "./paging.ts";
 
 const app = (id: string) => ({ id }) as ApplicationSummary;
 const entry = (sequence: string) => ({ sequence }) as HistoryEntry;
@@ -18,6 +18,25 @@ function serveList(ids: string[]) {
   };
   return { fetchPage, calls };
 }
+
+test("a result is shown only under the filter it was requested for", () => {
+  const pending = { key: "reviewer|SUBMITTED", data: ["a", "b", "c"] };
+  // Loaded for this filter: shown, also while a refresh has cleared the fresh result.
+  assert.deepEqual(shownFor(pending.key, pending, null), pending.data);
+  assert.deepEqual(shownFor(pending.key, null, pending), pending.data);
+  // The filter changed: the hook still holds the previous filter's result.
+  assert.equal(shownFor("reviewer|APPEALED", pending, pending), null);
+  assert.equal(shownFor("reviewer|APPEALED", null, pending), null);
+  // The new filter's result wins over an older one kept for it.
+  const appeals = { key: "reviewer|APPEALED", data: [] as string[] };
+  assert.deepEqual(shownFor(appeals.key, appeals, { key: appeals.key, data: ["old"] }), []);
+});
+
+test("loadedFor tags a result with its key and passes an error through", () => {
+  assert.deepEqual(loadedFor("k", { ok: true, data: 1 }), { ok: true, data: { key: "k", data: 1 } });
+  const failed = { ok: false as const, error: { code: "UNAVAILABLE" as const, status: 503, detail: null } };
+  assert.equal(loadedFor("k", failed), failed);
+});
 
 test("uniqueBy keeps the first occurrence in order", () => {
   assert.deepEqual(uniqueBy(["a", "b", "a", "c", "b"], (x) => x), ["a", "b", "c"]);

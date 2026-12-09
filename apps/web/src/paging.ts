@@ -22,6 +22,25 @@ export function uniqueBy<T>(items: readonly T[], key: (item: T) => string): T[] 
   });
 }
 
+/** A result together with the filter or record it was requested for. */
+export type Loaded<T> = { key: string; data: T };
+
+/** Tags a loaded result with the key it was requested for. */
+export function loadedFor<T>(key: string, result: ApiResult<T>): ApiResult<Loaded<T>> {
+  return result.ok ? { ok: true, data: { key, data: result.data } } : result;
+}
+
+/**
+ * What to show for `key`: the fresh result, else the last one, but only if it
+ * was requested for that key. After the filter changes, a hook still returns
+ * the previous filter's result for one render; showing it under the new filter
+ * would list the wrong items until the new request ends, or for good if it fails.
+ */
+export function shownFor<T>(key: string, fresh: Loaded<T> | null, last: Loaded<T> | null): T | null {
+  if (fresh?.key === key) return fresh.data;
+  return last?.key === key ? last.data : null;
+}
+
 /**
  * Application lists, newest first. Loads pages from the start until `wanted`
  * items are loaded or the list ends. The API allows up to `maxLimit` items per

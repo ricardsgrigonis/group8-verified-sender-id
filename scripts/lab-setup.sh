@@ -120,7 +120,7 @@ generate_chain() {
 # describes. The bootnode address is derived from the LMT validator key, so an
 # existing file is checked against the current key instead of being rewritten.
 write_lab_env() {
-  local out=$1 env_file="$1/lab.env" public_key enode
+  local out=$1 env_file="$1/lab.env" public_key enode stored
   public_key="$(tr -d '\r\n[:space:]' < "$out/validators/lmt/key.pub")"
   public_key="${public_key#0x}"
   # Accept both 64-byte X||Y and 65-byte 04||X||Y public key encodings.
@@ -133,8 +133,17 @@ write_lab_env() {
   enode="enode://${public_key}@${LAB_BOOTNODE_ADDRESS:-172.29.188.11}:30303"
 
   if [[ -e "$env_file" ]]; then
-    grep -qxF "BESU_BOOTNODE_ENODE=$enode" "$env_file" ||
-      fail "lab.env does not match the LMT validator key. Remove infra/besu/generated/lab.env to rebuild it."
+    stored="$(sed -n 's/^BESU_BOOTNODE_ENODE=//p' "$env_file" | tr -d '\r')"
+    if [[ "$stored" != "$enode" ]]; then
+      # Same key, other address: the chain subnet changed after the lab was
+      # created (SANDBOX_CHAIN_PREFIX in the sandbox). lab.env is in
+      # infra/besu/generated for the lab scripts and in the "chain" volume for
+      # the sandbox, so this advice names no path.
+      if [[ "${stored%@*}" == "${enode%@*}" ]]; then
+        fail "lab.env has the bootnode at ${stored#*@}, but this start expects ${enode#*@}: the chain subnet changed since this lab was created. Start it with the original subnet, or reset the lab (generated files and Besu data together) to use the new one."
+      fi
+      fail "lab.env does not match the LMT validator key. Remove lab.env (infra/besu/generated/lab.env for the lab scripts) to rebuild it."
+    fi
     echo "lab.env already matches the validator keys; keeping it."
     return
   fi

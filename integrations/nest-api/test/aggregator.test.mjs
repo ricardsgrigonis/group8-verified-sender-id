@@ -106,16 +106,39 @@ test("nothing is signed when the registry already has the requested state", asyn
   assert.deepEqual(audits(), []);
 });
 
-test("an unconfirmed change of another kind blocks a new one", async () => {
-  const other = { change_id: "x", application_id: applicationId, aggregator_id: aggregatorB, authorised: true, signed_transaction: "0x" };
-  const { db } = fakeDb([["SELECT change_id", [other]]]);
-  await assert.rejects(new AggregatorService(db, fakeChain()).change(applicationId, aggregatorA, body, reviewer), { status: 409 });
+const otherApplicationId = "6ba7b810-9dad-41d1-80b4-00c04fd430c8";
+const unconfirmed = (overrides = {}) => ({
+  change_id: "c1", application_id: applicationId, sender_id: name, aggregator_id: aggregatorA,
+  aggregator_name: "Academic demo aggregator A", authorised: true, signed_transaction: "0x", ...overrides,
 });
 
-test("an unconfirmed registration blocks an authorisation", async () => {
-  const { db } = fakeDb([["signed_registration IS NOT NULL", [{ "?column?": 1 }]]]);
+test("an unconfirmed change of another kind blocks a new one and says which change is waiting", async () => {
+  const other = unconfirmed({
+    change_id: "x", application_id: otherApplicationId, sender_id: "other01",
+    aggregator_id: aggregatorB, aggregator_name: "Academic demo aggregator B", authorised: false,
+  });
+  const { db } = fakeDb([["SELECT c.change_id", [other]]]);
+  await assert.rejects(new AggregatorService(db, fakeChain()).change(applicationId, aggregatorA, body, reviewer), (error) => {
+    assert.equal(error.getStatus(), 409);
+    const response = error.getResponse();
+    assert.deepEqual(response.pending, {
+      kind: "AGGREGATOR_CHANGE", applicationId: otherApplicationId, senderId: "other01",
+      aggregatorId: aggregatorB, authorised: false,
+    });
+    assert.match(response.message, /^A prior aggregator change needs confirmation: withdraw "Academic demo aggregator B" for other01 /);
+    assert.ok(response.message.includes(otherApplicationId));
+    return true;
+  });
+});
+
+test("an unconfirmed registration blocks an authorisation and says which name is waiting", async () => {
+  const { db } = fakeDb([["signed_registration IS NOT NULL", [{ application_id: otherApplicationId, sender_id: "other01" }]]]);
   const chain = fakeChain();
-  await assert.rejects(new AggregatorService(db, chain).change(applicationId, aggregatorA, body, reviewer), { status: 409 });
+  await assert.rejects(new AggregatorService(db, chain).change(applicationId, aggregatorA, body, reviewer), (error) => {
+    assert.equal(error.getStatus(), 409);
+    assert.deepEqual(error.getResponse().pending, { kind: "REGISTRATION", applicationId: otherApplicationId, senderId: "other01" });
+    return true;
+  });
   assert.ok(!chain.calls.some(([call]) => call === "signAuthorisation"));
 });
 
@@ -134,13 +157,29 @@ test("a confirmed change is stored, cleared and audited twice", async () => {
 
 test("a retry of the same unconfirmed change reuses its signed transaction", async () => {
   const raw = await signAuthorisationTx(true);
-  const same = { change_id: "c1", application_id: applicationId, aggregator_id: aggregatorA, authorised: true, signed_transaction: raw };
-  const { db, audits } = fakeDb([["SELECT change_id", [same]]]);
+  const { db, audits } = fakeDb([["SELECT c.change_id", [unconfirmed({ signed_transaction: raw })]]]);
   const chain = fakeChain();
   await new AggregatorService(db, chain).change(applicationId, aggregatorA, body, reviewer);
   assert.ok(!chain.calls.some(([call]) => call === "signAuthorisation"));
   assert.equal(chain.calls.find(([call]) => call === "confirmAuthorisation")[1], raw);
   assert.deepEqual(audits(), ["AGGREGATOR_AUTHORISED"]);
+});
+
+test("an application ID in upper case is the same application: its retry completes and it is stored in lower case", async () => {
+  const raw = await signAuthorisationTx(true);
+  const retried = fakeDb([["SELECT c.change_id", [unconfirmed({ signed_transaction: raw })]]]);
+  const chain = fakeChain();
+  const result = await new AggregatorService(retried.db, chain).change(applicationId.toUpperCase(), aggregatorA, body, reviewer);
+  assert.equal(result.changed, true);
+  assert.equal(chain.calls.find(([call]) => call === "confirmAuthorisation")[1], raw);
+
+  const fresh = fakeDb();
+  await new AggregatorService(fresh.db, fakeChain()).change(applicationId.toUpperCase(), aggregatorA, body, reviewer);
+  const insert = fresh.statements.find((s) => s.text.startsWith("INSERT INTO sender_aggregator_changes"));
+  assert.equal(insert.params[1], applicationId);
+  for (const statement of fresh.statements.filter((s) => s.text.includes("application_id = $1"))) {
+    assert.equal(statement.params[0], applicationId, statement.text);
+  }
 });
 
 test("a reverted or replaced transaction is recorded and reported as a conflict", async () => {
@@ -180,6 +219,16 @@ test("states report the registry's answer and any unconfirmed change per aggrega
   ]);
 });
 
+test("reading the states takes no row lock, and an unknown application is not found", async () => {
+  const { db, statements } = fakeDb();
+  await new AggregatorService(db, fakeChain()).states(applicationId);
+  assert.deepEqual(statements.filter((s) => s.text.includes("FOR UPDATE")), []);
+
+  const missing = fakeDb([["AS record", []]]);
+  await assert.rejects(new AggregatorService(missing.db, fakeChain()).states(applicationId), { status: 404 });
+  await assert.rejects(new AggregatorService(missing.db, fakeChain()).change(applicationId, aggregatorA, body, reviewer), { status: 404 });
+});
+
 // --- registration shares the one-unconfirmed-transaction rule ---------------------
 
 test("an unconfirmed aggregator change blocks a new registration", async () => {
@@ -187,7 +236,7 @@ test("an unconfirmed aggregator change blocks a new registration", async () => {
   const { db } = fakeDb([
     ["applicant_principal_id = $2", [{ application_id: applicationId }]],
     ["AS record", [{ record: approved, applicant_id: "applicant-a", signed_registration: null }]],
-    ["SELECT 1 FROM sender_aggregator_changes", [{ "?column?": 1 }]],
+    ["FROM sender_aggregator_changes c", [unconfirmed()]],
   ]);
   let signed = false;
   const chain = { sign: async () => { signed = true; return "0x"; } };

@@ -45,11 +45,22 @@ export function Hex({ value, keep }: { value: string; keep?: number }) {
   return <span className="mono hex" title={value}>{shortHex(value, keep)}</span>;
 }
 
+/**
+ * The application whose unconfirmed chain transaction blocks this action, when
+ * the API names one (409 with "pending", see nest-api db-transaction.ts).
+ */
+export function waitingApplicationId(error: ApiError): string | null {
+  const pending = (error.body as { pending?: { applicationId?: unknown } } | null | undefined)?.pending;
+  return error.code === "CONFLICT" && typeof pending?.applicationId === "string" ? pending.applicationId : null;
+}
+
 export function ErrorNotice({ error }: { error: ApiError }) {
   const lv = useT();
+  const waiting = waitingApplicationId(error);
   return (
     <div className="notice notice-error" role="alert">
       <p>{lv.errors[error.code]}</p>
+      {waiting && <p><Link to={paths.reviewerApplication(waiting)}>{lv.errors.openWaiting}</Link></p>}
       {error.detail && (
         <p className="notice-detail">
           <span className="muted">{lv.errors.detail}: </span>

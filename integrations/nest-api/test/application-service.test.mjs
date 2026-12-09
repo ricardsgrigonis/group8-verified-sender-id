@@ -342,10 +342,14 @@ test("an application that is not approved cannot be registered", async () => {
 test("another unconfirmed registration blocks this one", async () => {
   const { db } = fakeDb([
     ["AS record", [stored(approvedRecord)]],
-    ["signed_registration IS NOT NULL", [{ "?column?": 1 }]],
+    ["signed_registration IS NOT NULL", [{ application_id: "6ba7b810-9dad-41d1-80b4-00c04fd430c8", sender_id: "other01" }]],
   ]);
   const chain = fakeChain();
-  await assert.rejects(service(db, chain).register(applicationId, reviewer), { status: 409 });
+  await assert.rejects(service(db, chain).register(applicationId, reviewer), (error) => {
+    assert.equal(error.getStatus(), 409);
+    assert.match(error.getResponse().message, /^A prior registration needs confirmation: other01 \(application 6ba7b810-/);
+    return true;
+  });
   assert.equal(chain.called("sign").length, 0);
 });
 

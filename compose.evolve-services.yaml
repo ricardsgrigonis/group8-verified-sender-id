@@ -18,6 +18,12 @@
 # Not for the older psql jobs (db-migrate-sync, db-migrate-review and the SQL
 # smoke tests): Evolve replaces the migration jobs, and the application user
 # is not allowed to change the schema.
+#
+# The command above still starts db-migrate-sync, db-rollback-smoke and
+# db-migrate-review, because they share the sync and nest profiles. They take
+# their password from the environment, which this setup leaves empty, so they
+# exit with a login error. Nothing depends on them; ignore those three, and do
+# not add --wait, which would fail the whole command because of them.
 
 x-evolve-database: &evolve-database
   secrets:
