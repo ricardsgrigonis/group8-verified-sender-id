@@ -93,7 +93,7 @@ Build the shared tool image, then run its offline tests:
 docker compose build hardhat-node
 
 docker run --rm --network none trusted-sender-contracts:dev \
-  node --experimental-strip-types --test apps/sms-gateway/*.test.mjs
+  node --experimental-strip-types --test packages/sms-gateway-core/test/*.test.mjs apps/sms-gateway/*.test.mjs
 
 "${DC[@]}" run --rm policy-tests
 ```

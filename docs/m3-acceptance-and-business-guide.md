@@ -37,8 +37,8 @@ The interface opens in Latvian. Use **LV | EN** in the top bar to switch the who
 
 Open **Darbojas kā** (English: **Acting as**) at the bottom of the sidebar (or `/loma`).
 
-- **Actors:** paste each token from `infra/besu/generated/m2/tokens.json` into its row: `applicant-a`, `applicant-b`, `reviewer-a`, `reviewer-b`. The interface checks that the token belongs to that role. **Izmantot** switches between connected actors.
-- **SMS participants:** paste `aggregatorA` first, then `aggregatorB`, `clientGood` and `clientOther` from `infra/besu/generated/api/secrets.json`. Each key is verified with a read-only SMS check at LMT, and a key in the wrong row is refused.
+- **Actors:** paste each token from `infra/besu/generated/m2/tokens.json` into its row: `applicant-a`, `applicant-b`, `reviewer-a`, `reviewer-b`. The interface checks that the token belongs to that actor. **Izmantot** switches between connected actors.
+- **SMS participants:** paste `aggregatorA`, `aggregatorB`, `clientGood` and `clientOther` from `infra/besu/generated/api/secrets.json`. Each key is checked against the aggregator or client account it belongs to, and a key in the wrong row is refused.
 - Copy each value completely. The keys can contain `-`, and double-clicking in many editors stops at a hyphen and selects only part of the key.
 - Keys stay in the tab's memory only. Reloading the page clears them. Do not paste keys into chat, screenshots or issue reports.
 
@@ -88,7 +88,12 @@ Do not approve and register `Swedbnk` in a demonstration. It would stay reserved
 
 ### D. Route authorisation
 
-Route authorisation is not exposed over HTTP in M3. The lab's seeded sender (`senderId` in `infra/besu/generated/api/fixture.json`) was registered with **Academic demo aggregator A** authorised. In **Reģistra kopijas** it is the only name with an aggregator in the last column. Names registered in action A have none.
+The lab's seeded sender (`senderId` in `infra/besu/generated/api/fixture.json`) was registered with **Academic demo aggregator A** authorised. In **Reģistra kopijas** it is the only name with an aggregator in the last column. Names registered in action A have none.
+
+1. As `reviewer-a`, open the name from action A (**Reģistrācija ķēdē** → **Aktīvie**). In **SMS uzņēmumi ar atļauju**, enter a reason and press **Atļaut** for **Academic demo aggregator A**. After a few seconds the row shows **Atļauts**.
+2. In **Reģistra kopijas** the name now lists aggregator A at all three operators.
+3. On **SMS pārbaude**, that name with **Agregators A** and **Klients ar atļauju** is now blocked with **Klientam nav atļaujas šim vārdam** instead of the aggregator reason: the SMS company may send it, but none of its client accounts has permission yet.
+4. **Atsaukt atļauju** withdraws it again; the copies and the SMS result follow.
 
 **Business meaning:** registering a name does not let anyone send with it. The verifier separately authorises which SMS companies may use it, and the operators check that permission.
 

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { getSnapshot, OPERATORS, type OperatorId, type OperatorSnapshot, type PublicRegistration } from "../api.ts";
 import { ErrorNotice, Notice, PageHeader } from "../components.tsx";
 import { useT } from "../i18n/index.tsx";
+import { aggregatorView, copiesDiffer } from "../snapshotCompare.ts";
 import { useApi } from "../useApi.ts";
 
 const POLL_MS = 3_000;
@@ -56,6 +57,18 @@ function OperatorCard({ operator, snapshot }: { operator: OperatorId; snapshot: 
 
 type Row = { name: string; cells: Record<OperatorId, PublicRegistration | null>; differs: boolean };
 
+function AggregatorTags({ aggregators }: { aggregators: PublicRegistration["authorisedAggregators"] }) {
+  const t = useT().snapshots;
+  if (aggregators.length === 0) return <span className="muted">{t.noAggregators}</span>;
+  return (
+    <>
+      {aggregators.map((a) => (
+        <span key={a.id} className="tag tag-node" title={a.id}>{a.displayName ?? `${a.id.slice(0, 10)}…`}</span>
+      ))}
+    </>
+  );
+}
+
 export function Snapshots() {
   const lv = useT();
   const t = lv.snapshots;
@@ -73,11 +86,7 @@ export function Snapshots() {
     const names = new Set(OPERATORS.flatMap((operator) => [...byOperator[operator].keys()]));
     return [...names].sort().map((name) => {
       const cells = Object.fromEntries(OPERATORS.map((operator) => [operator, byOperator[operator].get(name) ?? null])) as Row["cells"];
-      const signatures = OPERATORS.map((operator) => {
-        const cell = cells[operator];
-        return cell ? `${cell.status}:${cell.authorisedAggregators.map((a) => a.id).join(",")}` : "missing";
-      });
-      return { name, cells, differs: new Set(signatures).size > 1 };
+      return { name, cells, differs: copiesDiffer(cells) };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lmt.data, tele2.data, bite.data]);
@@ -128,7 +137,7 @@ export function Snapshots() {
             </thead>
             <tbody>
               {shown.map((row) => {
-                const any = OPERATORS.map((operator) => row.cells[operator]).find(Boolean);
+                const view = aggregatorView(row.cells);
                 return (
                   <tr key={row.name} className={row.differs ? "row-differs" : undefined}>
                     <td className="mono strong">{row.name.toUpperCase()}</td>
@@ -142,11 +151,19 @@ export function Snapshots() {
                       );
                     })}
                     <td>
-                      {any && any.authorisedAggregators.length
-                        ? any.authorisedAggregators.map((a) => (
-                          <span key={a.id} className="tag tag-node" title={a.id}>{a.displayName ?? `${a.id.slice(0, 10)}…`}</span>
+                      {view.kind === "same" ? (
+                        <AggregatorTags aggregators={view.aggregators} />
+                      ) : (
+                        // The copies disagree: show each operator's own list.
+                        OPERATORS.map((operator) => (
+                          <div key={operator} className="aggregators-by-operator">
+                            <span className="mono muted">{operator}: </span>
+                            {view.byOperator[operator] === null
+                              ? <span className="muted">{t.statuses.missing}</span>
+                              : <AggregatorTags aggregators={view.byOperator[operator]!} />}
+                          </div>
                         ))
-                        : <span className="muted">{t.noAggregators}</span>}
+                      )}
                     </td>
                   </tr>
                 );

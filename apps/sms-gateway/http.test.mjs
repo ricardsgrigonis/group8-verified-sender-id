@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
-import { validateCredentialConfig } from "./gateway.mjs";
+import { validateCredentialConfig } from "../../packages/sms-gateway-core/src/gateway.mjs";
 import { createSmsHttpHandler } from "./http.mjs";
 
 const now = 1_800_000_000;

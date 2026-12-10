@@ -6,9 +6,10 @@
  * decision: runtime tokens in browser memory).
  */
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
-import { apiRequest, getSnapshot, smsCheck } from "./api.ts";
+import { getSession, getSmsIdentity } from "./api.ts";
+import { actorMismatch } from "./sessionChecks.ts";
 import {
-  classifyAggregatorCheck, classifyClientCheck, normaliseSmsToken, testSenders,
+  classifyAggregatorIdentity, classifyClientIdentity, normaliseSmsToken,
   type SmsCredentialId, type SmsVerifyError,
 } from "./smsSecrets.ts";
 
@@ -23,7 +24,7 @@ export const ACTORS: readonly ActorInfo[] = [
   { id: "reviewer-b", role: "reviewer", organisation: null },
 ];
 
-export type ConnectError = "FORMAT" | "INVALID" | "WRONG_ROLE" | "UNAVAILABLE";
+export type ConnectError = "FORMAT" | "INVALID" | "WRONG_ROLE" | "WRONG_ACTOR" | "UNAVAILABLE";
 
 /** SMS check credentials from infra/besu/generated/api/secrets.json. */
 export type { SmsCredentialId, SmsVerifyError } from "./smsSecrets.ts";
@@ -48,60 +49,31 @@ type Session = {
 
 const SessionContext = createContext<Session | null>(null);
 
-// A valid UUID that no application uses. The probe reaches the role check and
-// then a "not found" lookup inside a rolled-back transaction: nothing is written.
-const PROBE_ID = "00000000-0000-4000-8000-000000000000";
-
 export function normaliseToken(input: string): string | null {
   const token = input.trim().replace(/^Bearer\s+/i, "").toLowerCase();
   return /^[a-f0-9]{64}$/.test(token) ? token : null;
 }
 
-async function probeRole(role: Role, token: string): Promise<ConnectError | null> {
-  const result = role === "reviewer"
-    ? await apiRequest(`/applications/${PROBE_ID}/verification`, {
-      token, method: "POST", body: { evidenceRef: "fixture:demo-a" },
-    })
-    : await apiRequest(`/applications/${PROBE_ID}/appeal`, {
-      token, method: "POST", body: { explanation: "Role check" },
-    });
-  if (result.ok) return null;
-  switch (result.error.code) {
-    case "NOT_FOUND": return null; // authenticated with the requested role
-    case "UNAUTHENTICATED": return "INVALID";
-    case "FORBIDDEN": return "WRONG_ROLE";
-    default: return "UNAVAILABLE";
-  }
+/** Asks the API whose token this is: it must be this row's actor, not just the same role. */
+async function checkActor(actor: ActorInfo, token: string): Promise<ConnectError | null> {
+  const result = await getSession(token);
+  if (!result.ok) return result.error.code === "UNAUTHENTICATED" ? "INVALID" : "UNAVAILABLE";
+  return actorMismatch(actor, result.data);
 }
 
 /**
- * Read-only SMS checks at LMT reveal whether the operator recognises a key.
- * Aggregator rows: any decision past the aggregator authentication step.
- * Client rows: sent with aggregator A for a name it may send, so the
- * decision must match the row (allowed / not authorised).
+ * The API names the participant a key belongs to, which must be the row's
+ * own: the aggregator for an aggregator row, the client account for a client
+ * row. Both keys of a kind are valid, so a swap would otherwise pass. Which
+ * names the participant may send with plays no part.
  */
-async function verifySmsKey(
-  id: SmsCredentialId,
-  token: string,
-  aggregatorA: string | null,
-): Promise<SmsVerifyError | null> {
-  const snapshot = await getSnapshot("LMT");
-  if (!snapshot.ok || !snapshot.data.available) return "UNAVAILABLE";
-  const senders = testSenders(snapshot.data.registrations, Math.floor(Date.now() / 1000));
-  if (senders.length === 0) return "NO_TEST_SENDER";
-
+async function verifySmsKey(id: SmsCredentialId, token: string): Promise<SmsVerifyError | null> {
   if (id === "aggregatorA" || id === "aggregatorB") {
-    const result = await smsCheck("LMT", senders[0]!, { aggregator: token });
-    return result.ok ? classifyAggregatorCheck(result.data.reason) : "UNAVAILABLE";
+    const identity = await getSmsIdentity({ aggregator: token });
+    return identity.ok ? classifyAggregatorIdentity(id, identity.data) : "UNAVAILABLE";
   }
-  if (!aggregatorA) return "NEED_AGGREGATOR";
-  for (const sender of senders) {
-    const result = await smsCheck("LMT", sender, { aggregator: aggregatorA, client: token });
-    if (!result.ok) return "UNAVAILABLE";
-    const verdict = classifyClientCheck(id, result.data.reason);
-    if (verdict !== "RETRY_OTHER_SENDER") return verdict;
-  }
-  return "NO_TEST_SENDER";
+  const identity = await getSmsIdentity({ client: token });
+  return identity.ok ? classifyClientIdentity(id, identity.data) : "UNAVAILABLE";
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -113,7 +85,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const info = ACTORS.find((actor) => actor.id === id);
     const token = normaliseToken(input);
     if (!info || !token) return "FORMAT" as const;
-    const error = await probeRole(info.role, token);
+    const error = await checkActor(info, token);
     if (error) return error;
     setTokens((current) => ({ ...current, [id]: token }));
     setActiveId(id);
@@ -133,7 +105,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   // Every SMS key looks alike, so a key pasted into the wrong row is easy to
   // miss. A key that already fills another row (or is an actor token) is
-  // refused, and each key is verified with a read-only SMS check at LMT.
+  // refused, and the API is asked whose key each one is.
   const usedElsewhere = useCallback((id: SmsCredentialId, token: string) =>
     Object.values(tokens).includes(token) ||
     Object.entries(smsTokens).some(([other, value]) => other !== id && value === token), [tokens, smsTokens]);
@@ -142,11 +114,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const token = normaliseSmsToken(input);
     if (!token) return "FORMAT";
     if (usedElsewhere(id, token)) return "DUPLICATE";
-    const error = await verifySmsKey(id, token, smsTokens.aggregatorA ?? null);
+    const error = await verifySmsKey(id, token);
     if (error) return error;
     setSmsTokens((current) => ({ ...current, [id]: token }));
     return null;
-  }, [usedElsewhere, smsTokens.aggregatorA]);
+  }, [usedElsewhere]);
 
   const forgetSms = useCallback((id: SmsCredentialId) => {
     setSmsTokens((current) => {

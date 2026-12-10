@@ -65,7 +65,7 @@ async function main() {
   assert(served.some((text) => text.includes("API is available")),
     "English interface text not found in the bundle");
 
-  const route = await get("/pieteikumi");
+  const route = await get("/pieteicejs/pieteikumi");
   assert(route.response.status === 200 && route.text.includes('lang="lv"'),
     "client-side route did not fall back to index.html");
 

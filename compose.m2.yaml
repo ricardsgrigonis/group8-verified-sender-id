@@ -35,7 +35,7 @@ services:
       PGHOST: postgres
       PGUSER: ${POSTGRES_USER:?run scripts/db-init.sh}
       PGDATABASE: ${POSTGRES_DB:?run scripts/db-init.sh}
-      PGPASSWORD: ${POSTGRES_PASSWORD:?run scripts/db-init.sh}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-}
     volumes:
       - <<: *required-file
         source: ./infra/postgres/migrations/003_applications.sql
@@ -43,7 +43,10 @@ services:
       - <<: *required-file
         source: ./infra/postgres/migrations/004_registration_audit.sql
         target: /004.sql
-    command: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "/003.sql", "-f", "/004.sql"]
+      - <<: *required-file
+        source: ./infra/postgres/migrations/005_aggregator_authorisation.sql
+        target: /005.sql
+    command: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "/003.sql", "-f", "/004.sql", "-f", "/005.sql"]
 
   m2-api-smoke:
     image: trusted-sender-nest:dev

@@ -5,7 +5,8 @@
  */
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
-import { validateCredentialConfig } from "./gateway.mjs";
+import { postgresPassword } from "../../packages/postgres-password/src/postgres-password.mjs";
+import { validateCredentialConfig } from "../../packages/sms-gateway-core/src/gateway.mjs";
 import { createSmsHttpHandler } from "./http.mjs";
 import { loadOperatorSnapshot } from "./postgres.mjs";
 
@@ -20,9 +21,11 @@ if (!Number.isSafeInteger(port) || port < 1 || port > 65535 ||
 const credentials = validateCredentialConfig(
   JSON.parse(await readFile(configFile, "utf8")),
 );
-for (const key of ["PGHOST", "PGUSER", "PGDATABASE", "PGPASSWORD"]) {
+for (const key of ["PGHOST", "PGUSER", "PGDATABASE"]) {
   if (!process.env[key]) throw new Error(`Missing internal PostgreSQL setting ${key}`);
 }
+// From PGPASSWORD_FILE (a mounted secret) or PGPASSWORD; refuse to start with neither.
+postgresPassword();
 
 const server = createServer(createSmsHttpHandler({
   credentials,

@@ -28,5 +28,3 @@ docker-build*.log
 infra/besu/generated
 infra/besu/generated/**
 .env.besu
-
-integrations/nest-api/src/application-workflow.ts

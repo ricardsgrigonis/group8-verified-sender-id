@@ -1,0 +1,748 @@
+# The whole lab in one file, behind one address.
+#
+#   docker compose -f compose.sandbox.yaml up -d --wait
+#
+# Then open http://localhost/ for the web interface. Nothing else is published:
+#
+#   http://localhost/              web interface (React, LV/EN)
+#   http://localhost/api/...       NestJS API, through the web server
+#   http://localhost/gateway/...   Node SMS gateway
+#   http://localhost/sandbox       list of paths
+#   http://localhost/healthz       the proxy itself
+#
+# The routes are in infra/caddy/Caddyfile.
+#
+# PostgreSQL, the four Besu validators and the sync workers are reachable only
+# from other services, never from the host.
+#
+# Images: a plain "up" uses each image if it already exists and builds it only
+# when it is missing. Add --build to rebuild from the Dockerfiles.
+#
+# Start order, enforced by depends_on:
+#   1. setup-*          generate passwords, chain identities, signing keys and
+#                       review credentials into Docker volumes (first run only)
+#   2. postgres         then db-migrate applies the Evolve migrations
+#   3. besu-lmt         then the other three validators, then chain-ready
+#                       confirms the network is settled
+#   4. contract-deploy  deploys the registry once and records its address
+#   5. sms-seed         registers one demo Sender ID and its SMS credentials
+#   6. sync-*, sms-gateway, api, then web once the API is healthy
+#   7. proxy            only once the web server and the gateway are healthy
+#
+# Every step is safe to repeat: "up" on a running sandbox changes nothing.
+#
+# Tokens for the web interface's "Darbojas kā" / "Acting as" page (/loma) and
+# for calling the API directly (review actors and SMS participants):
+#   docker compose -f compose.sandbox.yaml --profile tools run --rm tokens
+#
+# Reset everything, including chain history and all generated secrets:
+#   docker compose -f compose.sandbox.yaml --profile tools down --volumes
+#
+# This file is self-contained and separate from the other compose.*.yaml files
+# and the lab scripts; they keep working as before. It keeps all state in its
+# own Docker volumes and its own chain subnet, so it can sit next to them.
+# A second sandbox (the Playwright tests' tsr-e2e project) needs its own
+# project name, port and chain subnet: -p tsr-e2e with SANDBOX_HTTP_PORT and
+# SANDBOX_CHAIN_PREFIX (default 172.29.189, the first three address bytes).
+# Port 80 is used unless SANDBOX_HTTP_PORT says otherwise. On Windows port 80
+# is often taken already; then start with SANDBOX_HTTP_PORT=8080 (or any free
+# port) and open http://localhost:8080/ instead.
+
+name: trusted-sender-sandbox
+
+# --- images -------------------------------------------------------------------
+
+x-sync-image: &sync-image
+  image: trusted-sender-sync:dev
+  build:
+    context: .
+    dockerfile: infra/docker/sync.Dockerfile
+
+x-contracts-image: &contracts-image
+  image: trusted-sender-contracts:dev
+  build:
+    context: .
+    dockerfile: infra/docker/contracts.Dockerfile
+
+x-nest-image: &nest-image
+  image: trusted-sender-nest:dev
+  build:
+    context: .
+    dockerfile: infra/docker/nest-api.Dockerfile
+
+x-web-image: &web-image
+  image: trusted-sender-web:dev
+  build:
+    context: .
+    dockerfile: infra/docker/web.Dockerfile
+
+# --- shared settings ----------------------------------------------------------
+
+x-setup-job: &setup-job
+  # Root, so the jobs can prepare fresh volumes and hand files to UID 1000,
+  # which the Besu and Node containers run as. No network is needed.
+  user: "0:0"
+  network_mode: none
+  restart: "no"
+
+# Services log in as the restricted application user; the password is a file.
+x-app-database: &app-database
+  PGHOST: postgres
+  PGPORT: "5432"
+  PGUSER: trusted_sender_app
+  PGDATABASE: trusted_sender
+  PGPASSWORD_FILE: /run/secrets/db-app/db_app_password
+
+x-chain: &chain
+  BESU_RPC_URL: http://besu-lmt:8545
+  BESU_EXPECTED_CHAIN_ID: "13378"
+  BESU_DEPLOYMENT_FILE: /deployment/deployment.json
+
+x-besu-node: &besu-node
+  image: hyperledger/besu:26.11.0
+  # Keep four JVMs within a typical laptop's memory.
+  mem_limit: 1400m
+  restart: unless-stopped
+  stop_grace_period: 30s
+  configs:
+    - source: besu-healthcheck
+      target: /healthcheck.sh
+  healthcheck:
+    # Asks the node itself: right chain, and connected to its peers.
+    test: ["CMD", "/bin/bash", "/healthcheck.sh"]
+    interval: 5s
+    timeout: 5s
+    retries: 36
+    start_period: 45s
+
+x-besu-follower: &besu-follower
+  <<: *besu-node
+  depends_on:
+    besu-lmt:
+      condition: service_healthy
+
+x-sync-worker: &sync-worker
+  <<: *sync-image
+  restart: unless-stopped
+  depends_on:
+    contract-deploy:
+      condition: service_completed_successfully
+    db-migrate:
+      condition: service_completed_successfully
+  volumes:
+    - deployment:/deployment:ro
+    - db-app-secret:/run/secrets/db-app:ro
+  networks: [backend, chain]
+  healthcheck:
+    # Healthy only while this operator's copy of the registry is fresh.
+    test:
+      - CMD-SHELL
+      - >-
+        PGPASSWORD="$$(cat "$$PGPASSWORD_FILE")" psql -X -A -t -c
+        "SELECT now() - last_synced_at < interval '45 seconds'
+        FROM operator_scan_cursors WHERE operator_id = '$$OPERATOR_ID'"
+        | grep -qx t
+    interval: 10s
+    timeout: 5s
+    retries: 6
+    start_period: 30s
+
+x-sync-environment: &sync-environment
+  <<: [*app-database, *chain]
+  SYNC_BATCH_SIZE: ${SYNC_BATCH_SIZE:-500}
+  SYNC_POLL_MS: ${SYNC_POLL_MS:-3000}
+
+services:
+  # === 1. Setup: generated once, kept in volumes ==============================
+
+  setup-secrets:
+    <<: *setup-job
+    image: node:26.13.0-bookworm-slim
+    environment:
+      LAB_SECRETS_DIR_MODE: "755"
+    entrypoint:
+      - /bin/bash
+      - -ec
+      - |
+        bash /setup/lab-setup.sh secrets
+        # Services get a volume holding the application password only.
+        cmp -s /secrets/db_app_password /published/db_app_password ||
+          install -m 444 /secrets/db_app_password /published/db_app_password
+        chmod 755 /published
+    volumes:
+      - ./scripts/lab-setup.sh:/setup/lab-setup.sh:ro
+      - db-secrets:/secrets
+      - db-app-secret:/published
+
+  setup-chain:
+    <<: *setup-job
+    image: hyperledger/besu:26.11.0
+    # Without a network the container's own name does not resolve, and Besu's
+    # logging prints a stack trace about it. "localhost" always resolves.
+    hostname: localhost
+    environment:
+      LAB_BOOTNODE_ADDRESS: ${SANDBOX_CHAIN_PREFIX:-172.29.189}.11
+    entrypoint:
+      - /bin/bash
+      - -ec
+      - |
+        bash /setup/lab-setup.sh chain
+        # One settings file for all four validators. The bootnode address is
+        # derived from the LMT key generated above, so it is written here.
+        enode="$$(sed -n 's/^BESU_BOOTNODE_ENODE=//p' /generated/lab.env)"
+        cat > /generated/besu.toml.tmp <<EOF
+        data-path="/var/lib/besu"
+        genesis-file="/chain/genesis.json"
+        network-id=13378
+        p2p-port=30303
+        bootnodes=["$$enode"]
+        rpc-http-enabled=true
+        rpc-http-host="0.0.0.0"
+        rpc-http-port=8545
+        rpc-http-api=["ETH","NET","WEB3","QBFT"]
+        host-allowlist=["localhost","127.0.0.1","besu-lmt","besu-tele2","besu-bite","besu-verifier"]
+        # Free-gas academic chain: allow zero-balance test signers.
+        min-gas-price=0
+        tx-pool-enable-balance-check=false
+        EOF
+        mv /generated/besu.toml.tmp /generated/besu.toml
+        chmod 644 /generated/besu.toml
+    volumes:
+      - ./scripts/lab-setup.sh:/setup/lab-setup.sh:ro
+      - ./infra/besu/qbft-config.json:/config/qbft-config.json:ro
+      - chain:/generated
+
+  setup-roles:
+    <<: *setup-job
+    image: node:26.13.0-bookworm-slim
+    entrypoint:
+      - /bin/bash
+      - -ec
+      - |
+        bash /setup/lab-setup.sh roles
+        # Only the deploy job sees the admin key. Everything else that signs
+        # gets a volume holding the verifier key alone.
+        cmp -s /roles/verifier.key /published/verifier.key ||
+          install -m 600 -o 1000 -g 1000 /roles/verifier.key /published/verifier.key
+        chmod 755 /published
+        # The deploy job (UID 1000) writes the contract record here.
+        chown 1000:1000 /deployment
+    volumes:
+      - ./scripts/lab-setup.sh:/setup/lab-setup.sh:ro
+      - roles:/roles
+      - verifier-key:/published
+      - deployment:/deployment
+
+  setup-credentials:
+    <<: *setup-job
+    image: node:26.13.0-bookworm-slim
+    entrypoint:
+      - /bin/bash
+      - -ec
+      - |
+        bash /setup/lab-setup.sh credentials
+        # The API gets digests only; the raw review tokens stay in their volume.
+        cmp -s /fixture/m2/credentials.json /published/review/credentials.json ||
+          install -m 444 /fixture/m2/credentials.json /published/review/credentials.json
+        chmod 755 /published/review
+        # The seed job (UID 1000) publishes the SMS credential digests here.
+        chown 1000:1000 /published/sms
+        chmod 755 /published/sms
+    volumes:
+      - ./scripts/lab-setup.sh:/setup/lab-setup.sh:ro
+      - ./scripts/m2-fixture.mjs:/setup/m2-fixture.mjs:ro
+      - review-fixture:/fixture/m2
+      - sms-fixture:/fixture/api
+      - review-credentials:/published/review
+      - sms-credentials:/published/sms
+
+  # === 2. Database ============================================================
+
+  postgres:
+    image: postgres:18.6-alpine3.24
+    restart: unless-stopped
+    depends_on:
+      setup-secrets:
+        condition: service_completed_successfully
+    environment:
+      APP_DB_NAME: trusted_sender
+      APP_DB_SCHEMA: trusted_sender
+      APP_DB_OWNER: trusted_sender_owner
+      APP_DB_OWNER_PASSWORD_FILE: /run/secrets/db/db_owner_password
+      APP_DB_USER: trusted_sender_app
+      APP_DB_USER_PASSWORD_FILE: /run/secrets/db/db_app_password
+      APP_DB_TABLESPACE: trusted_sender_data
+      APP_DB_TABLESPACE_DIR: /var/lib/postgresql/tablespaces/trusted_sender_data
+      # Superuser, used only by the one-time init script.
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/db/db_superuser_password
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+      - db-secrets:/run/secrets/db:ro
+    networks: [backend]
+    healthcheck:
+      # TCP only: during first-time initialisation the server listens on its
+      # Unix socket alone, so this stays unhealthy until the init script is done.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${APP_DB_NAME}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 25s
+
+  db-migrate:
+    image: trusted-sender-evolve:dev
+    # Evolve ships its Linux CLI for x86-64 only. On ARM hosts (Apple silicon)
+    # this makes Docker run the image under emulation instead of failing.
+    platform: linux/amd64
+    build:
+      context: ./infra/docker
+      dockerfile: evolve.Dockerfile
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_DB_NAME: trusted_sender
+      APP_DB_SCHEMA: trusted_sender
+      APP_DB_OWNER: trusted_sender_owner
+      APP_DB_OWNER_PASSWORD_FILE: /run/secrets/db/db_owner_password
+      DB_HOST: postgres
+      DB_PORT: "5432"
+    volumes:
+      - ./infra/postgres/migrations:/migrations:ro
+      - db-secrets:/run/secrets/db:ro
+    networks: [backend]
+
+  # === 3. Chain ===============================================================
+
+  besu-lmt:
+    <<: *besu-node
+    depends_on:
+      setup-chain:
+        condition: service_completed_successfully
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx512m"
+      # The first node has nobody to connect to until the others start.
+      MIN_PEERS: "0"
+    command:
+      - --config-file=/chain/besu.toml
+      - --node-private-key-file=/chain/validators/lmt/key
+      - --p2p-host=${SANDBOX_CHAIN_PREFIX:-172.29.189}.11
+    volumes:
+      - chain:/chain:ro
+      - besu-lmt-data:/var/lib/besu
+    networks:
+      chain:
+        ipv4_address: ${SANDBOX_CHAIN_PREFIX:-172.29.189}.11
+
+  besu-tele2:
+    <<: *besu-follower
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx512m"
+      MIN_PEERS: "1"
+    command:
+      - --config-file=/chain/besu.toml
+      - --node-private-key-file=/chain/validators/tele2/key
+      - --p2p-host=${SANDBOX_CHAIN_PREFIX:-172.29.189}.12
+    volumes:
+      - chain:/chain:ro
+      - besu-tele2-data:/var/lib/besu
+    networks:
+      chain:
+        ipv4_address: ${SANDBOX_CHAIN_PREFIX:-172.29.189}.12
+
+  besu-bite:
+    <<: *besu-follower
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx512m"
+      MIN_PEERS: "1"
+    command:
+      - --config-file=/chain/besu.toml
+      - --node-private-key-file=/chain/validators/bite/key
+      - --p2p-host=${SANDBOX_CHAIN_PREFIX:-172.29.189}.13
+    volumes:
+      - chain:/chain:ro
+      - besu-bite-data:/var/lib/besu
+    networks:
+      chain:
+        ipv4_address: ${SANDBOX_CHAIN_PREFIX:-172.29.189}.13
+
+  besu-verifier:
+    <<: *besu-follower
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx512m"
+      MIN_PEERS: "1"
+    command:
+      - --config-file=/chain/besu.toml
+      - --node-private-key-file=/chain/validators/verifier/key
+      - --p2p-host=${SANDBOX_CHAIN_PREFIX:-172.29.189}.14
+    volumes:
+      - chain:/chain:ro
+      - besu-verifier-data:/var/lib/besu
+    networks:
+      chain:
+        ipv4_address: ${SANDBOX_CHAIN_PREFIX:-172.29.189}.14
+
+  # A port that answers is not a chain that accepts transactions. About a
+  # minute after start the validators finish connecting to each other, and the
+  # first one briefly re-syncs and drops pending transactions. This waits until
+  # all four see each other, agree on the validator set, are in sync and keep
+  # producing blocks for several checks in a row, which is after that moment.
+  chain-ready:
+    image: node:26.13.0-bookworm-slim
+    restart: "no"
+    depends_on:
+      besu-lmt:
+        condition: service_healthy
+      besu-tele2:
+        condition: service_healthy
+      besu-bite:
+        condition: service_healthy
+      besu-verifier:
+        condition: service_healthy
+    configs:
+      - source: chain-ready
+        target: /chain-ready.mjs
+    command: ["node", "/chain-ready.mjs"]
+    networks: [chain]
+
+  # === 4. Registry contract ===================================================
+
+  contract-deploy:
+    <<: *contracts-image
+    restart: "no"
+    depends_on:
+      chain-ready:
+        condition: service_completed_successfully
+      setup-roles:
+        condition: service_completed_successfully
+    environment:
+      <<: *chain
+      BESU_ADMIN_KEY_FILE: /roles/admin.key
+      BESU_VERIFIER_KEY_FILE: /roles/verifier.key
+    volumes:
+      - roles:/roles:ro
+      - deployment:/deployment
+    networks: [chain]
+    command: [node, packages/contracts/scripts/besu-deploy.mjs]
+
+  # === 5. Demo data ===========================================================
+
+  sms-seed:
+    <<: *sync-image
+    restart: "no"
+    depends_on:
+      contract-deploy:
+        condition: service_completed_successfully
+      db-migrate:
+        condition: service_completed_successfully
+      setup-credentials:
+        condition: service_completed_successfully
+    environment:
+      <<: [*app-database, *chain]
+      BESU_VERIFIER_KEY_FILE: /verifier-key/verifier.key
+      SMS_FIXTURE_DIR: /fixture/api
+    volumes:
+      - deployment:/deployment:ro
+      - verifier-key:/verifier-key:ro
+      - db-app-secret:/run/secrets/db-app:ro
+      - sms-fixture:/fixture/api
+      - sms-credentials:/published
+    networks: [backend, chain]
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        node --experimental-strip-types apps/sms-gateway/seed-fixture.mjs
+        # The SMS adapters get digests only; raw tokens stay in the fixture volume.
+        cmp -s /fixture/api/credentials.json /published/credentials.json ||
+          cp /fixture/api/credentials.json /published/credentials.json
+
+  # === 6. Services ============================================================
+
+  sync-lmt:
+    <<: *sync-worker
+    environment:
+      <<: *sync-environment
+      OPERATOR_ID: LMT
+
+  sync-tele2:
+    <<: *sync-worker
+    environment:
+      <<: *sync-environment
+      OPERATOR_ID: Tele2
+
+  sync-bite:
+    <<: *sync-worker
+    environment:
+      <<: *sync-environment
+      OPERATOR_ID: Bite
+
+  sms-gateway:
+    <<: *sync-image
+    restart: unless-stopped
+    depends_on:
+      sms-seed:
+        condition: service_completed_successfully
+      db-migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *app-database
+      SMS_API_PORT: "3000"
+      MAX_SNAPSHOT_AGE_SECONDS: ${MAX_SNAPSHOT_AGE_SECONDS:-60}
+      SMS_AUTH_CONFIG_FILE: /sms-credentials/credentials.json
+    volumes:
+      - sms-credentials:/sms-credentials:ro
+      - db-app-secret:/run/secrets/db-app:ro
+    networks: [backend, edge]
+    command: [node, --experimental-strip-types, apps/sms-gateway/server.mjs]
+    healthcheck:
+      # A real decision request: 200 only if the gateway can query PostgreSQL.
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3000/v1/operators/LMT/sms-check', {method: 'POST',
+          headers: {'content-type': 'application/json'}, body: JSON.stringify({senderId: 'healthcheck'})})
+          .then((r) => process.exit(r.status === 200 ? 0 : 1)).catch(() => process.exit(1))
+      interval: 10s
+      timeout: 8s
+      retries: 6
+      start_period: 15s
+
+  api:
+    <<: *nest-image
+    restart: unless-stopped
+    depends_on:
+      sms-seed:
+        condition: service_completed_successfully
+      setup-credentials:
+        condition: service_completed_successfully
+      db-migrate:
+        condition: service_completed_successfully
+      besu-lmt:
+        condition: service_healthy
+    environment:
+      <<: *app-database
+      SMS_API_PORT: "3000"
+      MAX_SNAPSHOT_AGE_SECONDS: ${MAX_SNAPSHOT_AGE_SECONDS:-60}
+      SMS_AUTH_CONFIG_FILE: /sms-credentials/credentials.json
+      M2_CREDENTIALS_FILE: /review-credentials/credentials.json
+      M2_RPC_URL: http://besu-lmt:8545
+      M2_DEPLOYMENT_FILE: /deployment/deployment.json
+      M2_VERIFIER_KEY_FILE: /verifier-key/verifier.key
+    volumes:
+      - sms-credentials:/sms-credentials:ro
+      - review-credentials:/review-credentials:ro
+      - deployment:/deployment:ro
+      - verifier-key:/verifier-key:ro
+      - db-app-secret:/run/secrets/db-app:ro
+    networks: [backend, chain, edge]
+    healthcheck:
+      # /readyz runs a query, so this is healthy only with a working database.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  # The React interface. Its server serves the built bundle and forwards
+  # /api/* to NestJS with the prefix removed, passing on only the Accept,
+  # Authorization, X-Client-Authorization and Content-Type headers.
+  web:
+    <<: *web-image
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      WEB_PORT: "8080"
+      # The NestJS service is called "api" here, not "sms-api-nest" as in
+      # compose.web.yaml.
+      API_UPSTREAM_URL: http://api:3000
+      API_TIMEOUT_MS: ${WEB_API_TIMEOUT_MS:-120000}
+    networks: [edge]
+    healthcheck:
+      # The web server's own check; it does not contact the API.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+
+  # === 7. The one public entrance =============================================
+
+  proxy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+      sms-gateway:
+        condition: service_healthy
+    volumes:
+      # The routes live in their own file.
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+    ports:
+      - "127.0.0.1:${SANDBOX_HTTP_PORT:-80}:80"
+    networks: [edge]
+    healthcheck:
+      # Through the proxy and the web server to the API's database-backed
+      # readiness check.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/api/readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
+
+  # === Tool: run on demand with --profile tools ================================
+
+  tokens:
+    image: node:26.13.0-bookworm-slim
+    profiles: [tools]
+    network_mode: none
+    restart: "no"
+    volumes:
+      - review-fixture:/review:ro
+      - sms-fixture:/sms:ro
+    command:
+      - node
+      - -e
+      - |
+        const read = (file) => JSON.parse(require("node:fs").readFileSync(file, "utf8"));
+        const fixture = read("/sms/fixture.json");
+        console.log(JSON.stringify({
+          note: "Synthetic sandbox credentials. In the web interface paste them on /loma (Darbojas kā / Acting as): each review token into its actor's row, each SMS key into the row of the same name. For the API send each as: Authorization: Bearer <token>",
+          review: read("/review/tokens.json"),
+          sms: { senderId: fixture.senderId, ...read("/sms/secrets.json") },
+        }, null, 2));
+
+# --- embedded files -----------------------------------------------------------
+# Compose substitutes variables in these, so a literal dollar sign is written $$.
+
+configs:
+  besu-healthcheck:
+    content: |
+      #!/bin/bash
+      # JSON-RPC over bash's /dev/tcp, because the image has no curl or wget.
+      rpc() {
+        local body='{"jsonrpc":"2.0","id":1,"method":"'"$$1"'","params":[]}' reply
+        exec 3<>/dev/tcp/127.0.0.1/8545 || return 1
+        printf 'POST / HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: %s\r\nConnection: close\r\n\r\n%s' "$${#body}" "$$body" >&3
+        reply="$$(cat <&3)"
+        exec 3<&- 3>&-
+        sed -n 's/.*"result":"\{0,1\}\([^",}]*\).*/\1/p' <<<"$$reply" | tail -n 1
+      }
+      # 0x3442 is chain 13378.
+      [[ "$$(rpc eth_chainId)" == "0x3442" ]] || exit 1
+      peers="$$(rpc net_peerCount)"
+      [[ "$$peers" == 0x* ]] && (( peers >= $${MIN_PEERS:-0} ))
+
+  chain-ready:
+    content: |
+      // Exits 0 once the four validators form a settled network; 1 on timeout.
+      const NODES = ["besu-lmt", "besu-tele2", "besu-bite", "besu-verifier"];
+      const CHAIN_ID = 13378;
+      const STABLE_ROUNDS = Number(process.env.STABLE_ROUNDS || 6);
+      const MIN_BLOCK = Number(process.env.MIN_BLOCK || 5);
+      const deadline = Date.now() + Number(process.env.TIMEOUT_SECONDS || 300) * 1000;
+
+      async function rpc(node, method, params = []) {
+        const response = await fetch("http://" + node + ":8545", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+          signal: AbortSignal.timeout(4000),
+        });
+        const payload = await response.json();
+        if (payload.error) throw new Error(node + " " + method + ": " + payload.error.message);
+        return payload.result;
+      }
+
+      async function observe(node) {
+        const [chainId, peers, syncing, height, validators] = await Promise.all([
+          rpc(node, "eth_chainId"), rpc(node, "net_peerCount"), rpc(node, "eth_syncing"),
+          rpc(node, "eth_blockNumber"), rpc(node, "qbft_getValidatorsByBlockNumber", ["latest"]),
+        ]);
+        return {
+          node, chainId: Number(chainId), peers: Number(peers), syncing: syncing !== false,
+          height: Number(height), validators: validators.length,
+        };
+      }
+
+      function problemWith(states, previousTip) {
+        for (const s of states) {
+          if (s.chainId !== CHAIN_ID) return s.node + " reports chain " + s.chainId;
+          if (s.validators !== NODES.length) return s.node + " sees " + s.validators + " validators";
+          if (s.peers < NODES.length - 1) return s.node + " has " + s.peers + " of " + (NODES.length - 1) + " peers";
+          if (s.syncing) return s.node + " is still syncing";
+        }
+        const tip = Math.min(...states.map((s) => s.height));
+        if (tip < MIN_BLOCK) return "chain is at block " + tip + ", waiting for block " + MIN_BLOCK;
+        if (tip <= previousTip) return "no new block since the last check";
+        return null;
+      }
+
+      let stable = 0;
+      let previousTip = -1;
+      while (Date.now() < deadline) {
+        let problem;
+        let states = [];
+        try {
+          states = await Promise.all(NODES.map(observe));
+          problem = problemWith(states, previousTip);
+          previousTip = Math.min(...states.map((s) => s.height));
+        } catch (error) {
+          problem = error.message;
+        }
+        if (problem) {
+          stable = 0;
+          console.log("waiting: " + problem);
+        } else {
+          stable += 1;
+          console.log("check " + stable + "/" + STABLE_ROUNDS + " ok: " +
+            states.map((s) => s.node + " block " + s.height + ", " + s.peers + " peers").join("; "));
+          if (stable >= STABLE_ROUNDS) {
+            console.log("PASS: all four validators are connected, in sync and producing blocks.");
+            process.exit(0);
+          }
+        }
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+      }
+      console.error("FAIL: the chain did not settle in time.");
+      process.exit(1);
+
+networks:
+  # Validators and the services that talk to them. Its own subnet, so it does
+  # not collide with the other lab's 172.29.188.0/24.
+  chain:
+    ipam:
+      config:
+        - subnet: ${SANDBOX_CHAIN_PREFIX:-172.29.189}.0/24
+  # PostgreSQL and the services that use it.
+  backend:
+  # The proxy, the web server and the HTTP services behind them; nothing else
+  # is reachable from the proxy.
+  edge:
+
+volumes:
+  # Generated once by the setup jobs.
+  chain:               # genesis, validator keys, shared Besu settings
+  roles:               # admin and verifier signing keys (deploy job only)
+  verifier-key:        # the verifier key alone (seed job, API)
+  deployment:          # the deployed contract's address record
+  db-secrets:          # all three database passwords (PostgreSQL, migrations)
+  db-app-secret:       # the application password alone (services)
+  review-fixture:      # raw review tokens and their digests
+  review-credentials:  # review token digests alone (API)
+  sms-fixture:         # raw SMS tokens, digests and the seeded Sender ID
+  sms-credentials:     # SMS token digests alone (API, gateway)
+  # Service data.
+  postgres-data:
+  besu-lmt-data:
+  besu-tele2-data:
+  besu-bite-data:
+  besu-verifier-data:

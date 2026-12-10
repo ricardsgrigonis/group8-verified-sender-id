@@ -20,7 +20,8 @@ x-sync-worker: &sync-worker
     PGPORT: "5432"
     PGUSER: ${POSTGRES_USER:?run bash scripts/db-init.sh}
     PGDATABASE: ${POSTGRES_DB:?run bash scripts/db-init.sh}
-    PGPASSWORD: ${POSTGRES_PASSWORD:?run bash scripts/db-init.sh}
+    # Empty when compose.evolve-services.yaml supplies PGPASSWORD_FILE instead.
+    PGPASSWORD: ${POSTGRES_PASSWORD:-}
     SYNC_BATCH_SIZE: ${SYNC_BATCH_SIZE:-500}
     SYNC_POLL_MS: ${SYNC_POLL_MS:-3000}
   volumes:
@@ -44,7 +45,7 @@ services:
       PGPORT: "5432"
       PGUSER: ${POSTGRES_USER:?run bash scripts/db-init.sh}
       PGDATABASE: ${POSTGRES_DB:?run bash scripts/db-init.sh}
-      PGPASSWORD: ${POSTGRES_PASSWORD:?run bash scripts/db-init.sh}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-}
     volumes:
       - ./infra/postgres/migrations/002_operator_sync.sql:/migrations/002_operator_sync.sql:ro
     command: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "/migrations/002_operator_sync.sql"]
@@ -64,7 +65,7 @@ services:
       PGPORT: "5432"
       PGUSER: ${POSTGRES_USER:?run bash scripts/db-init.sh}
       PGDATABASE: ${POSTGRES_DB:?run bash scripts/db-init.sh}
-      PGPASSWORD: ${POSTGRES_PASSWORD:?run bash scripts/db-init.sh}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-}
     volumes:
       - ./infra/postgres/rollback-smoke.sql:/tests/rollback-smoke.sql:ro
     command: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "/tests/rollback-smoke.sql"]
@@ -94,4 +95,4 @@ services:
     environment:
       <<: *sync-environment
       OPERATOR_ID: LMT
-    command: ["node", "--experimental-strip-types", "packages/contracts/scripts/besu-db-sync-smoke.mjs"]
+    command: ["node", "--experimental-strip-types", "apps/registry-sync/besu-db-sync-smoke.mjs"]

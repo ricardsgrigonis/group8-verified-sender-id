@@ -19,16 +19,17 @@ jobs:
         uses: actions/checkout@v7
       - name: Check worker script syntax
         run: |
-          node --check packages/contracts/scripts/besu-db-sync.mjs
-          node --check packages/contracts/scripts/besu-db-sync-smoke.mjs
-          node --check apps/sms-gateway/gateway.mjs
+          node --check apps/registry-sync/besu-db-sync.mjs
+          node --check apps/registry-sync/besu-db-sync-smoke.mjs
+          node --check packages/registry-abi/src/sender-registry.mjs
+          node --check packages/postgres-password/src/postgres-password.mjs
+          node --check packages/sms-gateway-core/src/gateway.mjs
           node --check apps/sms-gateway/postgres.mjs
           node --check apps/sms-gateway/server.mjs
-          node --check apps/sms-gateway/chain-ethers.mjs
           node --check apps/sms-gateway/seed-fixture.mjs
           node --check apps/sms-gateway/smoke.mjs
           node --check apps/sms-gateway/revocation-smoke.mjs
-          node --check apps/sms-gateway/gateway.test.mjs
+          node --check packages/sms-gateway-core/test/gateway.test.mjs
           node --check apps/sms-gateway/http.mjs
           node --check apps/sms-gateway/http.test.mjs
           bash -n scripts/besu-init.sh scripts/db-init.sh scripts/besu-roles-init.sh scripts/api-fixture-init.sh
@@ -47,10 +48,12 @@ jobs:
           docker compose build hardhat-node
           docker buildx build --load \
             -f infra/docker/sync.Dockerfile -t trusted-sender-sync:dev .
-      - name: Verify fixture ethers resolution inside built Docker image
+      - name: Verify each service resolves its own ethers inside the built image
         run: |
-          docker run --rm --network none trusted-sender-sync:dev \
-            node --input-type=module -e 'import("./apps/sms-gateway/chain-ethers.mjs").then(m => { if (!m.version.startsWith("6.")) throw new Error("Unexpected ethers version"); console.log("PASS: fixture ethers resolves from contracts workspace"); })'
+          for app in registry-sync sms-gateway; do
+            docker run --rm --network none --workdir "/workspace/apps/$app" trusted-sender-sync:dev \
+              node --input-type=module -e 'import("ethers").then(m => { if (!m.version.startsWith("6.")) throw new Error("Unexpected ethers version"); console.log("PASS: ethers resolves from this service"); })'
+          done
       - name: Start real Besu and persistent PostgreSQL
         run: |
           docker compose --env-file .env.besu --env-file .env.db \
@@ -99,7 +102,7 @@ jobs:
       - name: Test gateway credentials and policy without external services
         run: |
           docker run --rm --network none trusted-sender-contracts:dev \
-            node --experimental-strip-types --test apps/sms-gateway/*.test.mjs
+            node --experimental-strip-types --test packages/sms-gateway-core/test/*.test.mjs packages/postgres-password/test/*.test.mjs apps/sms-gateway/*.test.mjs
       - name: Prepare isolated API fixture directory without validator mounts
         run: bash scripts/api-fixture-init.sh
       - name: Seed active real Besu Sender ID and off-chain client accounts

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   apiRequest, type ApiError, type ApplicationDetail as Detail, type ApplicationRecord, type HistoryEntry,
 } from "../api.ts";
@@ -7,9 +7,11 @@ import { formatDateTime } from "../format.ts";
 import { icons } from "../icons.tsx";
 import { useT } from "../i18n/index.tsx";
 import type { Dictionary } from "../i18n/lv.ts";
+import { loadedFor, loadHistoryPages, shownFor, type Loaded } from "../paging.ts";
 import { Link, paths, useNavigationState } from "../router.tsx";
 import { useSession, type Role } from "../session.tsx";
 import { useApi } from "../useApi.ts";
+import { AggregatorPanel } from "./AggregatorPanel.tsx";
 import { ReviewerActions } from "./ReviewerActions.tsx";
 
 type StepState = "done" | "current" | "todo" | "failed" | "pending";
@@ -61,6 +63,11 @@ function Timeline({ app }: { app: ApplicationRecord }) {
 function historyDetails(entry: HistoryEntry, lv: Dictionary) {
   const d = entry.details ?? {};
   const record = entry.record;
+  // A chain change one reviewer started and another completed (by retrying it)
+  // is recorded under the one who completed it; show who decided.
+  const requestedBy = typeof d.requestedBy === "string" && d.requestedBy !== entry.actor_id
+    ? <span className="muted"> · {lv.detail.history.requestedBy(d.requestedBy)}</span>
+    : null;
   switch (entry.action) {
     case "MOCK_KYB_CHECKED": {
       const result = d.result === "VERIFIED" || d.result === "FAILED" ? lv.application.kyb[d.result] : String(d.result ?? "");
@@ -79,7 +86,21 @@ function historyDetails(entry: HistoryEntry, lv: Dictionary) {
     case "REGISTERED":
     case "REGISTRATION_REVERTED":
     case "REGISTRATION_REPLACED":
-      return typeof d.transactionHash === "string" ? <Hex value={d.transactionHash} keep={8} /> : null;
+      return typeof d.transactionHash === "string"
+        ? <span><Hex value={d.transactionHash} keep={8} />{requestedBy}</span>
+        : null;
+    case "AGGREGATOR_CHANGE_PREPARED":
+    case "AGGREGATOR_AUTHORISED":
+    case "AGGREGATOR_UNAUTHORISED":
+    case "AGGREGATOR_CHANGE_REVERTED":
+    case "AGGREGATOR_CHANGE_REPLACED":
+      return (
+        <span>
+          {String(d.aggregatorName ?? "")} · {String(d.reason ?? "")}
+          {typeof d.transactionHash === "string" && <> · <Hex value={d.transactionHash} keep={8} /></>}
+          {requestedBy}
+        </span>
+      );
     default:
       return null;
   }
@@ -175,17 +196,31 @@ export function ApplicationDetail({ id, role }: { id: string; role: Role }) {
   const { active } = useSession();
   const navState = useNavigationState<{ banner?: "submitted" | "appealed" }>();
   const [banner, setBanner] = useState(navState?.banner ?? null);
-  const [older, setOlder] = useState<{ entries: HistoryEntry[]; cursor: string | null } | null>(null);
   const token = active?.role === role ? active.token : null;
   const t = lv.detail;
   const back = role === "reviewer"
     ? { to: paths.reviewerQueue, label: lv.review.back }
     : { to: paths.myApplications, label: t.back };
 
-  const detail = useApi<Detail>(
-    token ? (signal) => apiRequest(`/applications/${id}`, { token, signal }) : null,
-    [token, id],
+  // History pages shown. Every refresh reloads all of them (see paging.ts), so
+  // new entries also appear after "load more" was used.
+  const historyKey = `${token ?? ""}|${id}`;
+  const [historyPages, setHistoryPages] = useState({ key: historyKey, pages: 1 });
+  const pages = historyPages.key === historyKey ? historyPages.pages : 1;
+
+  const detail = useApi<Loaded<Detail>>(
+    token
+      ? async (signal) => loadedFor(historyKey, await loadHistoryPages(
+        (after) => apiRequest<Detail>(`/applications/${id}${after ? `?after=${after}` : ""}`, { token, signal }),
+        pages,
+      ))
+      : null,
+    [token, id, pages],
   );
+  // useApi clears its data while more history pages load; keep showing the
+  // entries already loaded for this application meanwhile (see shownFor).
+  const lastDetail = useRef<Loaded<Detail> | null>(null);
+  if (detail.data) lastDetail.current = detail.data;
 
   if (!token || !active) {
     return (
@@ -196,21 +231,14 @@ export function ApplicationDetail({ id, role }: { id: string; role: Role }) {
     );
   }
 
-  const data = detail.data;
+  const data = shownFor(historyKey, detail.data, lastDetail.current);
   const app = data?.application;
   const applicantId = data?.history.find((entry) => entry.action === "SUBMITTED")?.actor_id ?? null;
-  const entries = data ? [...data.history, ...(older?.entries ?? [])] : [];
-  const historyCursor = older ? older.cursor : data?.nextHistoryCursor ?? null;
+  const entries = data?.history ?? [];
+  const historyCursor = data?.nextHistoryCursor ?? null;
 
-  async function loadMoreHistory() {
-    if (!historyCursor || !token) return;
-    const result = await apiRequest<Detail>(`/applications/${id}?after=${historyCursor}`, { token });
-    if (result.ok) {
-      setOlder((current) => ({
-        entries: [...(current?.entries ?? []), ...result.data.history],
-        cursor: result.data.nextHistoryCursor,
-      }));
-    }
+  function loadMoreHistory() {
+    setHistoryPages({ key: historyKey, pages: pages + 1 });
   }
 
   return (
@@ -249,6 +277,10 @@ export function ApplicationDetail({ id, role }: { id: string; role: Role }) {
               reviewerId={active.id}
               onChange={() => void detail.reload()}
             />
+          )}
+
+          {role === "reviewer" && app.status === "ACTIVE" && (
+            <AggregatorPanel applicationId={app.id} token={token} onChange={() => void detail.reload()} />
           )}
 
           <section className="panel facts">
@@ -332,7 +364,7 @@ export function ApplicationDetail({ id, role }: { id: string; role: Role }) {
             )}
           </div>
 
-          <History entries={entries} cursor={historyCursor} onMore={() => void loadMoreHistory()} />
+          <History entries={entries} cursor={historyCursor} onMore={loadMoreHistory} />
         </>
       )}
     </>

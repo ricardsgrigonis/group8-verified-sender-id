@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import {
   decideSms,
   type SmsResult,
-} from "../../../apps/sms-gateway/gateway.mjs";
+} from "../../../packages/sms-gateway-core/src/gateway.mjs";
 import { CredentialsService } from "./credentials.service.js";
 import { SnapshotService } from "./snapshot.service.js";
 

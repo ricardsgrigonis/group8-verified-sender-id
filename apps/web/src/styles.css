@@ -11,7 +11,8 @@
   --text: #e2e7ee;
   --text-strong: #f4f7fb;
   --muted: #8f9aab;
-  --faint: #6b7686;
+  /* Dimmer than --muted, but at least 4.5:1 on every surface, --surface-2 included. */
+  --faint: #838ea0;
   --accent: #4cc2d9;
   --accent-soft: rgba(76, 194, 217, 0.12);
   --ok: #4fc58c;
@@ -830,6 +831,8 @@ a.actor:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .tag + .tag { margin-left: 0.3rem; }
 
 .row-differs td { background: var(--warn-soft); }
+/* Copies that disagree on aggregators: one line per operator. */
+.aggregators-by-operator { white-space: nowrap; line-height: 1.8; }
 .reg { font-size: 0.82rem; font-weight: 600; }
 .reg-active { color: var(--ok); }
 .reg-revoked { color: var(--error); }

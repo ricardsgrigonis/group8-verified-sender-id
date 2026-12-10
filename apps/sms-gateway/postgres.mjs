@@ -7,7 +7,8 @@
  * A pooled driver should replace process-per-request SQL for production.
  */
 import { spawn } from "node:child_process";
-import { OPERATOR_IDS } from "./gateway.mjs";
+import { postgresPassword } from "../../packages/postgres-password/src/postgres-password.mjs";
+import { OPERATOR_IDS } from "../../packages/sms-gateway-core/src/gateway.mjs";
 
 const SNAPSHOT_SQL = (operator) => `
   SELECT jsonb_build_object(
@@ -57,7 +58,9 @@ const SNAPSHOT_SQL = (operator) => `
 export function runPsql(sql, { timeoutMs = 5000 } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn("psql", ["-X", "-A", "-t", "-q", "-v", "ON_ERROR_STOP=1"], {
-      env: { ...process.env, PGCONNECT_TIMEOUT: "3" },
+      // From PGPASSWORD_FILE (a mounted secret) or PGPASSWORD. A missing
+      // password rejects this promise, so the caller fails closed.
+      env: { ...process.env, PGPASSWORD: postgresPassword(), PGCONNECT_TIMEOUT: "3" },
       stdio: ["pipe", "pipe", "pipe"],
     });
     let stdout = "";

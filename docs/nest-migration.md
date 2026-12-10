@@ -20,7 +20,7 @@ SMS. This is still an academic simulation, not real mobile operator ingress.
   `$1`-parameterized operator-scoped PostgreSQL snapshot query,
   bounded connection/query timeouts, shutdown cleanup.
 - `src/sms.service.ts`: calls the **same** `decideSms` policy from
-  `apps/sms-gateway/gateway.mjs`. Its identities still come from
+  `packages/sms-gateway-core/src/gateway.mjs`. Its identities still come from
   two independent digest-only bearer credential allowlists, never from
   caller-submitted `aggregatorId` or `clientAccountId` fields.
 - `src/sms.controller.ts`: `POST /v1/operators/:operator/sms-check`,

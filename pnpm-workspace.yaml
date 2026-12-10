@@ -1,6 +1,9 @@
 packages:
   - "packages/*"
   - "apps/*"
+  # These services have their own workspace and lockfile.
+  - "!apps/registry-sync"
+  - "!apps/sms-gateway"
   # The React interface has its own workspace and lockfile.
   - "!apps/web"
 

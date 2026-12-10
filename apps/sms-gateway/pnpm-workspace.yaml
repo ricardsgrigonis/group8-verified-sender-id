@@ -1,0 +1,5 @@
+# Isolated from the root workspace, like integrations/nest-api. The HTTP
+# server itself has no npm dependency; ethers is here for the fixture tools
+# in this folder that write to the chain (seed-fixture, revocation-smoke).
+packages:
+  - "."

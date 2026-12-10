@@ -18,7 +18,6 @@ RUN test -w /workspace
 # containers can work with no external network at runtime.
 # Any compiler download / dependency error fails the build immediately.
 RUN pnpm install --frozen-lockfile && pnpm contracts:build && \
-    test -s packages/contracts/artifacts/contracts/SenderRegistry.sol/SenderRegistry.json && \
-    node --input-type=module -e "import('./apps/sms-gateway/chain-ethers.mjs').then(m => { if (!m.version.startsWith('6.')) throw new Error('Unexpected ethers version'); })"
+    test -s packages/contracts/artifacts/contracts/SenderRegistry.sol/SenderRegistry.json
 
 CMD ["pnpm", "contracts:test"]

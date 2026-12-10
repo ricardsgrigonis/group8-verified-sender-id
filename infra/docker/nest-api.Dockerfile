@@ -10,12 +10,17 @@ COPY --chown=node:node integrations/nest-api/package.json \
   integrations/nest-api/pnpm-workspace.yaml \
   integrations/nest-api/pnpm-lock.yaml \
   integrations/nest-api/tsconfig.json ./integrations/nest-api/
+COPY --chown=node:node packages/application-review/package.json ./packages/application-review/
 COPY --chown=node:node packages/application-review/src/workflow.mts ./packages/application-review/src/
 COPY --chown=node:node integrations/nest-api/src ./integrations/nest-api/src
-COPY --chown=node:node apps/sms-gateway/gateway.mjs \
-  apps/sms-gateway/gateway.d.mts ./apps/sms-gateway/
+COPY --chown=node:node packages/sms-gateway-core/src/gateway.mjs \
+  packages/sms-gateway-core/src/gateway.d.mts ./packages/sms-gateway-core/src/
 COPY --chown=node:node packages/sms-policy/src/evaluate.mts \
   ./packages/sms-policy/src/evaluate.mts
+COPY --chown=node:node packages/registry-abi/src/sender-registry.mjs \
+  packages/registry-abi/src/sender-registry.d.mts ./packages/registry-abi/src/
+COPY --chown=node:node packages/postgres-password/src/postgres-password.mjs \
+  packages/postgres-password/src/postgres-password.d.mts ./packages/postgres-password/src/
 
 RUN chown node:node /workspace
 USER node

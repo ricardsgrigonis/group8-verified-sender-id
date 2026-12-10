@@ -9,7 +9,11 @@ x-besu-node: &besu-node
     JAVA_TOOL_OPTIONS: "-Xms128m -Xmx512m"
   restart: unless-stopped
   networks: [besu-lab]
-  env_file: [.env.besu]
+  # Optional, so the lab can pass one generated env file on the command line
+  # instead (--env-file infra/besu/generated/lab.env; see compose.setup.yaml).
+  env_file:
+    - path: .env.besu
+      required: false
   healthcheck:
     test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8545'"]
     interval: 5s

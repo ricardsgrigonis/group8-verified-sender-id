@@ -1,32 +1,20 @@
 import { useState } from "react";
-import {
-  APPLICATION_STATUSES, apiRequest, type ApiError, type ApplicationPage,
-  type ApplicationStatus, type ApplicationSummary,
-} from "../api.ts";
+import { APPLICATION_STATUSES, type ApplicationStatus } from "../api.ts";
 import { ErrorNotice, PageHeader, RiskFlags, RoleRequired, StatusTag } from "../components.tsx";
 import { formatDateTime } from "../format.ts";
 import { icons } from "../icons.tsx";
 import { useT } from "../i18n/index.tsx";
 import { Link, navigate, paths } from "../router.tsx";
 import { useSession } from "../session.tsx";
-import { useApi } from "../useApi.ts";
-
-const PAGE_SIZE = 25;
+import { usePagedApplications } from "../usePagedApplications.ts";
 
 export function MyApplications() {
   const lv = useT();
   const { active } = useSession();
   const [status, setStatus] = useState<ApplicationStatus | "">("");
-  const [older, setOlder] = useState<{ items: ApplicationSummary[]; cursor: string | null } | null>(null);
-  const [moreError, setMoreError] = useState<ApiError | null>(null);
   const t = lv.myApplications;
   const token = active?.role === "applicant" ? active.token : null;
-  const query = `/applications?limit=${PAGE_SIZE}${status ? `&status=${status}` : ""}`;
-
-  const first = useApi<ApplicationPage>(
-    token ? (signal) => apiRequest(query, { token, signal }) : null,
-    [token, query],
-  );
+  const list = usePagedApplications(token, status || null);
 
   if (!token) {
     return (
@@ -37,28 +25,7 @@ export function MyApplications() {
     );
   }
 
-  const firstItems = first.data?.applications ?? [];
-  const items = older ? [...firstItems, ...older.items] : firstItems;
-  const cursor = older ? older.cursor : first.data?.nextCursor ?? null;
-
-  async function loadMore() {
-    if (!cursor || !token) return;
-    const result = await apiRequest<ApplicationPage>(`${query}&before=${encodeURIComponent(cursor)}`, { token });
-    if (!result.ok) {
-      setMoreError(result.error);
-      return;
-    }
-    setMoreError(null);
-    setOlder((current) => ({
-      items: [...(current?.items ?? []), ...result.data.applications],
-      cursor: result.data.nextCursor,
-    }));
-  }
-
-  function changeFilter(value: ApplicationStatus | "") {
-    setStatus(value);
-    setOlder(null);
-  }
+  const items = list.items;
 
   return (
     <>
@@ -72,7 +39,7 @@ export function MyApplications() {
           </Link>
         )}
       />
-      {first.error && <ErrorNotice error={first.error} />}
+      {list.error && <ErrorNotice error={list.error} />}
       <section className="panel">
         <header className="panel-header">
           <div className="filter">
@@ -81,7 +48,7 @@ export function MyApplications() {
               id="status-filter"
               className="select"
               value={status}
-              onChange={(event) => changeFilter(event.target.value as ApplicationStatus | "")}
+              onChange={(event) => setStatus(event.target.value as ApplicationStatus | "")}
             >
               <option value="">{t.filterAll}</option>
               {APPLICATION_STATUSES.map((value) => (
@@ -91,13 +58,13 @@ export function MyApplications() {
           </div>
           <div className="panel-tools">
             <span className="panel-meta">{t.count(items.length)}</span>
-            <button className="button button-icon" type="button" onClick={() => void first.reload()} title={lv.detail.refresh}>
+            <button className="button button-icon" type="button" onClick={() => void list.reload()} title={lv.detail.refresh}>
               {icons.refresh}
               <span className="visually-hidden">{lv.detail.refresh}</span>
             </button>
           </div>
         </header>
-        {!first.loading && items.length === 0 ? (
+        {!list.loading && items.length === 0 ? (
           <div className="empty-state">
             <p className="muted">{t.empty}</p>
             {!status && <Link className="button" to={paths.newApplication}>{t.emptyAction}</Link>}
@@ -132,10 +99,9 @@ export function MyApplications() {
             </table>
           </div>
         )}
-        {moreError && <ErrorNotice error={moreError} />}
-        {cursor && (
+        {list.hasMore && (
           <div className="panel-footer">
-            <button className="button" type="button" onClick={() => void loadMore()}>{t.loadMore}</button>
+            <button className="button" type="button" onClick={list.loadMore}>{t.loadMore}</button>
           </div>
         )}
       </section>

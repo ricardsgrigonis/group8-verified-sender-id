@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { apiRequest, type ApiError, type ApplicationPage, type ApplicationSummary } from "../api.ts";
 import { ErrorNotice, Hex, PageHeader, RiskFlags, RoleRequired, StatusTag } from "../components.tsx";
 import { formatDateTime } from "../format.ts";
 import { icons } from "../icons.tsx";
@@ -7,7 +6,7 @@ import { useT } from "../i18n/index.tsx";
 import type { Dictionary } from "../i18n/lv.ts";
 import { Link, navigate, paths } from "../router.tsx";
 import { useSession } from "../session.tsx";
-import { useApi } from "../useApi.ts";
+import { usePagedApplications } from "../usePagedApplications.ts";
 
 type Tab = { key: string; label: string; statuses: string | null };
 
@@ -34,24 +33,15 @@ function modes(t: Dictionary["queue"]) {
 }
 type Mode = keyof ReturnType<typeof modes>;
 
-const PAGE_SIZE = 25;
-
 export function ReviewerQueue({ mode }: { mode: Mode }) {
   const lv = useT();
   const t = lv.queue;
   const { active } = useSession();
   const config = modes(t)[mode];
   const [tabKey, setTabKey] = useState(config.tabs[0]!.key);
-  const [older, setOlder] = useState<{ items: ApplicationSummary[]; cursor: string | null } | null>(null);
-  const [moreError, setMoreError] = useState<ApiError | null>(null);
   const token = active?.role === "reviewer" ? active.token : null;
   const tab = config.tabs.find((candidate) => candidate.key === tabKey) ?? config.tabs[0]!;
-  const query = `/applications?limit=${PAGE_SIZE}${tab.statuses ? `&status=${tab.statuses}` : ""}`;
-
-  const first = useApi<ApplicationPage>(
-    token ? (signal) => apiRequest(query, { token, signal }) : null,
-    [token, query],
-  );
+  const list = usePagedApplications(token, tab.statuses);
 
   if (!token) {
     return (
@@ -62,33 +52,13 @@ export function ReviewerQueue({ mode }: { mode: Mode }) {
     );
   }
 
-  const items = [...(first.data?.applications ?? []), ...(older?.items ?? [])];
-  const cursor = older ? older.cursor : first.data?.nextCursor ?? null;
+  const items = list.items;
   const showTx = mode === "registration";
-
-  async function loadMore() {
-    if (!cursor || !token) return;
-    const result = await apiRequest<ApplicationPage>(`${query}&before=${encodeURIComponent(cursor)}`, { token });
-    if (!result.ok) {
-      setMoreError(result.error);
-      return;
-    }
-    setMoreError(null);
-    setOlder((current) => ({
-      items: [...(current?.items ?? []), ...result.data.applications],
-      cursor: result.data.nextCursor,
-    }));
-  }
-
-  function selectTab(key: string) {
-    setTabKey(key);
-    setOlder(null);
-  }
 
   return (
     <>
       <PageHeader title={config.title} meta={config.subtitle} />
-      {first.error && <ErrorNotice error={first.error} />}
+      {list.error && <ErrorNotice error={list.error} />}
       <section className="panel">
         <header className="panel-header">
           <div className="tabs" role="tablist" aria-label={config.title}>
@@ -99,7 +69,7 @@ export function ReviewerQueue({ mode }: { mode: Mode }) {
                 role="tab"
                 aria-selected={candidate.key === tab.key}
                 className={`tab${candidate.key === tab.key ? " tab-active" : ""}`}
-                onClick={() => selectTab(candidate.key)}
+                onClick={() => setTabKey(candidate.key)}
               >
                 {candidate.label}
               </button>
@@ -107,13 +77,13 @@ export function ReviewerQueue({ mode }: { mode: Mode }) {
           </div>
           <div className="panel-tools">
             <span className="panel-meta">{lv.myApplications.count(items.length)}</span>
-            <button className="button button-icon" type="button" onClick={() => void first.reload()} title={lv.detail.refresh}>
+            <button className="button button-icon" type="button" onClick={() => void list.reload()} title={lv.detail.refresh}>
               {icons.refresh}
               <span className="visually-hidden">{lv.detail.refresh}</span>
             </button>
           </div>
         </header>
-        {!first.loading && items.length === 0 ? (
+        {!list.loading && items.length === 0 ? (
           <div className="empty-state"><p className="muted">{t.empty}</p></div>
         ) : (
           <div className="table-wrap">
@@ -151,10 +121,9 @@ export function ReviewerQueue({ mode }: { mode: Mode }) {
             </table>
           </div>
         )}
-        {moreError && <ErrorNotice error={moreError} />}
-        {cursor && (
+        {list.hasMore && (
           <div className="panel-footer">
-            <button className="button" type="button" onClick={() => void loadMore()}>{lv.myApplications.loadMore}</button>
+            <button className="button" type="button" onClick={list.loadMore}>{lv.myApplications.loadMore}</button>
           </div>
         )}
       </section>

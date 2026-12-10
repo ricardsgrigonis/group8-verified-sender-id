@@ -1,0 +1,85 @@
+# One-shot setup jobs for the lab. They generate what the host scripts
+# besu-init.sh, besu-roles-init.sh, db-init.sh, api-fixture-init.sh and
+# m2-fixture-init.sh generate, without needing Bash or OpenSSL on the host:
+#
+#   docker compose -f compose.setup.yaml up
+#
+# Everything lands in infra/besu/generated/, which is ignored by Git:
+#   secrets/                    setup-secrets  database passwords, one file each
+#   genesis.json, validators/   setup-chain
+#   lab.env                     setup-chain    the one env file for lab commands
+#   roles/                      setup-roles
+#   m2/, api/                   setup-credentials
+#
+# Run it as often as you like. Each job keeps finished work and exits; a job
+# that finds half-finished output stops with an error instead of regenerating.
+# The jobs need no network and no other service.
+#
+# Afterwards:
+#   - compose.evolve.yaml mounts the password files as Compose secrets and
+#     needs no env file at all.
+#   - the chain and the service overlays take the generated env file, which
+#     holds no password:
+#       docker compose --env-file infra/besu/generated/lab.env \
+#         -f compose.yaml -f compose.besu.yaml --profile besu up -d
+#   - compose.evolve-services.yaml shows the full command that runs the sync
+#     workers, the SMS gateway and the API on that database.
+#
+# Full reset: remove infra/besu/generated/ together with the Besu and
+# PostgreSQL volumes. Keys, passwords and stored data only make sense as a set.
+
+x-setup-job: &setup-job
+  # Root inside the container, so the jobs can create the folders and then hand
+  # the files to UID 1000, which the Besu and Node containers run as.
+  user: "0:0"
+  network_mode: none
+  restart: "no"
+
+services:
+  # Most jobs mount only their own subfolder, never the validator keys.
+  setup-secrets:
+    <<: *setup-job
+    image: node:26.13.0-bookworm-slim
+    entrypoint: ["/bin/bash", "/setup/lab-setup.sh", "secrets"]
+    volumes:
+      - ./scripts/lab-setup.sh:/setup/lab-setup.sh:ro
+      - ./infra/besu/generated/secrets:/secrets
+
+  setup-chain:
+    <<: *setup-job
+    image: hyperledger/besu:26.11.0
+    # Without a network the container's own name does not resolve, and Besu's
+    # logging prints a stack trace about it. "localhost" always resolves.
+    hostname: localhost
+    depends_on:
+      setup-secrets:
+        condition: service_completed_successfully
+    entrypoint: ["/bin/bash", "/setup/lab-setup.sh", "chain"]
+    volumes:
+      - ./scripts/lab-setup.sh:/setup/lab-setup.sh:ro
+      - ./infra/besu/qbft-config.json:/config/qbft-config.json:ro
+      - ./infra/besu/generated:/generated
+
+  setup-roles:
+    <<: *setup-job
+    image: node:26.13.0-bookworm-slim
+    depends_on:
+      setup-chain:
+        condition: service_completed_successfully
+    entrypoint: ["/bin/bash", "/setup/lab-setup.sh", "roles"]
+    volumes:
+      - ./scripts/lab-setup.sh:/setup/lab-setup.sh:ro
+      - ./infra/besu/generated/roles:/roles
+
+  setup-credentials:
+    <<: *setup-job
+    image: node:26.13.0-bookworm-slim
+    depends_on:
+      setup-roles:
+        condition: service_completed_successfully
+    entrypoint: ["/bin/bash", "/setup/lab-setup.sh", "credentials"]
+    volumes:
+      - ./scripts/lab-setup.sh:/setup/lab-setup.sh:ro
+      - ./scripts/m2-fixture.mjs:/setup/m2-fixture.mjs:ro
+      - ./infra/besu/generated/m2:/fixture/m2
+      - ./infra/besu/generated/api:/fixture/api

@@ -166,6 +166,35 @@ export type ApplicationDetail = {
   nextHistoryCursor: string | null;
 };
 
+// ---------- SMS companies allowed to use a name (verifier only) ----------
+
+/** One aggregator's state for an active name. `authorised` is the registry's current answer. */
+export type AggregatorState = {
+  id: string;
+  displayName: string;
+  authorised: boolean;
+  pending: { authorised: boolean; transactionHash: string } | null;
+};
+export type AggregatorChange = {
+  aggregatorId: string;
+  authorised: boolean;
+  transactionHash: string | null;
+  changed: boolean;
+};
+
+export function getAggregatorStates(applicationId: string, token: string, signal?: AbortSignal) {
+  return apiRequest<{ aggregators: AggregatorState[] }>(`/applications/${applicationId}/aggregators`, { token, signal });
+}
+
+/** Retrying the same change is safe: the API reuses the transaction it signed first. */
+export function setAggregatorAuthorisation(
+  applicationId: string, aggregatorId: string, authorised: boolean, reason: string, token: string,
+) {
+  return apiRequest<AggregatorChange>(`/applications/${applicationId}/aggregators/${aggregatorId}`, {
+    token, method: "POST", body: { authorised, reason },
+  });
+}
+
 // ---------- Operators (see apps/sms-gateway and integrations/nest-api) ----------
 
 export const OPERATORS = ["LMT", "Tele2", "Bite"] as const;
@@ -194,6 +223,27 @@ export function smsCheck(
   return apiRequest<SmsDecision>(`/v1/operators/${operator}/sms-check`, {
     method: "POST",
     body: { senderId },
+    signal,
+    token: credentials.aggregator ?? null,
+    headers: credentials.client ? { "X-Client-Authorization": `Bearer ${credentials.client}` } : {},
+  });
+}
+
+/** GET /session: the actor a review token belongs to. */
+export type SessionIdentity = { id: string; role: "applicant" | "reviewer"; organisation: string | null };
+
+export function getSession(token: string, signal?: AbortSignal) {
+  return apiRequest<SessionIdentity>("/session", { token, signal });
+}
+
+/** GET /v1/sms-identity: whose SMS keys these are; null when not recognised. */
+export type SmsIdentity = { aggregator: { id: string } | null; client: { id: string } | null };
+
+export function getSmsIdentity(
+  credentials: { aggregator?: string | null; client?: string | null },
+  signal?: AbortSignal,
+) {
+  return apiRequest<SmsIdentity>("/v1/sms-identity", {
     signal,
     token: credentials.aggregator ?? null,
     headers: credentials.client ? { "X-Client-Authorization": `Bearer ${credentials.client}` } : {},

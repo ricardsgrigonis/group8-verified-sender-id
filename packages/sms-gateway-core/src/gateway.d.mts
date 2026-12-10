@@ -21,6 +21,10 @@ export interface SmsResult {
 }
 export declare const OPERATOR_IDS: readonly ["LMT", "Tele2", "Bite"];
 export declare function validateCredentialConfig(value: unknown): TrustedCredentials;
+export declare function identifyPrincipal(
+  header: unknown,
+  credentials: TrustedCredentials["aggregators"] | TrustedCredentials["clients"],
+): { id: string } | null;
 export declare function decideSms(input: {
   operatorId: string;
   body: unknown;

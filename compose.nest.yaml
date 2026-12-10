@@ -15,7 +15,8 @@ services:
       PGPORT: "5432"
       PGUSER: ${POSTGRES_USER:?run scripts/db-init.sh}
       PGDATABASE: ${POSTGRES_DB:?run scripts/db-init.sh}
-      PGPASSWORD: ${POSTGRES_PASSWORD:?run scripts/db-init.sh}
+      # Empty when compose.evolve-services.yaml supplies PGPASSWORD_FILE instead.
+      PGPASSWORD: ${POSTGRES_PASSWORD:-}
     volumes:
       - type: bind
         source: ./infra/besu/generated/api/credentials.json

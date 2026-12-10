@@ -7,15 +7,17 @@
  * - PostgreSQL applies events, snapshot rows and cursor in ONE transaction.
  * - Restart resumes from the last committed block and rejects divergent history.
  *
- * The trusted dev container carries the psql CLI but no new npm dependency.
+ * Its only npm dependency is ethers, declared in this folder's package.json.
+ * The container also carries the psql CLI, used to reach PostgreSQL.
  */
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
 import { Interface, JsonRpcProvider, keccak256, toUtf8Bytes } from "ethers";
+import { postgresPassword } from "../../packages/postgres-password/src/postgres-password.mjs";
+import { SENDER_REGISTRY_ABI } from "../../packages/registry-abi/src/sender-registry.mjs";
 import {
   applyRegistryScan, emptyOperatorState,
-} from "../../sms-policy/src/snapshot.mts";
+} from "../../packages/sms-policy/src/snapshot.mts";
 
 const OPERATORS = new Set(["LMT", "Tele2", "Bite"]);
 const EVENT_NAMES = new Set([
@@ -27,7 +29,6 @@ const OPERATOR = process.env.OPERATOR_ID;
 const RPC = process.env.BESU_RPC_URL ?? "http://besu-lmt:8545";
 const CHAIN = Number(process.env.BESU_EXPECTED_CHAIN_ID ?? "13378");
 const DEPLOYMENT = process.env.BESU_DEPLOYMENT_FILE ?? "/deployment/deployment.json";
-const ARTIFACT = resolve("packages/contracts/artifacts/contracts/SenderRegistry.sol/SenderRegistry.json");
 const BATCH_BLOCKS = Number(process.env.SYNC_BATCH_SIZE ?? "500");
 const INTERVAL_MS = Number(process.env.SYNC_POLL_MS ?? "3000");
 const ONCE = process.env.SYNC_ONCE === "1";
@@ -37,6 +38,8 @@ function check(condition, message) {
 }
 const sleep = (ms) => new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
 
+let databasePassword;
+
 function configCheck() {
   check(OPERATORS.has(OPERATOR), "OPERATOR_ID must be LMT, Tele2 or Bite");
   check(Number.isSafeInteger(CHAIN) && CHAIN > 0, "Invalid expected chain ID");
@@ -44,9 +47,11 @@ function configCheck() {
     "SYNC_BATCH_SIZE must be from 1 to 2000");
   check(Number.isSafeInteger(INTERVAL_MS) && INTERVAL_MS >= 1000,
     "SYNC_POLL_MS must be >= 1000");
-  for (const key of ["PGHOST", "PGUSER", "PGDATABASE", "PGPASSWORD"]) {
+  for (const key of ["PGHOST", "PGUSER", "PGDATABASE"]) {
     check(process.env[key], `Missing PostgreSQL configuration: ${key}`);
   }
+  // From PGPASSWORD_FILE (a mounted secret) or PGPASSWORD; fails here if neither.
+  databasePassword = postgresPassword();
 }
 
 function hex32(value, label) {
@@ -91,7 +96,7 @@ function sqlJson(value) {
 async function psql(query) {
   return await new Promise((resolveResult, reject) => {
     const child = spawn("psql", ["-X", "-A", "-t", "-q", "-v", "ON_ERROR_STOP=1"], {
-      env: { ...process.env, PGCONNECT_TIMEOUT: "5" },
+      env: { ...process.env, PGPASSWORD: databasePassword, PGCONNECT_TIMEOUT: "5" },
       stdio: ["pipe", "pipe", "pipe"],
     });
     let stdout = "";
@@ -187,17 +192,14 @@ async function scanOne(provider, iface, registryAddress, state, targetBlock = nu
 
 async function main() {
   configCheck();
-  const [deployment, artifact] = await Promise.all([
-    readFile(DEPLOYMENT, "utf8").then(JSON.parse),
-    readFile(ARTIFACT, "utf8").then(JSON.parse),
-  ]);
+  const deployment = JSON.parse(await readFile(DEPLOYMENT, "utf8"));
   check(deployment.chainId === CHAIN && ADDR.test(deployment.contractAddress),
     "Deployment record is invalid or for a different chain");
   const provider = new JsonRpcProvider(RPC);
   check(Number((await provider.getNetwork()).chainId) === CHAIN, "Wrong Besu chain");
   check(await provider.getCode(deployment.contractAddress) !== "0x",
     "Deployed SenderRegistry bytecode not found");
-  const iface = new Interface(artifact.abi);
+  const iface = new Interface(SENDER_REGISTRY_ABI);
   const registryAddress = deployment.contractAddress.toLowerCase();
 
   console.log(`[${OPERATOR}] starting Besu → PostgreSQL sync: chain ${CHAIN}, contract ${registryAddress}`);

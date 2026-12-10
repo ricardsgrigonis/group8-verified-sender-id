@@ -1,6 +1,8 @@
 # Keep executable scripts and technical configuration usable in WSL/Linux.
 * text=auto
 *.sh text eol=lf
+# evolve.Dockerfile embeds a shell script, which breaks with CRLF line endings.
+*.Dockerfile text eol=lf
 *.sql text eol=lf
 *.yaml text eol=lf
 *.yml text eol=lf

@@ -132,8 +132,8 @@ jobs:
         uses: actions/checkout@v7
       - name: Validate sync sources
         run: |
-          node --check packages/contracts/scripts/besu-db-sync.mjs
-          node --check packages/contracts/scripts/besu-db-sync-smoke.mjs
+          node --check apps/registry-sync/besu-db-sync.mjs
+          node --check apps/registry-sync/besu-db-sync-smoke.mjs
           bash -n scripts/besu-init.sh
           bash -n scripts/besu-roles-init.sh
           bash -n scripts/db-init.sh

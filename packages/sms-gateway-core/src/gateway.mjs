@@ -6,7 +6,7 @@
  * body as an authenticated identity.
  */
 import { createHash, timingSafeEqual } from "node:crypto";
-import { evaluateSms } from "../../packages/sms-policy/src/evaluate.mts";
+import { evaluateSms } from "../../sms-policy/src/evaluate.mts";
 
 export const OPERATOR_IDS = Object.freeze(["LMT", "Tele2", "Bite"]);
 const DIGEST = /^[a-f0-9]{64}$/;

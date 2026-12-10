@@ -1,0 +1,4 @@
+# Isolated from the root workspace, like integrations/nest-api, so the sync
+# worker installs only its own dependency and never needs the contract tools.
+packages:
+  - "."
