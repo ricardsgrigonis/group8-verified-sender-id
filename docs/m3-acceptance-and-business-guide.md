@@ -69,7 +69,7 @@ Registered names stay reserved on the chain permanently, also after revocation. 
 
 1. As `applicant-b`, submit the name from A in different letter case.
 2. The assessment is **Jau aizņemts** with the warning **Jau reģistrēts ķēdē**.
-3. As a verifier, run the company check with **Demo B**. **Apstiprināt** then explains that the name is already registered and cannot be approved.
+3. Switch to a verifier, for example `reviewer-a`. Open **Pieteikumu rinda** → **Gaida lēmumu**, select the duplicate application submitted by `applicant-b` in step 1, and run the company check with **Demo B**. **Apstiprināt** then explains that the name is already registered and cannot be approved.
 
 **Business meaning:** upper and lower case count as the same name, so `CSDD` and `csdd` cannot belong to two organisations. The smart contract enforces this uniqueness for every participant, independently of the interface.
 
