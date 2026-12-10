@@ -6,7 +6,7 @@ University of Latvia, Blockchain for Business, Group 8. This academic prototype 
 
 ## Quick start: the whole lab with one command
 
-You need Git and Docker with Compose v2 (Docker Desktop on Windows or macOS). No Bash, Node.js or other tools are required.
+You need Git and Docker with Compose v2 (Docker Desktop on Windows or macOS). No Bash, Node.js or other tools are required. Give Docker  at least 4–6 GB of memory: the lab runs four Besu validators.
 
 ```bash
 git clone https://github.com/ricardsgrigonis/group8-verified-sender-id.git
@@ -22,7 +22,7 @@ The interface asks for synthetic demo keys on its **Darbojas kā / Acting as** p
 docker compose -f compose.sandbox.yaml --profile tools run --rm tokens
 ```
 
-Paste each review token into its actor's row and each SMS key into the row of the same name. The output also names the seeded demo sender, the one name that an SMS company may already send with. Then follow the browser walkthrough in the [M3 acceptance and demonstration guide](docs/m3-acceptance-and-business-guide.md). Its revocation demonstration (section F) still uses the older lab scripts below.
+Paste each review token into its actor's row and each SMS key into the row of the same name. The output also names the seeded demo sender, the one name that an SMS company may already send with. Then follow the browser walkthrough in the [M3 acceptance and demonstration guide](docs/m3-acceptance-and-business-guide.md).
 
 | Task | Command |
 | --- | --- |
@@ -30,33 +30,7 @@ Paste each review token into its actor's row and each SMS key into the row of th
 | Start again | the same `up -d --wait --build` command |
 | Reset: delete the sandbox's chain, database and generated keys | `docker compose -f compose.sandbox.yaml --profile tools down --volumes` |
 
-Keep `--build`: without it Docker reuses images built from an older checkout. If the first start fails at `sms-seed`, reset and start again: the seed deliberately refuses to repeat a half-finished attempt. The sandbox has its own images, volumes and chain subnet, so it runs next to the older lab without touching it. [Playwright tests against a separate test sandbox](tests/e2e/README.md)
-
-## Run M2 application review and appeals
-
-Use Bash on Linux or WSL, Git, OpenSSL, and Docker Engine or Desktop with Compose v2 and Buildx. The initial build downloads pinned images, dependencies and the Solidity compiler. Allow enough memory for four Besu validators, PostgreSQL and NestJS.
-
-On a **fresh Docker lab**, run:
-
-```bash
-git clone --branch main https://github.com/ricardsgrigonis/group8-verified-sender-id.git
-cd group8-verified-sender-id
-bash scripts/m2-lab.sh fresh
-bash scripts/m2-lab.sh check
-```
-
-For an **existing, deployed and seeded M1 lab**, use its original checkout on `main` and the `existing` startup command. The default Compose project name is shared across clones. The acceptance check writes synthetic applications and registers new names permanently on that lab chain. [Existing-lab setup, expected results and API routes](docs/m2-acceptance-and-business-guide.md)
-
-## Run the M3 web interface
-
-The React interface, in Latvian with an English option (LV | EN switch), is part of the sandbox above. It also runs on top of the older M2 lab: applicant, verifier and operator/SMS screens. Replace `m2-lab.sh` with `m3-lab.sh` in the commands above, or add the interface to an M2 lab that is already running:
-
-```bash
-bash scripts/m3-lab.sh web
-bash scripts/m3-lab.sh check
-```
-
-Open <http://127.0.0.1:13080>. [M3 acceptance and demonstration](docs/m3-acceptance-and-business-guide.md) · [Web interface guide](docs/web-interface.md)
+Keep `--build`: without it Docker reuses images built from an older checkout. If the first start fails at `sms-seed`, reset and start again: the seed deliberately refuses to repeat a half-finished attempt. The sandbox is the only Compose file in the repository. It generates every key, password and token on first start and keeps them, with the chain and the database, in its own Docker volumes.
 
 ## What the prototype checks
 
@@ -70,26 +44,17 @@ Open <http://127.0.0.1:13080>. [M3 acceptance and demonstration](docs/m3-accepta
 
 The lab uses synthetic identities and simulated telecom participants. The M3 React interface covers the applicant, verifier and operator/SMS screens. WebSocket notifications are planned for M4. [Architecture and source map](docs/architecture.md) · [M2 rules and business implications](docs/m2-acceptance-and-business-guide.md)
 
-## Run the accepted M0 and M1 checks
+## Guides
 
-The default Docker Compose file runs the **ephemeral M0 Hardhat development chain**. From the repository root:
-
-```bash
-docker compose config --quiet
-docker compose up --build -d hardhat-node
-docker compose run --rm contract-tests
-docker compose run --rm contract-deploy
-```
-
-RPC defaults to `http://127.0.0.1:8545`. The deployment prints the registry address. Restarting the Hardhat node starts a new chain. To inspect or stop just this node, use `docker compose logs hardhat-node` or `docker compose stop hardhat-node`. [Docker setup and troubleshooting](docs/docker-setup.md)
-
-The **persistent M1 network** runs four Besu QBFT validators, PostgreSQL and three operator synchronizers. The Node SMS adapter and the NestJS adapter expose the same policy on localhost ports 13000 and 13001. The M1 acceptance guide covers fixture seeding, authenticated ALLOW/BLOCK cases, revocation, delayed synchronization and recovery. [M1 acceptance and business interpretation](docs/m1-acceptance-and-business-guide.md)
-
-| Component | Setup and verification |
+| Topic | Guide |
 | --- | --- |
-| Besu and SenderRegistry | [Validator setup](docs/besu-qbft.md) · [Registry deployment and contract checks](docs/besu-contract-deploy.md) |
-| PostgreSQL and operator workers | [Database setup](docs/postgres-setup.md) · [Persistent operator snapshots](docs/besu-postgres-sync.md) |
-| SMS policy and HTTP adapters | [Standalone policy tests](docs/sms-policy.md) · [Node gateway](docs/sms-gateway.md) · [NestJS parity tests](docs/nest-migration.md) |
+| Browser demonstration, actions A to F, with their business meaning | [M3 acceptance and demonstration](docs/m3-acceptance-and-business-guide.md) |
+| Screens, the proxy and developing the interface | [Web interface](docs/web-interface.md) |
+| Application review API, statuses, registration and recovery | [M2 application review and appeals](docs/m2-acceptance-and-business-guide.md) · [Review rules module](docs/m2-application-review.md) |
+| SMS decisions, the two HTTP adapters and revocation | [SMS gateway](docs/sms-gateway.md) · [SMS policy](docs/sms-policy.md) · [M1 acceptance record](docs/m1-acceptance-and-business-guide.md) |
+| Code map and how operators copy the registry | [Architecture](docs/architecture.md) |
+| Milestones and what is planned | [Roadmap](docs/roadmap.md) |
+| Pinned versions | [Runtime and dependencies](docs/runtime-and-dependencies.md) |
 
 ## Run the developer tests
 
@@ -97,31 +62,25 @@ Use the Node.js and pnpm versions pinned in the repository (26.13.0 and 12.18.0)
 
 ```bash
 npm install --global pnpm@12.18.0
-pnpm install --frozen-lockfile
-pnpm contracts:build
-pnpm test
+pnpm install:all
+pnpm test:all
 ```
 
-The root test command runs the Hardhat contract tests, SMS admission and HTTP tests, M2 workflow rules and fixture recovery tests. Use `pnpm test:unit` to run just the Node suites. The NestJS adapter uses its own frozen lockfile. From the same repository root, run:
+`pnpm install:all` installs the root workspace and the four packages that keep their own frozen lockfile: the SMS gateway, the registry sync worker, the web interface and the NestJS API. `pnpm test:all` runs the Node suites, the SMS gateway, web interface and NestJS tests, and the Hardhat contract tests. Use `pnpm test:unit` to run just the root Node suites, or `pnpm test` for those and the contract tests.
+
+The Playwright tests also need Docker. They start a separate test sandbox and run API and browser tests against it:
 
 ```bash
-pnpm --dir integrations/nest-api install --frozen-lockfile
-pnpm --dir integrations/nest-api build
-node --test integrations/nest-api/test/*.test.mjs
+pnpm e2e:install
+pnpm e2e:fresh
 ```
 
-The web interface also has its own lockfile:
+CI runs all of these on every pull request. [Playwright tests](tests/e2e/README.md) · [Workflows](.github/workflows)
 
-```bash
-pnpm --dir apps/web install --frozen-lockfile
-pnpm --dir apps/web build
-pnpm --dir apps/web test
-```
-
-The interface uses the NestJS application routes. The HTTP acceptance test shows them in use. The acceptance test shows the sequence of roles, requests and response assertions for both approval and appeal. [API and responses](docs/m2-acceptance-and-business-guide.md#work-with-the-api) · [HTTP acceptance test](integrations/nest-api/test/application-smoke.mjs) · [Source map](docs/architecture.md)
+The interface uses the NestJS application routes. [API and responses](docs/m2-acceptance-and-business-guide.md#work-with-the-api) · [Request sequence as a test](tests/e2e/api/lifecycle.spec.ts) · [Source map](docs/architecture.md)
 
 Solidity 0.8.38 targets Shanghai. The contract accepts 3–11 ASCII letters, digits, internal spaces or hyphens, with alphanumeric endpoints and at least one letter. Organisation and aggregator IDs are opaque `bytes32`. The contract stores neither personal evidence nor SMS content. [SenderRegistry](packages/contracts/contracts/SenderRegistry.sol) · [Contract tests](packages/contracts/test/SenderRegistry.ts) · [Runtime and dependencies](docs/runtime-and-dependencies.md)
 
 ## Local configuration
 
-M0 runs with its defaults. For M1/M2, setup generates `.env.besu`, `.env.db`, validator and role keys, deployment metadata and synthetic credentials. Keep these with their original lab and volumes. Commit only the public example settings. [Configuration defaults](.env.example)
+The sandbox runs with its defaults. To change the port or a timing, copy `.env.example` to `.env` in the repository folder and edit it: Compose reads that file by itself. `.env` is ignored by Git. [Configuration defaults](.env.example)

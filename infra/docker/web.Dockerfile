@@ -16,12 +16,12 @@ RUN pnpm build && pnpm test && test -s dist/index.html
 FROM node:26.13.0-bookworm-slim
 WORKDIR /srv/web
 COPY --from=build --chown=node:node /workspace/apps/web/dist ./dist
-COPY --chown=node:node apps/web/server.mjs apps/web/smoke.mjs ./
+COPY --chown=node:node apps/web/server.mjs ./
 USER node
 
 ENV NODE_ENV=production \
     WEB_PORT=8080 \
     WEB_ROOT=/srv/web/dist \
-    API_UPSTREAM_URL=http://sms-api-nest:3000
+    API_UPSTREAM_URL=http://api:3000
 EXPOSE 8080
 CMD ["node", "server.mjs"]

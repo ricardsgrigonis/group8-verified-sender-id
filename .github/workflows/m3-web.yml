@@ -36,14 +36,3 @@ jobs:
         run: pnpm build
       - name: Test the static server and API proxy
         run: pnpm test
-
-  fresh-web-lab:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - name: Checkout source
-        uses: actions/checkout@v7
-      - name: Start the M2 lab and the web interface
-        run: bash scripts/m3-lab.sh fresh
-      - name: Verify M2 acceptance and the web interface
-        run: bash scripts/m3-lab.sh check

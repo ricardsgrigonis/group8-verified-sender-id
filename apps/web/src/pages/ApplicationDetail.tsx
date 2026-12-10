@@ -115,7 +115,7 @@ function History({ entries, cursor, onMore }: { entries: HistoryEntry[]; cursor:
         <h2>{t.title}</h2>
         <span className="panel-meta">{entries.length}</span>
       </header>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table className="table">
           <thead>
             <tr>

@@ -1,6 +1,6 @@
 # Technical architecture
 
-The accepted M0/M1 baseline provides the SenderRegistry contract, four Besu QBFT validators, PostgreSQL operator snapshots and two SMS HTTP adapters. M2 adds an off-chain application review workflow to NestJS and PostgreSQL. Hardhat provides the ephemeral contract-test network. Besu supplies the persistent registry for M1 and M2.
+The accepted M0/M1 baseline provides the SenderRegistry contract, four Besu QBFT validators, PostgreSQL operator snapshots and two SMS HTTP adapters. M2 adds an off-chain application review workflow to NestJS and PostgreSQL. Hardhat provides the ephemeral contract-test network. Besu supplies the persistent registry for M1 and M2. One Compose file, `compose.sandbox.yaml`, starts all of it together with the M3 web interface.
 
 ## Follow one application through the code
 
@@ -24,7 +24,9 @@ Both direct approval and an overturned rejection produce `APPROVED_PENDING_CHAIN
 
 ## Operator snapshots and SMS admission
 
-Three independent workers poll Besu over HTTP JSON-RPC, validate event origin and block continuity, and commit the events, projection and scan cursor atomically in PostgreSQL. An operator may learn about a revocation later than its peers. An outdated snapshot blocks admission. Each checked SMS needs an active, unexpired registration, an authorised aggregator and an independently authenticated client with a matching grant. The M2 application status records the historical registration milestone. Current route eligibility comes from the operator's snapshot. [Operator synchronization](besu-postgres-sync.md) · [SMS policy](sms-policy.md)
+Three independent workers poll Besu over HTTP JSON-RPC, validate event origin and block continuity, and commit the events, projection and scan cursor atomically in PostgreSQL. An operator may learn about a revocation later than its peers. An outdated snapshot blocks admission. Each checked SMS needs an active, unexpired registration, an authorised aggregator and an independently authenticated client with a matching grant. The M2 application status records the historical registration milestone. Current route eligibility comes from the operator's snapshot. [SMS policy](sms-policy.md) · [SMS gateway](sms-gateway.md)
+
+`operator_sync_states.registrations_by_key` saves the exact state of the event reducer. The SQL function `apply_operator_registry_scan(jsonb)` updates `operator_registry`, `operator_authorised_aggregators`, `operator_ingested_logs` and `operator_scan_cursors` in one transaction. Each operator is serialised with `SELECT ... FOR UPDATE` and a strictly contiguous block cursor, so a failed batch never advances the committed cursor. The worker verifies the predecessor block hash and stops if its saved history diverges from the chain. It does not rewind automatically, because silently destroying audit data is dangerous. The operator IDs are logical partitions in one database, not independently controlled telecom infrastructure. [Sync worker](../apps/registry-sync/besu-db-sync.mjs) · [Sync schema](../infra/postgres/migrations/002_operator_sync.sql)
 
 ## Planned M3/M4 work
 

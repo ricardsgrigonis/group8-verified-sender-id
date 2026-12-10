@@ -5,6 +5,9 @@ import {
   ACTORS, SMS_CREDENTIALS, useSession, type ActorInfo, type ConnectError, type SmsCredentialId, type SmsVerifyError,
 } from "../session.tsx";
 
+/** Prints every demonstration key. A command, so the same in both languages. */
+const TOKENS_COMMAND = "docker compose -f compose.sandbox.yaml --profile tools run --rm tokens";
+
 function ConnectForm({ actor }: { actor: ActorInfo }) {
   const lv = useT();
   const { connect } = useSession();
@@ -94,10 +97,9 @@ function SmsParticipants() {
     <section className="panel">
       <header className="panel-header">
         <h2>{t.title}</h2>
-        <span className="panel-meta">secrets.json</span>
       </header>
       <p className="panel-intro muted">{t.explain} {t.note}</p>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table className="table">
           <thead>
             <tr>
@@ -149,10 +151,11 @@ export function SessionPage() {
       <PageHeader title={t.title} meta={t.subtitle} />
       <Notice tone="info">
         <p>{t.explain}</p>
+        <p><code className="mono">{TOKENS_COMMAND}</code></p>
         <p className="notice-strong">{t.warning}</p>
       </Notice>
       <section className="panel">
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table className="table">
             <thead>
               <tr>

@@ -1,5 +1,5 @@
 /**
- * SMS participant keys from infra/besu/generated/api/secrets.json.
+ * SMS participant keys: the `sms` part of the sandbox's `tokens` tool output.
  *
  * Every key looks alike, so a key pasted into the wrong row is easy to miss.
  * Each key is checked against the participant it belongs to

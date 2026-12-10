@@ -1,11 +1,11 @@
--- One-time database bootstrap for compose.evolve.yaml.
+-- One-time database bootstrap for the sandbox (compose.sandbox.yaml).
 --
 -- PostgreSQL runs this file once, as the superuser, when the data volume is
 -- first initialised. It creates the roles, tablespace, database and schema.
 -- Tables and functions are NOT created here: Evolve applies the versioned
 -- files in infra/postgres/migrations afterwards, connected as the owner role.
 --
--- Names come from the container environment (see compose.evolve.yaml), so each
+-- Names come from the container environment (see compose.sandbox.yaml), so each
 -- value is defined once. Passwords come from secret files: the environment
 -- only says where each file is mounted.
 \set ON_ERROR_STOP on
@@ -25,7 +25,7 @@
 SELECT :'owner_password' <> '' AND :'app_password' <> '' AS passwords_present \gset
 \if :passwords_present
 \else
-  DO $$ BEGIN RAISE EXCEPTION 'A database password file is missing or empty. Run compose.setup.yaml first.'; END $$;
+  DO $$ BEGIN RAISE EXCEPTION 'A database password file is missing or empty. The setup-secrets step writes them.'; END $$;
 \endif
 
 -- 1. Roles ------------------------------------------------------------------

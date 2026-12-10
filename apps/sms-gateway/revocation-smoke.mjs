@@ -1,11 +1,15 @@
 /**
  * Full M1 live revocation and stale-cache demonstration.
  *
- * Usage, after the normal SMS API smoke has passed:
+ * It is the sandbox's "revocation" tool (compose.sandbox.yaml). Stages, on a
+ * running sandbox:
  *  prepare  -> create a SEPARATE active sender and wait for ALLOW everywhere
  *  revoke   -> with Tele2 worker stopped, revoke on Besu, demonstrate temporary
  *              Tele2 ALLOW, LMT/Bite BLOCK, then Tele2 SNAPSHOT_STALE BLOCK
  *  recover  -> after Tele2 worker restarts, verify SENDER_REVOKED BLOCK.
+ *  abandon  -> give up an unfinished scenario so that prepare can start a new
+ *              one. Needed when the prepared sender expired (two hours after
+ *              prepare) before revoke ran, because revoke then cannot succeed.
  *
  * No real telecom integration; this is a deterministic academic acceptance
  * scenario exercising live Besu, persistent PostgreSQL and the HTTP API.
@@ -20,13 +24,15 @@ import { runPsql } from "./postgres.mjs";
 
 const stage = process.argv[2];
 const RPC = process.env.BESU_RPC_URL ?? "http://besu-lmt:8545";
-const API = process.env.SMS_API_URL ?? "http://sms-api:3000";
+const API = process.env.SMS_API_URL ?? "http://sms-gateway:3000";
 const DIR = process.env.SMS_FIXTURE_DIR ?? "/fixture/api";
 const DEPLOYMENT_FILE = process.env.BESU_DEPLOYMENT_FILE ?? "/deployment/deployment.json";
-const SIGNER_FILE = process.env.BESU_VERIFIER_KEY_FILE ?? "/roles/verifier.key";
+const SIGNER_FILE = process.env.BESU_VERIFIER_KEY_FILE ?? "/verifier-key/verifier.key";
 const TEST_FILE = resolve(DIR, "revocation-test.json");
 const MAX_AGE = Number(process.env.MAX_SNAPSHOT_AGE_SECONDS ?? 60);
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+// Phases after which prepare may start a new scenario.
+const FINISHED = ["complete", "abandoned"];
 
 async function existingTest() {
   try {
@@ -91,9 +97,24 @@ async function waitDecision(operator, name, secrets, expected, minimumBlock = 0,
 }
 
 async function main() {
-  assert.ok(["prepare", "revoke", "recover"].includes(stage),
-    "Use one of: prepare, revoke, recover");
+  assert.ok(["prepare", "revoke", "recover", "abandon"].includes(stage),
+    "Use one of: prepare, revoke, recover, abandon");
   assert.ok(Number.isSafeInteger(MAX_AGE) && MAX_AGE >= 10 && MAX_AGE <= 3600);
+
+  if (stage === "abandon") {
+    // Only the local record changes. A sender that prepare registered stays on
+    // the chain, as every registered name does, and expires by itself.
+    const previous = await existingTest();
+    if (!previous || FINISHED.includes(previous.phase)) {
+      console.log("PASS: no unfinished revocation scenario to abandon.");
+      return;
+    }
+    await atomicTestRecord({ ...previous, phase: "abandoned", abandonedFrom: previous.phase });
+    console.log(`PASS: abandoned the unfinished scenario for ${previous.senderId} (it was "${previous.phase}"). ` +
+      "Make sure the Tele2 worker is running, then run prepare for a new one.");
+    return;
+  }
+
   const [fixture, secrets] = await Promise.all([
     readFile(resolve(DIR, "fixture.json"), "utf8").then(JSON.parse),
     readFile(resolve(DIR, "secrets.json"), "utf8").then(JSON.parse),
@@ -101,8 +122,9 @@ async function main() {
 
   if (stage === "prepare") {
     const previous = await existingTest();
-    if (previous && previous.phase !== "complete") {
-      throw new Error("An earlier revocation scenario is unfinished; resume it before preparing another");
+    if (previous && !FINISHED.includes(previous.phase)) {
+      throw new Error(`An earlier revocation scenario for ${previous.senderId} is unfinished ("${previous.phase}"); ` +
+        "resume it, or run the abandon stage, before preparing another");
     }
     const contract = await makeContract();
     const senderId = ("R8" + randomBytes(4).toString("hex")).toUpperCase();
@@ -145,7 +167,8 @@ async function main() {
     // a fresh active snapshot. Stop Tele2 just before invoking this stage.
     const before = await requestDecision("Tele2", state.senderId, secrets);
     assert.equal(before.reason, "ALLOWED",
-      "Tele2 cache is not fresh and authorised; restart/catch up Tele2, then stop it again");
+      `Tele2 answered ${before.reason}, not ALLOWED. If its cache is stale, restart/catch up Tele2, then stop it ` +
+      "again. If the test sender expired (two hours after prepare), run the abandon stage and prepare a new one");
 
     const contract = await makeContract();
     const tx = await contract.revokeSender(state.senderId, {
@@ -177,7 +200,8 @@ async function main() {
     return;
   }
 
-  assert.ok(state.phase === "revoked" || state.phase === "complete");
+  assert.ok(state.phase === "revoked" || state.phase === "complete",
+    `Nothing to recover: the scenario is "${state.phase}"`);
   const recovered = await waitDecision("Tele2", state.senderId, secrets,
     "SENDER_REVOKED", state.revocationBlock);
   console.log(`  Tele2 resumed: BLOCK SENDER_REVOKED at block ${recovered.snapshotBlockNumber}`);
@@ -186,7 +210,7 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(`FAIL: revocation and cache-delay smoke (${stage ?? "unknown"}):`,
+  console.error(`FAIL: revocation and cache-delay scenario (${stage ?? "unknown"}):`,
     error?.message ?? error);
   process.exitCode = 1;
 });

@@ -21,16 +21,6 @@ pnpm policy:test
 pnpm policy:demo
 ```
 
-Or use Docker Compose (does not require starting any other service):
-
-```bash
-docker compose build hardhat-node
-docker compose run --rm policy-tests
-docker compose run --rm policy-demo
-```
-
-The M1 policy services reuse the `trusted-sender-contracts:dev` image from M0. After `git pull`, rebuild it before running new policy commands; otherwise a stale image can fail with `ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL` and `Command "policy:typecheck" not found`. The rebuild copies the updated root `package.json` and policy source into the image.
-
 The tests use Node's native test runner and TypeScript stripping. They do not require a new package dependency or a database.
 
 ## Trust boundaries
@@ -68,4 +58,4 @@ The default teaching demonstration uses a 60-second freshness threshold. It does
 
 ## Integrated M1 checks
 
-The Besu workers decode real registry events and commit each operator's cursor and snapshot together. The Node and NestJS SMS adapters authenticate the aggregator and client before applying this policy. The combined Docker suite exercises authorised and blocked routes, stale snapshots after revocation, rollback and catch-up after restart. [Durable worker setup](besu-postgres-sync.md) · [M1 tests and business interpretation](m1-acceptance-and-business-guide.md)
+The Besu workers decode real registry events and commit each operator's cursor and snapshot together. The Node and NestJS SMS adapters authenticate the aggregator and client before applying this policy. The Playwright tests exercise authorised and blocked routes on a running sandbox. The sandbox's `revocation` tool shows stale snapshots after revocation and catch-up after restart. [Worker design](architecture.md#operator-snapshots-and-sms-admission) · [M1 tests and business interpretation](m1-acceptance-and-business-guide.md)

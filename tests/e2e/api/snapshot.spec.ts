@@ -9,7 +9,9 @@ test("each operator's copy is fresh and shows the seeded name with its aggregato
     const response = await request.get(`/api/v1/operators/${operator}/snapshot`);
     expect(response.headers()["cache-control"], operator).toContain("no-store");
     const snapshot = await json(response, 200);
-    expect(snapshot, operator).toMatchObject({ operatorId: operator, available: true, fresh: true, maxAgeSeconds: 60 });
+    expect(snapshot, operator).toMatchObject({ operatorId: operator, available: true, fresh: true });
+    // The limit is a sandbox setting (MAX_SNAPSHOT_AGE_SECONDS, 60 by default).
+    expect(snapshot.maxAgeSeconds, operator).toBeGreaterThan(0);
     expect(snapshot.blockNumber, operator).toBeGreaterThanOrEqual(0);
     expect(snapshot.ageSeconds, operator).toBeLessThanOrEqual(snapshot.maxAgeSeconds);
     expect(snapshot.registrationCount, operator).toBeGreaterThanOrEqual(1);

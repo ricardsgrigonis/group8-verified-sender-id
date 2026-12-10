@@ -171,7 +171,7 @@ export function SmsCheck() {
             <h2>{t.log}</h2>
             <span className="panel-meta">{log.length}</span>
           </header>
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table className="table">
               <thead>
                 <tr>

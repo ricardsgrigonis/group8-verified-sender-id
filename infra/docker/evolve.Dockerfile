@@ -1,4 +1,4 @@
-# Evolve migration runner for compose.evolve.yaml.
+# Evolve migration runner for the sandbox's db-migrate step (compose.sandbox.yaml).
 # Evolve publishes no container image, so this pins the 3.2.0 standalone CLI
 # release and verifies its SHA-256 before use. The binary is a self-contained
 # .NET program linked against glibc, hence Debian rather than Alpine.

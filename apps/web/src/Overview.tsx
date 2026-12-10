@@ -5,7 +5,7 @@ import { useT } from "./i18n/index.tsx";
 import type { Dictionary } from "./i18n/lv.ts";
 import { useReadiness } from "./useReadiness.ts";
 
-/** Lab configuration (see compose.api.yaml BESU_EXPECTED_CHAIN_ID). */
+/** Lab configuration (see compose.sandbox.yaml BESU_EXPECTED_CHAIN_ID). */
 export const CHAIN_ID = 13378;
 
 function statusText(lv: Dictionary) {
@@ -65,7 +65,7 @@ function SectionsTable() {
         <h2>{t.title}</h2>
         <span className="panel-meta">{t.count}</span>
       </header>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table className="table">
           <thead>
             <tr>
@@ -104,7 +104,7 @@ function ParticipantsTable() {
         <h2>{t.title}</h2>
         <span className="panel-meta">{t.count}</span>
       </header>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table className="table">
           <thead>
             <tr>

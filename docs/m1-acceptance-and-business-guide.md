@@ -22,10 +22,18 @@ M1 acceptance and a merge into `main` in the 2026-11-09 project discussion,
 The local walkthrough result is a **user report**; raw terminal logs were not
 provided to this repository. The accepted M1 implementation is available on `main`.
 
-This is the canonical **"how to test M1 and what it means for the business"**
-document. It is intended for a technical reviewer, lecturer, or another team
-member who did **not** write the implementation. Always compare actual output
-to expected output; a healthy Docker container alone is not a passing test.
+This document records **what M1 was accepted on and what it means for the
+business**. It is intended for a technical reviewer, lecturer, or another team
+member who did **not** write the implementation.
+
+The acceptance runs above used the M1 lab: several Compose files combined on
+the command line, host setup scripts and one smoke script per check. The
+single-command sandbox (`compose.sandbox.yaml`) has replaced that lab, and its
+Compose files, scripts and smoke tests are no longer in the repository. The
+exact commands of the original walkthrough are in this file's Git history;
+commit `e88cb25` contains them and the files they use.
+The sections below keep each accepted check with its expected result and
+business meaning, and say how the same behaviour is checked today.
 
 ## What this product demonstrates
 
@@ -41,65 +49,35 @@ tokens, Postgres partitions and SMS delivery are all **academic simulations**.
 This prototype does not integrate with real LMT, Tele2, Bite, eParaksts,
 production KYB or SMS gateways.
 
-## Test environment and safety rules
+## How the checks run today
 
-- Use WSL/Linux shell at the `group8-verified-sender-id` repository root.
-  Use `main` for both accepted M1 and M2 checks.
-- Docker Engine/Compose with enough memory to run four Besu validators,
-  PostgreSQL, three synchronizers and one API.
-- Keep local `.env.besu`, `.env.db`, `infra/besu/generated/`,
-  `deployment.json`, validator keys, verifier/admin keys and the **existing
-  named volumes**. Never commit these generated files or raw test credentials.
-- **Never** run `docker compose down -v`, `docker volume prune`, delete
-  `infra/besu/generated`, regenerate chain keys, or add
-  `--remove-orphans` to troubleshoot.
-- Do not post `infra/besu/generated/api/secrets.json`, private keys, database
-  passwords, or HTTP Authorization headers in screenshots or issue reports.
-- Standard Dockerfiles work on ordinary networks. Keep local network-specific
-  trust configuration outside the repository.
+Start the sandbox as in the [quick start](../README.md#quick-start-the-whole-lab-with-one-command).
+The Playwright tests start their own separate test sandbox; see the
+[Playwright guide](../tests/e2e/README.md).
 
-The existing, previously deployed chain **must be preserved**. The initial
-genesis/deploy/startup instructions are in [Besu QBFT](besu-qbft.md),
-[registry deployment](besu-contract-deploy.md), and
-[database setup](postgres-setup.md). On an already running M1 lab, **do not
-re-run genesis or initial registration tests** just to follow this guide.
+| Accepted M1 check | How it runs today |
+| --- | --- |
+| A. Unit and policy tests | `pnpm test:unit`, in CI on every pull request |
+| B. Database durability | The sandbox's `sync-checks` tool, in CI after the Playwright tests and by hand |
+| C. Live SMS ingress | `tests/e2e/api/sms-matrix.spec.ts`, in CI |
+| D. Revocation and a disconnected operator | The sandbox's `revocation` tool, in CI after the Playwright tests and by hand |
+| E. NestJS parity | `tests/e2e/api/sms-matrix.spec.ts` sends every case through both adapters and requires the same decision |
 
-### Common Compose command
+Do not post the keys printed by the sandbox's `tokens` tool, or HTTP
+Authorization headers, in screenshots or issue reports.
 
-Create one Bash array (it persists only in this shell session):
-
-```bash
-DC=(docker compose --env-file .env.besu --env-file .env.db \
-  -f compose.yaml -f compose.besu.yaml \
-  -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml \
-  --profile besu --profile db --profile sync --profile api)
-"${DC[@]}" config --quiet
-```
-
-**Pass:** Docker Compose prints no configuration errors. Do not infer that
-chain/DB logic works from this check alone.
-
-## Acceptance sequence
-
-Run the stages **in this order**. Stop at the first unexpected failure and
-capture its error output; some later stages send **irreversible** synthetic
-transactions on the persistent local chain.
+## Accepted checks
 
 ### A. Unit and policy tests: no blockchain or database changes
 
-Build the shared tool image, then run its offline tests:
-
 ```bash
-docker compose build hardhat-node
-
-docker run --rm --network none trusted-sender-contracts:dev \
-  node --experimental-strip-types --test packages/sms-gateway-core/test/*.test.mjs apps/sms-gateway/*.test.mjs
-
-"${DC[@]}" run --rm policy-tests
+pnpm install --frozen-lockfile
+pnpm test:unit
 ```
 
-**Expected:** 19/19 SMS gateway/HTTP tests and 33/33 standalone policy tests
-pass, with 0 failed. These assert independent identities, blocked unknown
+**Accepted result:** 19/19 SMS gateway/HTTP tests and 33/33 standalone policy
+tests passed, with 0 failed. `pnpm test:unit` runs the same suites together
+with the ones added since. These assert independent identities, blocked unknown
 aggregators/customers, expiry/revocation, stale snapshots, forged HTTP fields,
 malformed requests, and a database outage that must fail closed.
 
@@ -109,33 +87,28 @@ account cannot borrow that name; unauthorised route and customer use are
 rejected. The application also protects itself from accepting a request's
 self-declared customer ID as proof.
 
-### B. Database durability: real Besu events, no fresh registry transaction
+### B. Database durability: real Besu events
 
-Rebuild the worker image if code changed. Start the previously configured
-workers; no database volume reinitialization:
-
-```bash
-docker buildx build --load -f infra/docker/sync.Dockerfile \
-  -t trusted-sender-sync:dev .
-
-"${DC[@]}" up -d --wait \
-  besu-lmt besu-tele2 besu-bite besu-verifier postgres \
-  sync-lmt sync-tele2 sync-bite
-
-"${DC[@]}" run --rm sync-db-smoke
-"${DC[@]}" run --rm db-rollback-smoke
-```
-
-**Expected:**
+**Accepted result:**
 - `PASS: real Besu events and verified cursors persisted atomically for 3
   operator snapshots.`
 - `PASS: PostgreSQL rejected invalid registry update; audit rows, projection
   and cursor rolled back atomically ...`
 
-Do **not** require matching tip block numbers for all operators; they scan
-asynchronously. The rollback test intentionally injects an invalid sender
-status **after** an audit insert and checks that the failed statement left
-the event log, registry state and cursor unchanged.
+The rollback test intentionally injected an invalid sender status **after** an
+audit insert and checked that the failed statement left the event log,
+registry state and cursor unchanged.
+
+**Today:** both checks are the sandbox's `sync-checks` tool. CI runs it after
+the Playwright tests; by hand, on a running sandbox:
+
+```bash
+docker compose -f compose.sandbox.yaml --profile tools run --rm sync-checks
+```
+
+It prints the same two `PASS` lines. The first check no longer requires a
+revoked name, because a new sandbox has none. Each sandbox sync worker also
+reports healthy only while its scan cursor is less than 45 seconds old.
 
 **Business meaning:** no operator should silently move its synchronization
 checkpoint past a partially applied revocation/authorization event. Recovery
@@ -144,22 +117,8 @@ as authoritative. This is **not** a full power-loss or storage-durability test.
 
 ### C. Live SMS ingress: real chain registration → each operator → HTTP
 
-Do this **only after A and B pass**. It will create a fresh synthetic Sender
-ID and off-chain grant if the fixture does not already exist. When an earlier
-fixture is present, the seeding command reuses it without overwriting tokens.
-
-```bash
-bash scripts/api-fixture-init.sh
-"${DC[@]}" run --rm api-fixture-seed
-"${DC[@]}" up -d --wait sms-api
-curl -fsS http://127.0.0.1:13000/healthz
-"${DC[@]}" run --rm api-smoke
-```
-
-**Expected:** `PASS: created ACTIVE synthetic Sender ID ...` (or `PASS:
-retained existing SMS demo fixture ...`), healthy API and a final line
-`PASS: real local DB-backed SMS ALLOW/BLOCK and independent
-aggregator/client credentials.` The detailed output must show:
+**Accepted result:** a final line `PASS: real local DB-backed SMS ALLOW/BLOCK
+and independent aggregator/client credentials.`, with these cases:
 
 | Action being tested | Expected | Business meaning |
 | --- | --- | --- |
@@ -169,6 +128,16 @@ aggregator/client credentials.` The detailed output must show:
 | Valid aggregator, **client without grant** | `BLOCK CLIENT_NOT_AUTHORISED` | Aggregator cannot lend a brand to another customer |
 | Unknown/missing bearer credentials | `BLOCK ...UNAUTHENTICATED` | An SMS request cannot authenticate itself |
 | Caller includes a fake client ID in JSON | HTTP `400 INVALID_SMS_REQUEST` | Transport refuses identity spoofing |
+
+**Today:** `tests/e2e/api/sms-matrix.spec.ts` checks the allowed case, both
+authorisation blocks and an unregistered name at all three operators, and the
+forged body field at LMT, each through both adapters. It also sends a missing
+and an unknown key of each kind to all three operators through both adapters.
+
+```bash
+pnpm e2e:install
+pnpm e2e -- --project=api
+```
 
 The API reads **only the requested operator's own PostgreSQL snapshot**,
 not the live chain for each SMS. The three snapshots can be at different
@@ -181,20 +150,20 @@ safe or non-fraudulent**.
 
 ### D. Real revocation and temporarily disconnected operator
 
-Run only after **C** passes. This three-stage test creates a **separate**
-synthetic sender and intentionally revokes it on-chain. It does not revoke
-the primary active demo sender.
+This three-stage test creates a **separate** synthetic sender and
+intentionally revokes it on-chain. It does not revoke the seeded demo sender.
+Run it on a running sandbox, one command at a time:
 
 ```bash
-"${DC[@]}" run --rm api-revocation-smoke prepare
+docker compose -f compose.sandbox.yaml --profile tools run --rm revocation prepare
 
 # Do not pause between stop and revoke: the test requires a fresh Tele2 cache.
-"${DC[@]}" stop sync-tele2
-"${DC[@]}" run --rm api-revocation-smoke revoke
+docker compose -f compose.sandbox.yaml stop sync-tele2
+docker compose -f compose.sandbox.yaml --profile tools run --rm revocation revoke
 
 # ALWAYS restore the stopped worker, even if revoke reported an error.
-"${DC[@]}" start sync-tele2
-"${DC[@]}" run --rm api-revocation-smoke recover
+docker compose -f compose.sandbox.yaml start sync-tele2
+docker compose -f compose.sandbox.yaml --profile tools run --rm revocation recover
 ```
 
 **Expected:**
@@ -207,8 +176,16 @@ the primary active demo sender.
 
 **IMPORTANT:** If `revoke` fails, restore Tele2 using `start sync-tele2`
 first. **Do not blindly retry** an on-chain revocation transaction; it may
-already be committed. Review `infra/besu/generated/api/revocation-test.json`
-locally and the container log without disclosing secrets.
+already be committed. The tool records its progress in the sandbox's SMS
+fixture volume and refuses to prepare a new scenario while one is unfinished.
+
+The test sender is valid for two hours. If `revoke` did not run within that
+time it can no longer succeed. Give the scenario up, make sure `sync-tele2` is
+running, and prepare a new one:
+
+```bash
+docker compose -f compose.sandbox.yaml --profile tools run --rm revocation abandon
+```
 
 **Business meaning:** revocations propagate **asynchronously**. An operator
 may temporarily accept a sender whose revocation it has not learned about
@@ -219,35 +196,14 @@ This limits but does not eliminate the propagation-delay risk.
 
 ### E. NestJS + pooled PostgreSQL acceptance (RELEASE GATE — PASSED IN CI)
 
-The NestJS migration remains **parallel** to the verified Node.js HTTP
-adapter. The reviewed `integrations/nest-api/pnpm-lock.yaml`, frozen Docker
-build, and live `nest-api-smoke` have now passed on the CI runner. Keep the
-original API for regression comparisons and do not silently change the default.
+At acceptance the NestJS adapter ran **in parallel** to the verified Node.js
+HTTP adapter, with its own reviewed `integrations/nest-api/pnpm-lock.yaml`
+and a frozen Docker build, and had to produce the same LMT/Tele2/Bite
+`ALLOW`/negative `BLOCK` outputs as the existing gateway.
 
-First see [NestJS migration guide](nest-migration.md). Its separate Docker
-image must compile TypeScript, load only digest credential hashes and use a
-bounded `pg.Pool` with parameterized operator lookup.
-
-When the NestJS image has been built and the existing primary demo fixture
-still exists, validate it using a separate Compose overlay:
-
-```bash
-DN=(docker compose --env-file .env.besu --env-file .env.db \
-  -f compose.yaml -f compose.besu.yaml \
-  -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml \
-  -f compose.nest.yaml \
-  --profile besu --profile db --profile sync --profile api --profile nest)
-
-"${DN[@]}" config --quiet
-"${DN[@]}" up -d --wait sms-api-nest
-curl -fsS http://127.0.0.1:13001/readyz
-"${DN[@]}" run --rm nest-api-smoke
-```
-
-**Expected:** NestJS health/readiness and the SAME LMT/Tele2/Bite
-`ALLOW`/negative `BLOCK` acceptance outputs as the existing gateway.
-If the NestJS service is unhealthy or `nest-api-smoke` fails, **M1 stays
-open**; keep using the existing API while debugging the isolated service.
+**Today:** the sandbox runs both adapters, NestJS under `/api` and the Node
+gateway under `/gateway`. `tests/e2e/api/sms-matrix.spec.ts` sends every case
+to both at each operator and fails if their decisions differ.
 
 **Business meaning:** preserving identical policy while migrating from a
 demo HTTP server to NestJS tests whether we can improve maintainability and
@@ -255,9 +211,9 @@ repeated-request database efficiency **without weakening identity checks or
 SMS admission policy**. The connection pool is an engineering improvement,
 not a claim of measured telecom throughput or production security.
 
-## Final release gates and evidence
+## Release gates as accepted on 2026-11-09
 
-M1 is accepted **only when all** of these are true:
+M1 was accepted **only when all** of these were true:
 
 - [x] Four-validator Besu QBFT network and SenderRegistry roles/lifecycle
   verified against live transactions (developer WSL evidence)
@@ -281,7 +237,5 @@ M1 is accepted **only when all** of these are true:
   flow; use **Create a merge commit** (do not squash milestone history).
   The local result is self-reported, not independently logged here.
 
-An unchecked box is not a claim of completion. Record the exact date, commands,
-test output and tool version if an acceptance check changes. Do not claim
-production readiness, telecom integration, real identity verification, or
-instant revocation.
+Do not claim production readiness, telecom integration, real identity
+verification, or instant revocation.

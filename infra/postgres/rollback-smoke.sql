@@ -1,4 +1,5 @@
 -- M1 fault-injection acceptance: assert event/registry/cursor atomic rollback.
+-- Part of the sandbox's "sync-checks" tool (compose.sandbox.yaml).
 -- Safe on an existing live dev database: DO statement holds only an LMT cursor
 -- lock, deliberately causes a constraint violation AFTER audit-log insert,
 -- catches it, and proves neither cursor nor log nor registry was modified.
@@ -25,7 +26,7 @@ BEGIN
     WHERE operator_id = 'LMT' FOR UPDATE;
   before_state := get_operator_registry_sync_state('LMT');
   IF before_state IS NULL THEN
-    RAISE EXCEPTION 'Run sync-db-smoke first; no LMT projection exists';
+    RAISE EXCEPTION 'No LMT projection exists yet; let the sync workers catch up first';
   END IF;
   initial_block := (before_state->>'lastScannedBlock')::BIGINT;
   IF initial_block < 0 THEN

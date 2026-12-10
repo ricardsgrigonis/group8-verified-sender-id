@@ -1,5 +1,6 @@
 # Verifies the checked-in separate NestJS lockfile against fresh dependency
-# resolution and compiles a frozen image. Full live M1 integration runs separately.
+# resolution and compiles a frozen image. The live checks against a running
+# sandbox are in m4-sandbox-e2e.yml.
 name: M1 NestJS candidate preflight
 
 on:

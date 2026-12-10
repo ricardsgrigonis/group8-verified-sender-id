@@ -40,7 +40,7 @@ export const en: Dictionary = {
     title: "Acting role",
     subtitle: "Choose a synthetic participant and enter its demonstration key",
     explain:
-      "Each demonstration participant has its own key (bearer token). Keys are kept only in this tab's memory: after a reload they must be entered again. The keys are in the lab file infra/besu/generated/m2/tokens.json.",
+      "Each demonstration participant has its own key (bearer token). Keys are kept only in this tab's memory: after a reload they must be entered again. Print all the keys with the command below; these participants' keys are in the “review” section of its output.",
     warning: "Do not paste keys into chat, screenshots or issue reports.",
     columns: { actor: "Participant", role: "Role", organisation: "Organisation", state: "State" },
     organisations: { "demo-a": "Demo A", "demo-b": "Demo B" },
@@ -372,8 +372,8 @@ export const en: Dictionary = {
   smsParticipants: {
     title: "SMS participants",
     explain:
-      "An SMS check needs two separate keys: the SMS company's (aggregator's) and its client account's. They are in the lab file infra/besu/generated/api/secrets.json.",
-    columns: { participant: "Participant", kind: "Type", key: "Field in file", state: "State" },
+      "An SMS check needs two separate keys: the SMS company's (aggregator's) and its client account's. They are in the “sms” section of the same command's output.",
+    columns: { participant: "Participant", kind: "Type", key: "Field in output", state: "State" },
     kinds: { aggregator: "SMS company", client: "Client account" },
     names: {
       aggregatorA: "Aggregator A",

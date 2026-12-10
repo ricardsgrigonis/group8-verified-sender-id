@@ -10,6 +10,6 @@ The application uses **Node.js 26 LTS** and pinned pnpm and contract-tool versio
 - ethers: 6.17.0; Mocha: 12.0.3; Chai: 5.3.3.
 - TypeScript: 7.0.2; `@types/node`: 26.6.6.
 
-The M0 WSL/Docker walkthrough compiled Solidity, passed the 12 contract tests and TypeScript check, and deployed SenderRegistry with Ignition. CI also builds and tests these pins. The root pnpm workspace and the isolated NestJS project each use their committed lockfile with `--frozen-lockfile`. [M1 verification record](m1-acceptance-and-business-guide.md) · [NestJS configuration](nest-migration.md)
+The M0 WSL/Docker walkthrough compiled Solidity, passed the 12 contract tests and TypeScript check, and deployed SenderRegistry with Ignition. CI also builds and tests these pins. The root pnpm workspace and the isolated NestJS project each use their committed lockfile with `--frozen-lockfile`. [M1 verification record](m1-acceptance-and-business-guide.md) · [NestJS lockfile check](../.github/workflows/m1-nest-preflight.yml)
 
-M0 contract tests use an in-memory chain. M1 and M2 use generated environment files for local Besu and PostgreSQL. The example lists port and polling overrides. [Configuration defaults](../.env.example) · [M2 setup](m2-acceptance-and-business-guide.md)
+The contract tests use an in-memory chain. The sandbox generates its keys and passwords into Docker volumes on first start and needs no environment file. The example lists the optional port and timing overrides. [Configuration defaults](../.env.example) · [M2 setup](m2-acceptance-and-business-guide.md)
