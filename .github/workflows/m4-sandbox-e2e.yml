@@ -85,11 +85,32 @@ jobs:
           SANDBOX_CHAIN_PREFIX: "172.29.190"
         run: |
           dc="docker compose -p tsr-e2e -f compose.sandbox.yaml"
+          for worker in sync-lmt sync-tele2 sync-bite; do
+            $dc logs --no-color "$worker" | grep -F 'Received first Besu head on WebSocket subscription' > /dev/null
+          done
           $dc --profile tools run --rm revocation prepare
+          # Only the notification endpoint goes away. The other three validators
+          # retain quorum and HTTP reads on besu-lmt remain available.
+          $dc stop besu-verifier
           $dc stop sync-tele2
           $dc --profile tools run --rm revocation revoke
+          declare -A before_restart
+          for worker in sync-lmt sync-bite; do
+            before_restart[$worker]=$($dc logs --no-color "$worker" | grep -Fc 'Received first Besu head on WebSocket subscription')
+          done
+          $dc start besu-verifier
           $dc start sync-tele2
           $dc --profile tools run --rm revocation recover
+          # LMT and Bite stayed up for the revocation and must receive a head
+          # on a *second* subscription. Give the restarted JVM time to rejoin.
+          for worker in sync-lmt sync-bite; do
+            for attempt in {1..45}; do
+              count=$($dc logs --no-color "$worker" | grep -Fc 'Received first Besu head on WebSocket subscription')
+              if (( count > before_restart[$worker] )); then break; fi
+              sleep 2
+            done
+            (( count > before_restart[$worker] ))
+          done
       # Two checks that need the database and the chain directly: each
       # operator's stored cursor against the chain's block hash, and a
       # deliberately invalid update that must roll back completely.

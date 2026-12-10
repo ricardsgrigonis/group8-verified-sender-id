@@ -156,6 +156,7 @@ x-sync-worker: &sync-worker
 
 x-sync-environment: &sync-environment
   <<: [*app-database, *chain]
+  BESU_WS_URL: ${BESU_WS_URL-ws://besu-verifier:8546}
   SYNC_BATCH_SIZE: ${SYNC_BATCH_SIZE:-500}
   SYNC_POLL_MS: ${SYNC_POLL_MS:-3000}
 
@@ -383,6 +384,10 @@ services:
       MIN_PEERS: "1"
     command:
       - --config-file=/chain/besu.toml
+      - --rpc-ws-enabled=true
+      - --rpc-ws-host=0.0.0.0
+      - --rpc-ws-port=8546
+      - --rpc-ws-api=ETH
       - --node-private-key-file=/chain/validators/verifier/key
       - --p2p-host=${SANDBOX_CHAIN_PREFIX:-172.29.189}.14
     volumes:

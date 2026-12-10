@@ -10,9 +10,9 @@
 
 ## Accepted target architecture: WebSocket event notifications
 
-**Planned for M3/M4 integration, not implemented in M1.** The accepted final architecture uses **WebSocket subscriptions** to notify operator synchronizers promptly about new Besu registry changes. The M1 `besu-db-sync.mjs` implementation instead uses HTTP JSON-RPC polling; this was an incremental choice to verify durable state and recovery first, not a commitment to polling as the final transport.
+The three sandbox operator workers subscribe to Besu through `eth_subscribe("newHeads")`. A notification wakes a worker to read the chain over HTTP from its last committed PostgreSQL cursor. This includes missed blocks after a disconnect. Only a verified scan can update the snapshot and its freshness. SMS admission and the React interface continue to use their existing APIs.
 
-A WebSocket stream is not a durable event queue. Keep existing per-operator PostgreSQL cursors, block-hash/source checks, atomic event/snapshot commits, historical log backfill over JSON-RPC, reconnect handling and fail-closed snapshot freshness. Historical polling/backfill remains available for recovery and reconciliation. Future integration tests must prove authorization/revocation propagation, dropped-connection replay and equivalent SMS decisions. The group may revisit the WebSocket target **only if a demonstrably better architecture is explicitly accepted and documented**. Live UI updates may also use WebSocket, but this does not change local operator SMS admission boundaries.
+The internal WebSocket endpoint is `ws://besu-verifier:8546`. No additional host port or setup step is needed. The worker reconciles over HTTP on its idle timer, retries a lost subscription after three seconds and replaces a subscription that stays silent for 30 seconds. Set `BESU_WS_URL=` in the sandbox’s `.env` for HTTP-only operation. [Worker](../apps/registry-sync/besu-db-sync.mjs) · [Revocation and recovery demonstration](m3-acceptance-and-business-guide.md#f-revocation-and-resynchronisation)
 
 ## Always-startable development policy
 
