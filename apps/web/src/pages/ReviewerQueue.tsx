@@ -86,7 +86,7 @@ export function ReviewerQueue({ mode }: { mode: Mode }) {
         {!list.loading && items.length === 0 ? (
           <div className="empty-state"><p className="muted">{t.empty}</p></div>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table className="table table-clickable">
               <thead>
                 <tr>

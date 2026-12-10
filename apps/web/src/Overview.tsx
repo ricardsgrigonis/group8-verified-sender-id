@@ -65,7 +65,7 @@ function SectionsTable() {
         <h2>{t.title}</h2>
         <span className="panel-meta">{t.count}</span>
       </header>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table className="table">
           <thead>
             <tr>
@@ -104,7 +104,7 @@ function ParticipantsTable() {
         <h2>{t.title}</h2>
         <span className="panel-meta">{t.count}</span>
       </header>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table className="table">
           <thead>
             <tr>

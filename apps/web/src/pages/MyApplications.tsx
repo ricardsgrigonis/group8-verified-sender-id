@@ -70,7 +70,7 @@ export function MyApplications() {
             {!status && <Link className="button" to={paths.newApplication}>{t.emptyAction}</Link>}
           </div>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table className="table table-clickable">
               <thead>
                 <tr>

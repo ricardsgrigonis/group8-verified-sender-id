@@ -126,7 +126,7 @@ export function Snapshots() {
             <span className="panel-meta">{t.shown(shown.length, matching.length)}</span>
           </div>
         </header>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table className="table">
             <thead>
               <tr>

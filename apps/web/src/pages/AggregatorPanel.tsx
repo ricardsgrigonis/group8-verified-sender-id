@@ -130,7 +130,7 @@ export function AggregatorPanel({ applicationId, token, onChange }: { applicatio
       <p className="panel-intro muted">{t.intro}</p>
       {states.error && <ErrorNotice error={states.error} />}
       {states.data && (
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table className="table">
             <thead>
               <tr>

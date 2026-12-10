@@ -99,7 +99,7 @@ function SmsParticipants() {
         <h2>{t.title}</h2>
       </header>
       <p className="panel-intro muted">{t.explain} {t.note}</p>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table className="table">
           <thead>
             <tr>
@@ -155,7 +155,7 @@ export function SessionPage() {
         <p className="notice-strong">{t.warning}</p>
       </Notice>
       <section className="panel">
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table className="table">
             <thead>
               <tr>
