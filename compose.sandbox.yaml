@@ -732,14 +732,23 @@ configs:
         ]);
         return {
           node, chainId: Number(chainId), peers: Number(peers), syncing: syncing !== false,
-          height: Number(height), validators: validators.length,
+          height: Number(height), validators,
         };
       }
 
       function problemWith(states, previousTip) {
         for (const s of states) {
           if (s.chainId !== CHAIN_ID) return s.node + " reports chain " + s.chainId;
-          if (s.validators !== NODES.length) return s.node + " sees " + s.validators + " validators";
+          if (!Number.isSafeInteger(s.height) || s.height < 0) return s.node + " returned an invalid height";
+          if (!Array.isArray(s.validators) || s.validators.length !== NODES.length ||
+              !s.validators.every(address => typeof address === "string" && /^0x[0-9a-f]{40}$/i.test(address))) {
+            return s.node + " did not report four validator addresses";
+          }
+          const addresses = new Set(s.validators.map(address => address.toLowerCase()));
+          if (addresses.size !== NODES.length) return s.node + " reported duplicate validators";
+          if (!states[0].validators.every(address => addresses.has(address.toLowerCase()))) {
+            return s.node + " disagrees with " + states[0].node + " on validator addresses";
+          }
           if (s.peers < NODES.length - 1) return s.node + " has " + s.peers + " of " + (NODES.length - 1) + " peers";
           if (s.syncing) return s.node + " is still syncing";
         }
@@ -747,6 +756,18 @@ configs:
         if (tip < MIN_BLOCK) return "chain is at block " + tip + ", waiting for block " + MIN_BLOCK;
         if (tip <= previousTip) return "no new block since the last check";
         return null;
+      }
+
+      async function checkSharedBlock(height) {
+        const tag = "0x" + height.toString(16);
+        const hashes = await Promise.all(NODES.map(async node => {
+          const block = await rpc(node, "eth_getBlockByNumber", [tag, false]);
+          if (Number(block?.number) !== height || !/^0x[0-9a-f]{64}$/i.test(block?.hash)) {
+            throw new Error(node + " returned an invalid block at height " + height);
+          }
+          return block.hash.toLowerCase();
+        }));
+        if (new Set(hashes).size !== 1) throw new Error("block hashes disagree at height " + height);
       }
 
       let stable = 0;
@@ -758,6 +779,7 @@ configs:
           states = await Promise.all(NODES.map(observe));
           problem = problemWith(states, previousTip);
           previousTip = Math.min(...states.map((s) => s.height));
+          if (!problem) await checkSharedBlock(previousTip);
         } catch (error) {
           problem = error.message;
         }
@@ -769,7 +791,7 @@ configs:
           console.log("check " + stable + "/" + STABLE_ROUNDS + " ok: " +
             states.map((s) => s.node + " block " + s.height + ", " + s.peers + " peers").join("; "));
           if (stable >= STABLE_ROUNDS) {
-            console.log("PASS: all four validators are connected, in sync and producing blocks.");
+            console.log("PASS: all four validators are connected, in sync and producing blocks with matching validator sets and block hashes.");
             process.exit(0);
           }
         }
