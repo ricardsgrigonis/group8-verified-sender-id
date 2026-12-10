@@ -250,7 +250,7 @@ export function createWebServer({
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.WEB_PORT ?? 8080);
   const root = process.env.WEB_ROOT ?? resolve(import.meta.dirname, "dist");
-  const upstream = process.env.API_UPSTREAM_URL ?? "http://sms-api-nest:3000";
+  const upstream = process.env.API_UPSTREAM_URL ?? "http://api:3000";
   const timeoutMs = Number(process.env.API_TIMEOUT_MS ?? 120_000);
   const server = createWebServer({ root, upstream, timeoutMs });
   server.listen(port, "0.0.0.0", () => {

@@ -16,7 +16,10 @@ export default defineConfig({
   // Registration waits for a block, and operators copy changes every few seconds.
   timeout: 90_000,
   expect: { timeout: 15_000 },
-  reporter: [["list"], ["html", { open: "never" }]],
+  // On GitHub Actions, failures also show as annotations on the pull request.
+  reporter: process.env.GITHUB_ACTIONS
+    ? [["github"], ["list"], ["html", { open: "never" }]]
+    : [["list"], ["html", { open: "never" }]],
   use: {
     baseURL,
     trace: "retain-on-failure",

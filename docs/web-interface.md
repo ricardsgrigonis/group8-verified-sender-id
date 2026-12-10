@@ -34,19 +34,19 @@ The API still enforces every rule. The interface explains a blocked step before 
 | `/operatori/sms` | Sends one simulated SMS to LMT, Tele2 and Bite at once and shows each decision, its reason and the snapshot block it used, plus a log of recent checks | SMS participant keys |
 | `/operatori/kopijas` | Each operator's local registry copy: block height, sync age against the freshness limit, number of names, and a comparison that highlights names the copies disagree on (status, expiry or authorised aggregators; when the aggregators differ, each operator's own list is shown). Refreshes every 3 seconds | Nothing |
 
-`m3-lab.sh` starts the three M1 sync workers (`sync-lmt`, `sync-tele2`, `sync-bite`) with the interface. Without them every copy goes stale and every SMS is blocked with `SNAPSHOT_STALE`. The workers resume from their saved cursors.
+The sandbox starts the three sync workers (`sync-lmt`, `sync-tele2`, `sync-bite`) with the interface. Without them every copy goes stale and every SMS is blocked with `SNAPSHOT_STALE`. The workers resume from their saved cursors.
 
-An SMS check needs two separate credentials, as in M1: the SMS company (aggregator) in `Authorization` and its client account in `X-Client-Authorization`. Add them on `/loma` under **SMS dalībnieki** from `infra/besu/generated/api/secrets.json`: `aggregatorA`, `aggregatorB`, `clientGood` and `clientOther`. The keys all look alike, so each one is verified when saved. A key that already fills another row, or matches an actor token, is refused. Each key is checked with `GET /v1/sms-identity`, which names the aggregator or client account the key belongs to; it must be that row's own, so aggregator A's and B's keys, or the two client keys, cannot be swapped. The check does not depend on which names a participant may send with, so allowing an aggregator for more names does not affect it. The demo aggregator and client account IDs are fixed by the seed script and copied in `apps/web/src/smsSecrets.ts`; a lab seeded before the client account IDs became fixed must be started fresh. A wrong or swapped key is reported in its row. The keys can be added in any order and stay in tab memory like the actor tokens.
+An SMS check needs two separate credentials, as in M1: the SMS company (aggregator) in `Authorization` and its client account in `X-Client-Authorization`. Add them on `/loma` under **SMS dalībnieki** from the `sms` part of the `tokens` tool's output: `aggregatorA`, `aggregatorB`, `clientGood` and `clientOther`. The keys all look alike, so each one is verified when saved. A key that already fills another row, or matches an actor token, is refused. Each key is checked with `GET /v1/sms-identity`, which names the aggregator or client account the key belongs to; it must be that row's own, so aggregator A's and B's keys, or the two client keys, cannot be swapped. The check does not depend on which names a participant may send with, so allowing an aggregator for more names does not affect it. The demo aggregator and client account IDs are fixed by the seed script and copied in `apps/web/src/smsSecrets.ts`; a sandbox seeded before the client account IDs became fixed must be reset. A wrong or swapped key is reported in its row. The keys can be added in any order and stay in tab memory like the actor tokens.
 
-The lab's seeded sender (`senderId` in `infra/besu/generated/api/fixture.json`) is the only name with an authorised aggregator, so it is the name that can be allowed. Names registered through the verifier screens start with no authorised aggregator. Their SMS is blocked with `AGGREGATOR_NOT_AUTHORISED`, which shows that registration alone does not let anyone send.
+The sandbox's seeded sender (`senderId` in the `tokens` tool's output) is the only name with an authorised aggregator, so it is the name that can be allowed. Names registered through the verifier screens start with no authorised aggregator. Their SMS is blocked with `AGGREGATOR_NOT_AUTHORISED`, which shows that registration alone does not let anyone send.
 
 A verifier can change that on an active name's page, in **SMS uzņēmumi ar atļauju**: allow or withdraw an aggregator, with a reason. The API signs `setAggregatorAuthorization` with the verifier key and waits for the block, like registration, and records each change in the application's history. The operators' sync workers copy the change, so **Reģistra kopijas** shows the aggregator within a few seconds, and an SMS check with that aggregator moves on to the client step (`CLIENT_NOT_AUTHORISED` until the SMS company gives a client account permission, which has no screen yet). Endpoints: `GET /aggregators`, `GET /applications/{id}/aggregators` and `POST /applications/{id}/aggregators/{aggregatorId}` with `{authorised, reason}`, all verifier-only. Only one unconfirmed verifier transaction (registration or aggregator change) can exist at a time; repeating the same request completes it.
 
-The operator view reads `GET /v1/operators/{LMT|Tele2|Bite}/snapshot`. It returns only chain-derived data: block number, sync time and age, the freshness verdict (same `MAX_SNAPSHOT_AGE_SECONDS` limit as the SMS decision), and up to 500 registered names with status, expiry and authorised aggregators. Client accounts and their grants are off-chain business data and are never included. The web smoke test fails if the response mentions clients.
+The operator view reads `GET /v1/operators/{LMT|Tele2|Bite}/snapshot`. It returns only chain-derived data: block number, sync time and age, the freshness verdict (same `MAX_SNAPSHOT_AGE_SECONDS` limit as the SMS decision), and up to 500 registered names with status, expiry and authorised aggregators. Client accounts and their grants are off-chain business data and are never included. A Playwright test fails if the response mentions clients ([snapshot.spec.ts](../tests/e2e/api/snapshot.spec.ts)).
 
 ### Demonstrate a revocation
 
-Revocation stays a script. Run section D of the [M1 guide](m1-acceptance-and-business-guide.md#d-real-revocation-and-temporarily-disconnected-operator) with the M3 Compose files while **Reģistra kopijas** is open:
+Revocation stays a script. Run the sandbox's `revocation` tool as in section F of the [M3 guide](m3-acceptance-and-business-guide.md#f-revocation-and-resynchronisation) while **Reģistra kopijas** is open:
 
 1. After `prepare`, the new test sender appears as active at all three operators.
 2. After `stop sync-tele2` and `revoke`, LMT and Bite show it as revoked while Tele2 still shows it as active. The row is highlighted because the copies disagree. Tele2's age keeps growing until its card turns stale after 60 seconds.
@@ -57,7 +57,7 @@ The timeline keeps **approved, waiting for the chain** (`APPROVED_PENDING_CHAIN`
 
 ## Choose an actor
 
-Open **Darbojas kā** (bottom of the sidebar) or `/loma`. Each of the four synthetic actors (`applicant-a`, `applicant-b`, `reviewer-a`, `reviewer-b`) has its own token in `infra/besu/generated/m2/tokens.json`. Paste the token into that actor's row. Several actors can be connected at once, and **Izmantot** switches between them, which is useful for a demonstration.
+Open **Darbojas kā** (bottom of the sidebar) or `/loma`. Each of the four synthetic actors (`applicant-a`, `applicant-b`, `reviewer-a`, `reviewer-b`) has its own token in the `review` part of the `tokens` tool's output (`docker compose -f compose.sandbox.yaml --profile tools run --rm tokens`). Paste the token into that actor's row. Several actors can be connected at once, and **Izmantot** switches between them, which is useful for a demonstration.
 
 The interface checks that the token belongs to the chosen actor before accepting it. It asks `GET /session`, which returns the actor, role and organisation of the presented token. A token of another role, or of another actor with the same role (applicant B's token in applicant A's row), is refused. Nothing is written.
 
@@ -65,33 +65,23 @@ Tokens stay in the tab's memory only: not in local storage, cookies or the URL. 
 
 ## Start the interface
 
-The interface runs on top of the M2 lab. Use the same prerequisites as the [M2 guide](m2-acceptance-and-business-guide.md).
+The interface is part of the single-command sandbox:
 
-| Situation | Command |
-| --- | --- |
-| Fresh Docker lab | `bash scripts/m3-lab.sh fresh` |
-| Existing, deployed and seeded lab in its original checkout | `bash scripts/m3-lab.sh existing` |
-| M2 lab already running, interface added or changed | `bash scripts/m3-lab.sh web` |
-| Acceptance check | `bash scripts/m3-lab.sh check` |
-
-`fresh` and `existing` run the unchanged `scripts/m2-lab.sh` step first, then build the `trusted-sender-web:dev` image and start the `web` service. Open <http://127.0.0.1:13080>. Set `WEB_HOST_PORT` to use another loopback port.
-
-`check` runs the M2 HTTP acceptance test and then the web smoke test. A pass ends with:
-
-```text
-PASS: M3 Latvian web interface, security headers and same-origin API proxy.
+```bash
+docker compose -f compose.sandbox.yaml up -d --wait --build
 ```
 
-The M2 step prints a Compose warning about an orphan `web` container, because `m2-lab.sh` does not load `compose.web.yaml`. The warning is harmless. Do not add `--remove-orphans`: it would remove the running interface.
+The command builds the `trusted-sender-web:sandbox` image, which also runs the interface's build and unit tests, and starts the `web` service behind the sandbox's proxy. Open <http://localhost/>. Set `SANDBOX_HTTP_PORT` to use another port. The same command rebuilds and restarts the interface after a change. [Quick start, stop and reset](../README.md#quick-start-the-whole-lab-with-one-command)
 
 ## How the browser reaches the API
 
 ```text
-browser ──► web (port 13080) ──/api/*──► sms-api-nest:3000 ──► PostgreSQL, Besu
-              └── static React files
+browser ──► proxy (Caddy, port 80) ──► web:8080 ──/api/*──► api:3000 ──► PostgreSQL, Besu
+              │                          └── static React files
+              └──/gateway/*──► sms-gateway:3000
 ```
 
-The browser only ever talks to the `web` service. That service serves the built React files and forwards `/api/*` to NestJS with the `/api` prefix removed. Because the page and the API share one origin, NestJS needs no cross-origin (CORS) configuration.
+The browser only ever talks to the proxy. It answers `/healthz` and `/sandbox` itself, sends `/gateway/*` to the Node SMS gateway and hands every other path to the `web` service. That service serves the built React files and forwards `/api/*` to NestJS with the `/api` prefix removed. Because the page and the API share one origin, NestJS needs no cross-origin (CORS) configuration.
 
 | Rule | Reason |
 | --- | --- |
@@ -105,7 +95,7 @@ The server is dependency-free Node in [server.mjs](../apps/web/server.mjs) and r
 
 ## Credentials
 
-The demo bearer tokens identify individual synthetic actors. They are never part of the source code or the browser bundle. The web smoke test reads the lab token files and fails if any token appears in a served file. Tokens are entered at runtime on `/loma`. The verifier signing key stays in the NestJS container.
+The demo bearer tokens identify individual synthetic actors. They are never part of the source code or the browser bundle. Tokens are entered at runtime on `/loma`, and a Playwright test fails if any of them reaches cookies or browser storage ([security.spec.ts](../tests/e2e/browser/security.spec.ts)). The verifier signing key never reaches the browser or the web server: it is mounted only into the NestJS container, the one-time seed job and the `revocation` tool.
 
 ## Language
 
@@ -120,12 +110,12 @@ The interface has its own pnpm workspace and lockfile under `apps/web`. The root
 ```bash
 cd apps/web
 pnpm install --frozen-lockfile
-pnpm dev      # Vite on http://127.0.0.1:5173, /api forwarded to 127.0.0.1:13001
+pnpm dev      # Vite on http://127.0.0.1:5173, /api forwarded to a running sandbox
 pnpm build    # typecheck and production bundle in dist/
 pnpm test     # static server and proxy tests
 ```
 
-`pnpm dev` expects the M2 NestJS API on its default port. Set `API_UPSTREAM_URL` to use another address. The Docker image runs the same build and tests, so contributors without a native Node installation can use `bash scripts/m3-lab.sh web`.
+`pnpm dev` forwards `/api` to the sandbox's own `/api` path on port 80, `http://localhost/api`. If the sandbox uses another `SANDBOX_HTTP_PORT`, set `API_UPSTREAM_URL`, for example `API_UPSTREAM_URL=http://localhost:8080/api pnpm dev`. The Docker image runs the same build and tests, so contributors without a native Node installation can rebuild the sandbox instead.
 
 To change dependencies, edit `apps/web/package.json` and regenerate the lockfile with the pinned toolchain:
 
@@ -144,7 +134,6 @@ Review the lockfile difference and run `pnpm audit` before committing.
 | [senderId.test.ts](../apps/web/src/senderId.test.ts) | The form's sender-name hints match the contract profile. |
 | [smsSecrets.test.ts](../apps/web/src/smsSecrets.test.ts) | SMS key verification: an aggregator or client key is accepted only in the row of the participant it belongs to; swapped and unknown keys. |
 | [application-list.test.mjs](../integrations/nest-api/test/application-list.test.mjs) | List query rules: status filters, page size, unknown parameters and tampered cursors. |
-| [application-smoke.mjs](../integrations/nest-api/test/application-smoke.mjs) | Against the running lab, also checks that applicants list only their own submissions, reviewers list all, filters and pages work, and bad parameters return 400. |
-| [smoke.mjs](../apps/web/smoke.mjs) | Against the running lab: Latvian page and bundle, CSP, `/api/readyz` through the proxy, 401 for anonymous reads, a fresh operator copy without client data, SMS checks through the proxy (the seeded sender allowed at all three operators, an ungranted client blocked), and no lab token in any served file. |
+| [Playwright tests](../tests/e2e/README.md) | Against a running test sandbox, through the API and in Chromium: the proxy and `/api/readyz`, 401 for anonymous reads, applicants listing only their own submissions, filters and pages, fresh operator copies without client data, SMS checks at all three operators, each screen's main flow, language, accessibility, and no token in browser storage. |
 
-CI runs both in the [M3 workflow](../.github/workflows/m3-web.yml), including a fresh lab.
+CI runs the unit tests in the [M3 workflow](../.github/workflows/m3-web.yml) and the Playwright tests on a new sandbox in the [sandbox workflow](../.github/workflows/m4-sandbox-e2e.yml).

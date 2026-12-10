@@ -33,6 +33,8 @@ tests/e2e/.auth/
 tests/e2e/test-results/
 tests/e2e/playwright-report/
 
-# Locally generated QBFT genesis and private validator identities
+# Keys and settings that the earlier multi-file lab generated into the
+# checkout. The sandbox keeps its own in Docker volumes. These stay ignored so
+# that an old checkout never commits them.
 infra/besu/generated/
 .env.besu

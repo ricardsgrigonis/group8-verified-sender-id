@@ -1,4 +1,4 @@
-# Isolated from the stable root workspace until NestJS's frozen lockfile
-# is generated and verified. See docs/nest-migration.md.
+# Isolated from the root workspace: the NestJS API keeps its own reviewed,
+# frozen lockfile.
 packages:
   - "."

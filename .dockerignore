@@ -21,7 +21,9 @@ node_modules
 # Local Docker diagnostic output
 docker-build*.log
 
-# One-time QBFT genesis, validator signing keys, API tokens, and role keys.
+# QBFT genesis, validator signing keys, API tokens and role keys that the
+# earlier multi-file lab generated into the checkout. The sandbox keeps its own
+# in Docker volumes; this keeps an old checkout's files out of every image.
 # Exclude the directory itself (before BuildKit attempts to traverse
 # inaccessible 0700 files on GitHub-hosted runners). No nested exception for
 # **/.env.example: it can force traversal back into excluded paths.

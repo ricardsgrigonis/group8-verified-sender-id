@@ -1,180 +1,82 @@
-# M1 academic SMS gateway — operator-local DB decisions
+# SMS gateway: operator-local decisions
 
-This integration slice connects a simulated SMS ingress to **live local
-Besu → PostgreSQL** operator snapshots. The original built-in Node.js HTTP
-adapter remains available as a baseline; the separate **NestJS 12 + pooled
-PostgreSQL adapter** is implemented and passed frozen-build and live SMS
-admission parity checks. See [NestJS migration](nest-migration.md) for its
-independent Compose overlay. Both adapters reuse the same independently
-authenticated aggregator/client policy and have dedicated tests.
+A simulated SMS ingress asks one operator whether a message with a given
+sender name may pass. The answer comes from that operator's own PostgreSQL
+copy of the registry, kept current from **live local Besu** by its sync
+worker. Two HTTP adapters apply the same policy: the original dependency-free
+Node gateway in `apps/sms-gateway`, and the **NestJS 12 + pooled PostgreSQL
+adapter** in `integrations/nest-api`, which also serves the review routes.
+Both reuse the same independently authenticated aggregator/client policy and
+have dedicated tests.
 
 The gateway does not submit one transaction per SMS, query Besu for each SMS,
 perform real eParaksts/KYB checks, or connect to a telecom operator.
 
 ## Architecture
 
-1. An isolated, local-only fixture generator signs two real Besu transactions:
-   register a new **ACTIVE** synthetic Sender ID, and grant Aggregator A access.
-   The previous end-to-end contract smoke's Sender ID was already revoked and
-   cannot serve as a positive delivery example.
-2. The three existing workers independently ingest these Besu events into
-   their own logically partitioned PostgreSQL snapshots. The fixture script
-   also inserts **two active off-chain test customer accounts** associated
-   with Aggregator A, but grants this Sender ID to **only one**.
+1. When the sandbox first starts, its `sms-seed` job signs two real Besu
+   transactions: it registers a new **ACTIVE** synthetic Sender ID and gives
+   Aggregator A permission to send with it.
+2. The three sync workers independently ingest these Besu events into their
+   own logically partitioned PostgreSQL snapshots. The seed job also inserts
+   **two active off-chain test customer accounts** associated with
+   Aggregator A, but grants this Sender ID to **only one**.
 3. The gateway accepts a sender name and two **distinct authentication
    headers**; it verifies each locally configured SHA-256 bearer-token digest
    and maps them to separate, trusted aggregator/client principal IDs. The
    caller cannot supply IDs in the request JSON.
-4. The API reads the requested operator's PostgreSQL snapshot and active
-   client grants and calls the **same** tested M1 `evaluateSms` policy. It
+4. The gateway reads the requested operator's PostgreSQL snapshot and active
+   client grants and calls the **same** tested `evaluateSms` policy. It
    returns an `ALLOW` or `BLOCK` decision, reason and snapshot block height.
 
-**Trust boundaries:** The fixture generator has **only** a locally mounted verifier
-signing key, deployed-contract record, restricted fixture directory and SQL
-access, but the `sms-api` container **does not** receive a signing key,
-validator keys or the deployment file. The
-API mounts only *credential SHA-256 hashes*, not raw test bearer tokens.
-The one-off smoke test container receives the raw local tokens. Raw tokens
-and fixture metadata live under gitignored `infra/besu/generated/api/`.
+**Trust boundaries:** the seed job has the verifier signing key, the
+deployed-contract record, the fixture volume and SQL access. The Node gateway
+container **does not** receive a signing key, validator keys or the deployment
+file. Both adapters mount only *credential SHA-256 hashes*, not raw test
+bearer tokens. Raw tokens and fixture metadata stay in the sandbox's
+`sms-fixture` volume; the `tokens` tool prints them for a demonstration.
 All services are academic simulations.
 
-## Prerequisites
+## Send a check
 
-- The original lab checkout on `main` for the accepted M1 and M2 checks.
-- Four Besu QBFT validators healthy, the real SenderRegistry deployed,
-  and `infra/besu/generated/deployment.json` retained.
-- PostgreSQL 18.6 running, migration `002_operator_sync.sql` applied.
-- LMT, Tele2 and Bite synchronizers working; `sync-db-smoke` already passed.
-- Freshly rebuilt `trusted-sender-contracts:dev` and
-  `trusted-sender-sync:dev` images with the new `apps/sms-gateway/` code.
+On a running sandbox the same route is served by both adapters:
 
-Do not delete any Besu validator or PostgreSQL volume, regenerate role keys,
-or run `docker compose down -v`.
+| Adapter | Address |
+| --- | --- |
+| Node gateway | `http://localhost/gateway/v1/operators/{LMT\|Tele2\|Bite}/sms-check` |
+| NestJS | `http://localhost/api/v1/operators/{LMT\|Tele2\|Bite}/sms-check` |
 
-## Build latest images
-
-On ordinary trusted-CA networks:
+`POST` accepts only JSON `{"senderId":"EXAMPLE"}` plus
+`Authorization: Bearer <aggregator_token>` and
+`X-Client-Authorization: Bearer <client_token>` headers. Print the keys and
+the seeded sender name with
+`docker compose -f compose.sandbox.yaml --profile tools run --rm tokens`.
 
 ```bash
-docker compose build hardhat-node
-docker buildx build --load -f infra/docker/sync.Dockerfile \
-  -t trusted-sender-sync:dev .
+curl -sS http://localhost/gateway/v1/operators/LMT/sms-check \
+  -H 'Content-Type: application/json' \
+  -H 'Authorization: Bearer <aggregatorA>' \
+  -H 'X-Client-Authorization: Bearer <clientGood>' \
+  -d '{"senderId":"<senderId>"}'
 ```
-
-### Verify the Besu fixture's ethers dependency before seeding
-
-The academic chain-writing fixture tools (`seed-fixture.mjs` and
-`revocation-smoke.mjs`) import `ethers` directly. `apps/sms-gateway` declares
-it in its own `package.json` with its own frozen `pnpm-lock.yaml`, isolated
-from the root workspace like `integrations/nest-api`. The HTTP server itself
-still has no npm dependency. The **sync Dockerfile fails its build** if the
-import does not resolve.
-
-`trusted-sender-sync:dev` no longer builds on the contract-tools image, so the
-two images can be rebuilt in either order. To verify the dependency without
-touching the database or blockchain:
-
-```bash
-docker run --rm --network none --workdir /workspace/apps/sms-gateway trusted-sender-sync:dev \
-  node --input-type=module -e 'import("ethers").then(m => { if (!m.version.startsWith("6.")) throw new Error("Unexpected ethers version"); console.log("PASS: ethers resolves from this service"); })'
-```
-
-If a local image reports `ERR_MODULE_NOT_FOUND: Cannot find package 'ethers'`,
-it was built from an older checkout. `git pull --ff-only`, rebuild
-`trusted-sender-sync:dev`, and rerun the import check. The import error
-occurs before any registration transaction is submitted, so it cannot
-partially register a sender; keep the already prepared API fixture directory.
-
-## 1. Validate combined Compose configuration
-
-Every command below should combine all current M1 overlay files:
-
-```bash
-docker compose --env-file .env.besu --env-file .env.db \
-  -f compose.yaml -f compose.besu.yaml \
-  -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml \
-  config --quiet
-```
-
-## 2. Seed one active on-chain sender and test customer grants
-
-Prepare the **separate restricted API fixture folder first**. This does
-not touch validator volumes or keys. It is necessary because the seeding
-container now mounts only the API data directory and the **single** verifier
-key/deployment record, not the entire Besu-generated directory:
-
-```bash
-bash scripts/api-fixture-init.sh
-```
-
-```bash
-docker compose --env-file .env.besu --env-file .env.db \
-  -f compose.yaml -f compose.besu.yaml \
-  -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml \
-  --profile besu --profile db --profile sync --profile api \
-  run --rm api-fixture-seed
-```
-
-Expected `PASS: created ACTIVE synthetic Sender ID ...`. This is an
-actual **Besu transaction**, not a synthetic in-memory event. The script
-creates only local synthetic client-account rows and random, untracked API
-test secrets. Re-running after success retains the fixture. Before a new seed the script exclusively creates `seed-started.json` with the intended synthetic Sender ID and deployment before sending a transaction. An incomplete set of fixture files or an interrupted attempt stops a new seed before any chain or database writes. Inspect the original attempt and recover its matching files from the same lab backup.
-
-## 3. Start the API and verify HTTP health
-
-```bash
-docker compose --env-file .env.besu --env-file .env.db \
-  -f compose.yaml -f compose.besu.yaml \
-  -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml \
-  --profile besu --profile db --profile sync --profile api \
-  up -d --wait sms-api
-```
-
-The API is published **only on localhost** at
-`http://127.0.0.1:13000`. Test:
-
-```bash
-curl -fsS http://127.0.0.1:13000/healthz
-```
-
-The route `POST /v1/operators/{LMT|Tele2|Bite}/sms-check` accepts only
-JSON `{"senderId":"EXAMPLE"}` plus `Authorization: Bearer <aggregator_token>`
-and `X-Client-Authorization: Bearer <client_token>` headers.
 
 **Do not paste test bearer credentials into chat or shell screenshots.**
-The CLI smoke below reads them from a local, untracked file. Extra
-`aggregatorId` or `clientAccountId` claims in the request JSON are
+Extra `aggregatorId` or `clientAccountId` claims in the request JSON are
 rejected with HTTP 400, not treated as an identity.
 
-## 4. Run independent HTTP/policy acceptance tests
+| Case | Decision |
+| --- | --- |
+| Authorised aggregator and separately granted client, at LMT, Tele2 and Bite | `ALLOW` / `ALLOWED` |
+| Authenticated aggregator without permission for the name | `BLOCK` / `AGGREGATOR_NOT_AUTHORISED` |
+| Authenticated client without a grant, at the authorised aggregator | `BLOCK` / `CLIENT_NOT_AUTHORISED` |
+| Unknown aggregator token | `BLOCK` / `AGGREGATOR_UNAUTHENTICATED` |
+| Missing client token | `BLOCK` / `CLIENT_UNAUTHENTICATED` |
+| Name not in the operator's copy | `BLOCK` / `SENDER_NOT_REGISTERED` |
+| Revoked name | `BLOCK` / `SENDER_REVOKED` |
+| Operator's copy older than `MAX_SNAPSHOT_AGE_SECONDS` (60 by default) | `BLOCK` / `SNAPSHOT_STALE` |
+| Database read fails | HTTP 503 with `BLOCK` / `SNAPSHOT_UNAVAILABLE` |
 
-```bash
-docker compose --env-file .env.besu --env-file .env.db \
-  -f compose.yaml -f compose.besu.yaml \
-  -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml \
-  --profile besu --profile db --profile sync --profile api \
-  run --rm api-smoke
-```
-
-The script waits for asynchronous propagation of the *new active sender*
-through all three operators and asserts:
-
-- LMT, Tele2 and Bite each return **ALLOW** for the authorised aggregator
-  plus the separately granted customer account.
-- A different **authenticated but unauthorised aggregator** returns
-  `BLOCK/AGGREGATOR_NOT_AUTHORISED`.
-- A different **authenticated but ungranted client** at the authorised
-  aggregator returns `BLOCK/CLIENT_NOT_AUTHORISED`.
-- An unknown aggregator token returns
-  `BLOCK/AGGREGATOR_UNAUTHENTICATED`.
-- A missing client token returns `BLOCK/CLIENT_UNAUTHENTICATED`.
-- Attempted client identity spoofing in the body returns HTTP 400.
-
-Expected last line:
-
-```text
-PASS: real local DB-backed SMS ALLOW/BLOCK and independent aggregator/client credentials.
-```
+## Tests
 
 For offline policy/credential tests (no Docker, network or database needed):
 
@@ -185,55 +87,31 @@ node --experimental-strip-types --test packages/sms-gateway-core/test/*.test.mjs
 The offline suite covers both the framework-independent policy bridge and
 the real Node HTTP request handler, including forged account claims, malformed
 JSON, oversized payloads and a forced database read failure that must return
-HTTP 503 with an explicit `BLOCK/SNAPSHOT_UNAVAILABLE` decision.
+HTTP 503 with an explicit `BLOCK/SNAPSHOT_UNAVAILABLE` decision. It is part of
+`pnpm test:unit`.
 
-## 5. Live revocation, propagation delay, stale-cache and recovery
+Against a running test sandbox, the Playwright test
+[sms-matrix.spec.ts](../tests/e2e/api/sms-matrix.spec.ts) sends the allowed
+case, both authorisation blocks and an unregistered name to all three
+operators through **both** adapters, and fails if the two adapters decide
+differently. It also sends malformed requests to each adapter. The two
+unauthenticated cases in the table run only in the offline suite.
+[Playwright tests](../tests/e2e/README.md)
 
-This is a **separate** synthetic Sender ID from the active sender used in the
-regular `api-smoke`. Running the revocation test does not revoke the main
-working SMS fixture. It uses the same locally generated test identities and
-is designed to demonstrate the presentation's asynchronous operator behavior.
+## Live revocation, propagation delay, stale-cache and recovery
 
-**Only after `api-smoke` passes**, run these from WSL:
-
-```bash
-DC=(docker compose --env-file .env.besu --env-file .env.db \
-  -f compose.yaml -f compose.besu.yaml \
-  -f compose.postgres.yaml -f compose.sync.yaml -f compose.api.yaml \
-  --profile besu --profile db --profile sync --profile api)
-
-# Register a separate ACTIVE R8... Sender ID on real Besu. Wait until all
-# three operators independently answer ALLOW for the granted client.
-"${DC[@]}" run --rm api-revocation-smoke prepare
-
-# Freeze ONLY Tele2's local registry view; LMT and Bite keep synchronising.
-"${DC[@]}" stop sync-tele2
-
-# Real on-chain revocation:
-# - LMT and Bite must eventually BLOCK / SENDER_REVOKED.
-# - Stopped Tele2 briefly ALLOWs on its old snapshot.
-# - After the freshness timeout, stopped Tele2 BLOCKs / SNAPSHOT_STALE.
-"${DC[@]}" run --rm api-revocation-smoke revoke
-
-# Restart only Tele2 and verify it catches up from its persisted block and
-# switches to BLOCK / SENDER_REVOKED.
-"${DC[@]}" start sync-tele2
-"${DC[@]}" run --rm api-revocation-smoke recover
-```
+The sandbox's `revocation` tool registers a **separate** synthetic Sender ID,
+so it does not revoke the seeded sender. With the Tele2 worker stopped it
+revokes that name on Besu, shows LMT and Bite blocking with `SENDER_REVOKED`
+while Tele2 first allows from its old copy and then blocks with
+`SNAPSHOT_STALE`, and finally shows Tele2 catching up after a restart.
+The commands and expected results are in
+[section D of the M1 guide](m1-acceptance-and-business-guide.md#d-real-revocation-and-temporarily-disconnected-operator);
+the browser view of the same run is
+[section F of the M3 guide](m3-acceptance-and-business-guide.md#f-revocation-and-resynchronisation).
 
 The stale-cache phase takes at least the remaining freshness period (normally
-**up to 60 seconds**). The `revoke` phase requires Tele2's cache to be
-fresh when stopped, so run it immediately after `stop sync-tele2`.
-If it fails before the revocation transaction because Tele2 was already
-stale, restart/catch up Tele2, then stop it again; **do not regenerate**
-validator state or credentials.
-
-If `revoke` fails after a successful on-chain revocation, do not blindly run
-it again. Its local `revocation-test.json` records the irreversible test
-transaction. Inspect logs and recovery instead. All files stay in the
-gitignored development fixture directory.
-
-Successful output is:
+**up to 60 seconds**). Successful output is:
 
 ```text
 PASS: separate active revocation-test sender ... authorised on all three operator caches.
@@ -246,8 +124,8 @@ synchronous cross-operator revocation or real telecom SMS delivery.
 
 ## Operational boundaries
 
-The Node HTTP adapter uses a `psql` subprocess per request. The NestJS adapter uses a bounded `pg.Pool` and applies the same SMS policy. [NestJS parity checks](nest-migration.md)
+The Node HTTP adapter uses a `psql` subprocess per request. The NestJS adapter uses a bounded `pg.Pool` and applies the same SMS policy.
 
-Both adapters authenticate the local aggregator and client tokens independently. Synthetic client grants are trusted off-chain PostgreSQL rows. A stale snapshot blocks admission and an unavailable database produces HTTP 503. CI exercises revocation propagation, recovery of a lagging operator and rollback after a forced SQL constraint failure. [Acceptance checks and business meaning](m1-acceptance-and-business-guide.md)
+Both adapters authenticate the local aggregator and client tokens independently. Synthetic client grants are trusted off-chain PostgreSQL rows. A stale snapshot blocks admission and an unavailable database produces HTTP 503. CI runs the decision table through both adapters, then revocation propagation and the recovery of a lagging operator with the `revocation` tool. [Acceptance checks and business meaning](m1-acceptance-and-business-guide.md)
 
 An admitted sender and route do not establish that an SMS is safe to read. Production telecom identity, delivery and tenant onboarding are outside this lab.

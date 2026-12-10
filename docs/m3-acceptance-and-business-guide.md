@@ -6,30 +6,24 @@ All identities, companies, evidence and SMS traffic are synthetic. Nothing conne
 
 ## Start the lab
 
-Use the same prerequisites as the [M2 guide](m2-acceptance-and-business-guide.md).
+The interface is part of the single-command sandbox. You need Git and Docker with Compose v2:
 
-| Situation | Command |
-| --- | --- |
-| Fresh Docker lab | `bash scripts/m3-lab.sh fresh` |
-| Existing, deployed and seeded lab in its original checkout | `bash scripts/m3-lab.sh existing` |
-| M2 lab already running | `bash scripts/m3-lab.sh web` |
+```bash
+docker compose -f compose.sandbox.yaml up -d --wait --build
+```
 
-Each command builds the interface, starts the three operator sync workers and serves the interface on <http://127.0.0.1:13080>. In GitHub Codespaces, open the **Ports** view and open port 13080 in the browser.
+The command builds the interface and starts it with the API and the three operator sync workers. Open <http://localhost/>. If port 80 is taken, or in GitHub Codespaces, see the [quick start](../README.md#quick-start-the-whole-lab-with-one-command).
 
 ### Automated check
 
+The Playwright tests perform actions A to E below in Chromium and through the API. They start a separate test sandbox, so they never touch the lab you demonstrate on. They need Node.js 26 and pnpm 12 on the host:
+
 ```bash
-bash scripts/m3-lab.sh check
+pnpm e2e:install
+pnpm e2e
 ```
 
-A pass ends with:
-
-```text
-PASS: M2 NestJS/PostgreSQL/SenderRegistry approval, appeal, audit and duplicate acceptance.
-PASS: M3 Latvian web interface, security headers and same-origin API proxy.
-```
-
-The check registers new synthetic names permanently on the lab chain. On a lab where a demonstration has already registered `CSDD`, `CSDD-LV` or `Swedbnk`, the M2 part prints a note such as `note: csdd is already registered on this lab chain` and checks the "already registered" result instead of the review flag.
+The tests register new synthetic names permanently on the test sandbox's chain. Action F, revocation, is a script; CI runs it after the Playwright tests. [Playwright tests](../tests/e2e/README.md)
 
 ## Prepare the browser
 
@@ -37,10 +31,10 @@ The interface opens in Latvian. Use **LV | EN** in the top bar to switch the who
 
 Open **Darbojas kā** (English: **Acting as**) at the bottom of the sidebar (or `/loma`).
 
-The key files below belong to the older lab scripts. In the single-command sandbox, print all keys with `docker compose -f compose.sandbox.yaml --profile tools run --rm tokens` instead ([quick start](../README.md#quick-start-the-whole-lab-with-one-command)); the seeded sender is the `senderId` in that output.
+Print all keys with `docker compose -f compose.sandbox.yaml --profile tools run --rm tokens`. The seeded sender, the one name an SMS company may already send with, is the `senderId` in that output.
 
-- **Actors:** paste each token from `infra/besu/generated/m2/tokens.json` into its row: `applicant-a`, `applicant-b`, `reviewer-a`, `reviewer-b`. The interface checks that the token belongs to that actor. **Izmantot** switches between connected actors.
-- **SMS participants:** paste `aggregatorA`, `aggregatorB`, `clientGood` and `clientOther` from `infra/besu/generated/api/secrets.json`. Each key is checked against the aggregator or client account it belongs to, and a key in the wrong row is refused.
+- **Actors:** paste each token from the `review` part of the output into its row: `applicant-a`, `applicant-b`, `reviewer-a`, `reviewer-b`. The interface checks that the token belongs to that actor. **Izmantot** switches between connected actors.
+- **SMS participants:** paste `aggregatorA`, `aggregatorB`, `clientGood` and `clientOther` from the `sms` part. Each key is checked against the aggregator or client account it belongs to, and a key in the wrong row is refused.
 - Copy each value completely. The keys can contain `-`, and double-clicking in many editors stops at a hyphen and selects only part of the key.
 - Keys stay in the tab's memory only. Reloading the page clears them. Do not paste keys into chat, screenshots or issue reports.
 
@@ -90,7 +84,7 @@ Do not approve and register `Swedbnk` in a demonstration. It would stay reserved
 
 ### D. Route authorisation
 
-The lab's seeded sender (`senderId` in `infra/besu/generated/api/fixture.json`) was registered with **Academic demo aggregator A** authorised. In **Reģistra kopijas** it is the only name with an aggregator in the last column. Names registered in action A have none.
+The sandbox's seeded sender (`senderId` in the `tokens` tool's output) was registered with **Academic demo aggregator A** authorised. In **Reģistra kopijas** it is the only name with an aggregator in the last column. Names registered in action A have none.
 
 1. As `reviewer-a`, open the name from action A (**Reģistrācija ķēdē** → **Aktīvie**). In **SMS uzņēmumi ar atļauju**, enter a reason and press **Atļaut** for **Academic demo aggregator A**. After a few seconds the row shows **Atļauts**.
 2. In **Reģistra kopijas** the name now lists aggregator A at all three operators.
@@ -117,26 +111,21 @@ Each card shows the snapshot block the operator used.
 
 ### F. Revocation and resynchronisation
 
-Revocation stays a script. Open **Reģistra kopijas** next to a terminal and run the M1 revocation test with the M3 Compose files:
+Revocation stays a script. Open **Reģistra kopijas** next to a terminal and run the revocation test, a tool of the sandbox, one command at a time:
 
 ```bash
-DC=(docker compose -p trusted-sender-registry --env-file .env.besu --env-file .env.db \
-  -f compose.yaml -f compose.besu.yaml -f compose.postgres.yaml -f compose.sync.yaml \
-  -f compose.api.yaml -f compose.nest.yaml -f compose.m2.yaml -f compose.web.yaml \
-  --profile besu --profile db --profile sync --profile api --profile nest --profile web)
-
-"${DC[@]}" run --rm api-revocation-smoke prepare
+docker compose -f compose.sandbox.yaml --profile tools run --rm revocation prepare
 
 # Do not pause between stop and revoke: the test requires a fresh Tele2 copy.
-"${DC[@]}" stop sync-tele2
-"${DC[@]}" run --rm api-revocation-smoke revoke
+docker compose -f compose.sandbox.yaml stop sync-tele2
+docker compose -f compose.sandbox.yaml --profile tools run --rm revocation revoke
 
 # Always restart the stopped worker, even if revoke reported an error.
-"${DC[@]}" start sync-tele2
-"${DC[@]}" run --rm api-revocation-smoke recover
+docker compose -f compose.sandbox.yaml start sync-tele2
+docker compose -f compose.sandbox.yaml --profile tools run --rm revocation recover
 ```
 
-The test sender's name is in `infra/besu/generated/api/revocation-test.json` (it starts with `R8`). Type it into the comparison filter. Observed on the development lab:
+`prepare` prints the test sender's name (it starts with `R8`). Type it into the comparison filter. Observed on the development lab:
 
 | Stage | LMT | Tele2 | Bite |
 | --- | --- | --- | --- |
@@ -144,7 +133,7 @@ The test sender's name is in `infra/besu/generated/api/revocation-test.json` (it
 | After `stop sync-tele2` and `revoke` | **Atsaukts** | still **Aktīvs**, 61 s old, **Novecojusi** | **Atsaukts** |
 | After `start sync-tele2` and `recover` | Atsaukts | **Atsaukts**, fresh | Atsaukts |
 
-While Tele2 is stopped, the comparison row is highlighted because the copies disagree. The script's own output shows the SMS decisions: Tele2 first allows the revoked sender from its old copy, then blocks with `SNAPSHOT_STALE` after 60 seconds. After the restart it blocks with `SENDER_REVOKED`. Checking the name on **SMS pārbaude** during the test shows the same decisions. Do not repeat `revoke` after it has reported a transaction: see section D of the [M1 guide](m1-acceptance-and-business-guide.md#d-real-revocation-and-temporarily-disconnected-operator).
+While Tele2 is stopped, the comparison row is highlighted because the copies disagree. The script's own output shows the SMS decisions: Tele2 first allows the revoked sender from its old copy, then blocks with `SNAPSHOT_STALE` after 60 seconds. After the restart it blocks with `SENDER_REVOKED`. Checking the name on **SMS pārbaude** during the test shows the same decisions. Do not repeat `revoke` after it has reported a transaction: see section D of the [M1 guide](m1-acceptance-and-business-guide.md#d-real-revocation-and-temporarily-disconnected-operator). The test sender is valid for two hours, so run `prepare` shortly before the demonstration. If it has expired, the same section shows how to abandon the scenario and prepare a new one.
 
 **Business meaning:** a confirmed revocation does not reach every operator at the same moment. An operator may briefly accept a revoked name from its last copy. The freshness limit bounds that window: an operator whose copy is too old blocks all SMS until it has caught up.
 
@@ -158,7 +147,9 @@ While Tele2 is stopped, the comparison row is highlighted because the copies dis
 
 ## Verified
 
-On 2026-11-21 in a 4-core GitHub Codespace:
+On 2026-12-10 on a local Docker Desktop: the revocation sequence in section F passed all three stages with the `revocation` tool. It ran on the Playwright test sandbox, so each command had `-p tsr-e2e` and that sandbox's port and subnet settings added. The table of operator copies in section F was observed on the earlier lab.
+
+On 2026-11-21 in a 4-core GitHub Codespace, with the lab scripts of that time, which the sandbox has since replaced:
 
 - `bash scripts/m3-lab.sh check` passed with both PASS lines, including the note for a registered demo name.
 - The revocation sequence in section F passed all three stages, with the operator copies observed as in the table.

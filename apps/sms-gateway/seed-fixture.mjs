@@ -132,7 +132,7 @@ async function main() {
 
   console.log(`PASS: created ACTIVE synthetic Sender ID ${senderId} and off-chain account grants`);
   console.log(`  registration=${reg.hash} route=${grant.hash}`);
-  console.log("  Credentials are local, untracked and not printed. Only the test smoke container reads secrets.json.");
+  console.log("  Credentials are local, untracked and not printed here. The sandbox's tokens tool prints them for a demonstration.");
 }
 
 main().catch((error) => {

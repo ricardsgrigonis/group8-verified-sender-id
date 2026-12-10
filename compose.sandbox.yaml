@@ -15,9 +15,8 @@
 # PostgreSQL, the four Besu validators and the sync workers are reachable only
 # from other services, never from the host.
 #
-# Images: the sandbox builds its own images, tagged :sandbox, so it never reuses
-# the :dev images that the older lab scripts build from the same Dockerfiles.
-# A plain "up" still reuses an image that already exists, even after a git
+# Images: the sandbox builds its own images, tagged :sandbox.
+# A plain "up" reuses an image that already exists, even after a git
 # pull; --build rebuilds from the checked-out code, which takes under a minute
 # when the Docker layer cache is current, so the command above includes it.
 #
@@ -43,9 +42,11 @@
 # Do this when a first start failed at sms-seed: the seed refuses to run a
 # second time over a half-finished attempt, by design.
 #
-# This file is self-contained and separate from the other compose.*.yaml files
-# and the lab scripts; they keep working as before. It keeps all state in its
-# own Docker volumes, images and chain subnet, so it can sit next to them.
+# The revocation demonstration is the other tool; its three stages are listed
+# at the "revocation" service near the end of this file.
+#
+# This file is self-contained: it is the only Compose file in the repository.
+# It keeps all state in its own Docker volumes, images and chain subnet.
 # A second sandbox (the Playwright tests' tsr-e2e project) needs its own
 # project name, port and chain subnet: -p tsr-e2e with SANDBOX_HTTP_PORT and
 # SANDBOX_CHAIN_PREFIX (default 172.29.189, the first three address bytes).
@@ -565,8 +566,6 @@ services:
         condition: service_healthy
     environment:
       WEB_PORT: "8080"
-      # The NestJS service is called "api" here, not "sms-api-nest" as in
-      # compose.web.yaml.
       API_UPSTREAM_URL: http://api:3000
       API_TIMEOUT_MS: ${WEB_API_TIMEOUT_MS:-120000}
     networks: [edge]
@@ -624,6 +623,35 @@ services:
           review: read("/review/tokens.json"),
           sms: { senderId: fixture.senderId, ...read("/sms/secrets.json") },
         }, null, 2));
+
+  # The revocation demonstration, in three stages on a running sandbox. It
+  # registers its own test name (R8...), so the seeded demo sender is untouched.
+  #   docker compose -f compose.sandbox.yaml --profile tools run --rm revocation prepare
+  #   docker compose -f compose.sandbox.yaml stop sync-tele2
+  #   docker compose -f compose.sandbox.yaml --profile tools run --rm revocation revoke
+  #   docker compose -f compose.sandbox.yaml start sync-tele2
+  #   docker compose -f compose.sandbox.yaml --profile tools run --rm revocation recover
+  # A fourth stage, "abandon", gives up an unfinished scenario, for example
+  # when the test name expired (two hours after prepare) before revoke ran.
+  # No depends_on, like the tokens tool: it runs only against a sandbox that is
+  # already up.
+  revocation:
+    <<: *sync-image
+    profiles: [tools]
+    restart: "no"
+    environment:
+      <<: [*app-database, *chain]
+      BESU_VERIFIER_KEY_FILE: /verifier-key/verifier.key
+      SMS_API_URL: http://sms-gateway:3000
+      SMS_FIXTURE_DIR: /fixture/api
+      MAX_SNAPSHOT_AGE_SECONDS: ${MAX_SNAPSHOT_AGE_SECONDS:-60}
+    volumes:
+      - deployment:/deployment:ro
+      - verifier-key:/verifier-key:ro
+      - db-app-secret:/run/secrets/db-app:ro
+      - sms-fixture:/fixture/api
+    networks: [backend, chain]
+    entrypoint: [node, --experimental-strip-types, apps/sms-gateway/revocation-smoke.mjs]
 
 # --- embedded files -----------------------------------------------------------
 # Compose substitutes variables in these, so a literal dollar sign is written $$.
@@ -721,8 +749,8 @@ configs:
       process.exit(1);
 
 networks:
-  # Validators and the services that talk to them. Its own subnet, so it does
-  # not collide with the other lab's 172.29.188.0/24.
+  # Validators and the services that talk to them. A fixed subnet, because the
+  # bootnode's address is part of the chain settings.
   chain:
     ipam:
       config:
@@ -737,13 +765,14 @@ volumes:
   # Generated once by the setup jobs.
   chain:               # genesis, validator keys, shared Besu settings
   roles:               # admin and verifier signing keys (deploy job only)
-  verifier-key:        # the verifier key alone (seed job, API)
+  verifier-key:        # the verifier key alone (seed job, API, revocation tool)
   deployment:          # the deployed contract's address record
   db-secrets:          # all three database passwords (PostgreSQL, migrations)
   db-app-secret:       # the application password alone (services)
   review-fixture:      # raw review tokens and their digests
   review-credentials:  # review token digests alone (API)
-  sms-fixture:         # raw SMS tokens, digests and the seeded Sender ID
+  sms-fixture:         # raw SMS tokens, digests, the seeded Sender ID and the
+                       # revocation tool's progress record
   sms-credentials:     # SMS token digests alone (API, gateway)
   # Service data.
   postgres-data:

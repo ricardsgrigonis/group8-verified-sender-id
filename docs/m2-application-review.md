@@ -28,17 +28,12 @@ node --experimental-strip-types --test packages/application-review/test/*.test.m
 pnpm --dir packages/contracts exec tsc --project ../../packages/application-review/tsconfig.json
 ```
 
-To test the **foundation schema in isolation** on a healthy PostgreSQL 18 lab, apply migration 003 and run its SQL smoke. The running NestJS API requires both migrations 003 and 004, applied together by `db-migrate-review` during M2 setup.
-
-```bash
-docker compose --env-file .env.db -f compose.yaml -f compose.postgres.yaml --profile db run --rm db-migrate-m2
-docker compose --env-file .env.db -f compose.yaml -f compose.postgres.yaml --profile db run --rm db-m2-smoke
-```
-
-On a fresh volume, PostgreSQL runs the SQL files in the mounted migrations directory in order. The schema smoke only uses synthetic IDs
-and rolls its transaction back. Never run `docker compose down -v` as a
-migration step. CI separately tests a clean M1 baseline, migration reapply
-and negative schema constraints.
+The sandbox applies every migration when it starts, through its `db-migrate`
+step. CI tests the **foundation schema in isolation**: the `application-schema`
+job of the [M2 workflow](../.github/workflows/m2-review.yml) applies the
+migrations to a clean PostgreSQL 18, reapplies migration 003 and runs the
+negative constraint checks in [m2-smoke.sql](../infra/postgres/m2-smoke.sql).
+That schema smoke only uses synthetic IDs and rolls its transaction back.
 
 ## API and end-to-end acceptance
 
@@ -46,4 +41,4 @@ The authenticated NestJS workflow uses this schema for applications, decisions
 and appeals. Migration 004 adds durable registration preparation, audit history
 and the synthetic protected-name catalogue. See the
 [M2 acceptance and business guide](m2-acceptance-and-business-guide.md) for API
-usage and the full PostgreSQL and Besu smoke test.
+usage and the tests that run against PostgreSQL and Besu.

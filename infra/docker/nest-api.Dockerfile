@@ -1,6 +1,6 @@
-# Isolated experimental NestJS + pooled PostgreSQL API. The existing
-# trusted-sender-contracts:dev and trusted-sender-sync:dev images are unchanged.
-# This Dockerfile requires a separately generated + reviewed frozen pnpm lock.
+# NestJS API with pooled PostgreSQL access: application review and SMS checks.
+# It installs from its own reviewed, frozen pnpm lockfile, separate from the
+# root workspace.
 FROM node:26.13.0-bookworm-slim
 WORKDIR /workspace
 

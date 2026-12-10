@@ -41,7 +41,7 @@ export const lv = {
     title: "Darbības loma",
     subtitle: "Izvēlieties sintētisko dalībnieku un ievadiet tā demonstrācijas atslēgu",
     explain:
-      "Katram demonstrācijas dalībniekam ir sava atslēga (bearer token). Atslēgas glabājas tikai šīs cilnes atmiņā: pārlādējot lapu, tās jāievada vēlreiz. Atslēgas atrodas laboratorijas failā infra/besu/generated/m2/tokens.json.",
+      "Katram demonstrācijas dalībniekam ir sava atslēga (bearer token). Atslēgas glabājas tikai šīs cilnes atmiņā: pārlādējot lapu, tās jāievada vēlreiz. Visas atslēgas var izdrukāt ar zemāk redzamo komandu; šo dalībnieku atslēgas ir izvades sadaļā „review“.",
     warning: "Neievietojiet atslēgas tērzēšanā, ekrānuzņēmumos vai problēmu ziņojumos.",
     columns: { actor: "Dalībnieks", role: "Loma", organisation: "Organizācija", state: "Stāvoklis" },
     organisations: { "demo-a": "Demo A", "demo-b": "Demo B" },
@@ -373,8 +373,8 @@ export const lv = {
   smsParticipants: {
     title: "SMS dalībnieki",
     explain:
-      "SMS pārbaudei vajag divas atsevišķas atslēgas: SMS uzņēmuma (agregatora) un tā klienta konta. Tās atrodas laboratorijas failā infra/besu/generated/api/secrets.json.",
-    columns: { participant: "Dalībnieks", kind: "Veids", key: "Lauks failā", state: "Stāvoklis" },
+      "SMS pārbaudei vajag divas atsevišķas atslēgas: SMS uzņēmuma (agregatora) un tā klienta konta. Tās atrodas tās pašas komandas izvades sadaļā „sms“.",
+    columns: { participant: "Dalībnieks", kind: "Veids", key: "Lauks izvadē", state: "Stāvoklis" },
     kinds: { aggregator: "SMS uzņēmums", client: "Klienta konts" },
     names: {
       aggregatorA: "Agregators A",

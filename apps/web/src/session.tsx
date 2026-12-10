@@ -26,7 +26,7 @@ export const ACTORS: readonly ActorInfo[] = [
 
 export type ConnectError = "FORMAT" | "INVALID" | "WRONG_ROLE" | "WRONG_ACTOR" | "UNAVAILABLE";
 
-/** SMS check credentials from infra/besu/generated/api/secrets.json. */
+/** SMS check credentials: the `sms` part of the sandbox's `tokens` tool output. */
 export type { SmsCredentialId, SmsVerifyError } from "./smsSecrets.ts";
 export const SMS_CREDENTIALS: readonly { id: SmsCredentialId; kind: "aggregator" | "client" }[] = [
   { id: "aggregatorA", kind: "aggregator" },

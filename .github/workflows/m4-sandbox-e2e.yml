@@ -1,0 +1,113 @@
+name: M4 sandbox and Playwright tests
+
+on:
+  push:
+    branches: [main, 'milestone/**']
+  pull_request:
+    branches: [main, 'milestone/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request replaces the run in progress.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  all-tests:
+    # Every suite that needs no running service, each with its own lockfile:
+    # the root Node suites, the SMS gateway, the web interface, the NestJS
+    # adapters and the contracts. This is the root "pnpm test:all".
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+      - name: Configure pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 12.18.0
+          run_install: false
+      - name: Configure Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            apps/*/pnpm-lock.yaml
+            integrations/nest-api/pnpm-lock.yaml
+      - name: Install frozen dependencies for every package
+        run: pnpm install:all
+      - name: Run all unit, service and contract tests
+        run: pnpm test:all
+
+  e2e:
+    # Builds the sandbox from this checkout (compose.sandbox.yaml), starts it as
+    # the tsr-e2e project and runs the API and browser tests against it.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+      - name: Configure pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 12.18.0
+          run_install: false
+      - name: Configure Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: tests/e2e/pnpm-lock.yaml
+      - name: Install Playwright with frozen dependencies
+        run: pnpm --dir tests/e2e install --frozen-lockfile
+      - name: Install Chromium and its system packages
+        run: pnpm --dir tests/e2e exec playwright install --with-deps chromium
+      - name: Validate the sandbox Compose configuration
+        run: docker compose -f compose.sandbox.yaml config --quiet
+      # run.mjs saves the containers' logs to test-results/sandbox.log when a
+      # step fails. The sandbox stays up for the revocation step; the runner
+      # is discarded afterwards, so nothing removes it.
+      - name: Start a fresh test sandbox and run all Playwright tests
+        run: node tests/e2e/run.mjs --fresh
+      # The accepted M1 scenario, which needs a worker stopped and so cannot
+      # be a Playwright test: with Tele2's worker stopped, a revoked name is
+      # blocked at LMT and Bite, Tele2 first allows it from its old copy and
+      # then blocks it as stale, and blocks it as revoked once restarted. About
+      # a minute of it is the wait for Tele2's copy to pass the freshness limit.
+      - name: Revoke a name with one operator stopped, then recover
+        env:
+          SANDBOX_HTTP_PORT: "18080"
+          SANDBOX_CHAIN_PREFIX: "172.29.190"
+        run: |
+          dc="docker compose -p tsr-e2e -f compose.sandbox.yaml"
+          $dc --profile tools run --rm revocation prepare
+          $dc stop sync-tele2
+          $dc --profile tools run --rm revocation revoke
+          $dc start sync-tele2
+          $dc --profile tools run --rm revocation recover
+      - name: Save container logs if a step failed
+        if: ${{ failure() }}
+        env:
+          SANDBOX_HTTP_PORT: "18080"
+          SANDBOX_CHAIN_PREFIX: "172.29.190"
+        run: |
+          mkdir -p tests/e2e/test-results
+          docker compose -p tsr-e2e -f compose.sandbox.yaml logs --no-color --timestamps \
+            > tests/e2e/test-results/sandbox-after-failure.log
+      # Traces can hold the sandbox's tokens. They are synthetic and belong to
+      # a sandbox that no longer exists when the artifact is published.
+      - name: Upload the Playwright report, traces and container logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: playwright-report
+          path: |
+            tests/e2e/playwright-report/
+            tests/e2e/test-results/
+          if-no-files-found: ignore
+          retention-days: 14
