@@ -625,7 +625,7 @@ services:
         const read = (file) => JSON.parse(require("node:fs").readFileSync(file, "utf8"));
         const fixture = read("/sms/fixture.json");
         console.log(JSON.stringify({
-          note: "Synthetic sandbox credentials. In the web interface paste them on /loma (Darbojas kā / Acting as): each review token into its actor's row, each SMS key into the row of the same name. For the API send each as: Authorization: Bearer <token>",
+          note: "On /loma (Darbojas kā / Acting as), paste only the value inside the quotes in the matching row. Leave out the quotes and the word Bearer. The browser adds Bearer when sending the request.",
           review: read("/review/tokens.json"),
           sms: { senderId: fixture.senderId, ...read("/sms/secrets.json") },
         }, null, 2));
