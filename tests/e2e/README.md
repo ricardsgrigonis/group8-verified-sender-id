@@ -36,7 +36,7 @@ If a run fails, Playwright keeps traces, screenshots and videos in `test-results
 
 ## In CI
 
-The `e2e` job in [.github/workflows/m4-sandbox-e2e.yml](../../.github/workflows/m4-sandbox-e2e.yml) runs `node tests/e2e/run.mjs --fresh` on every pull request and on pushes to `main` and `milestone/**`: it builds the sandbox from the checkout and runs all tests. A failed test is retried once. The job then runs the sandbox's `revocation` tool, which needs an operator's worker stopped and so is not a Playwright test. The run's `playwright-report` artifact holds the HTML report and, after a failure, the traces and the container logs; download it from the run's summary page and open `playwright-report/index.html`.
+The `e2e` job in [.github/workflows/m4-sandbox-e2e.yml](../../.github/workflows/m4-sandbox-e2e.yml) runs `node tests/e2e/run.mjs --fresh` on every pull request and on pushes to `main` and `milestone/**`: it builds the sandbox from the checkout and runs all tests. A failed test is retried once. The job then runs two sandbox tools that cannot be Playwright tests: `revocation`, which needs an operator's worker stopped, and `sync-checks`, which reads the database and the chain directly. The run's `playwright-report` artifact holds the HTML report and, after a failure, the traces and the container logs; download it from the run's summary page and open `playwright-report/index.html`.
 
 The `all-tests` job in the same workflow runs `pnpm test:all`, every suite that needs no running service.
 

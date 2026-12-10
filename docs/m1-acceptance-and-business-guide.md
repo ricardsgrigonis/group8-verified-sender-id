@@ -58,7 +58,7 @@ The Playwright tests start their own separate test sandbox; see the
 | Accepted M1 check | How it runs today |
 | --- | --- |
 | A. Unit and policy tests | `pnpm test:unit`, in CI on every pull request |
-| B. Database durability | The sandbox's sync workers are healthy only while their copy is fresh; `tests/e2e/api/snapshot.spec.ts` and `propagation.spec.ts` check each operator's copy. **Two parts have no successor: the deliberate SQL rollback, and the comparison of each stored cursor with the chain's block hash.** |
+| B. Database durability | The sandbox's `sync-checks` tool, in CI after the Playwright tests and by hand |
 | C. Live SMS ingress | `tests/e2e/api/sms-matrix.spec.ts`, in CI |
 | D. Revocation and a disconnected operator | The sandbox's `revocation` tool, in CI after the Playwright tests and by hand |
 | E. NestJS parity | `tests/e2e/api/sms-matrix.spec.ts` sends every case through both adapters and requires the same decision |
@@ -99,14 +99,16 @@ The rollback test intentionally injected an invalid sender status **after** an
 audit insert and checked that the failed statement left the event log,
 registry state and cursor unchanged.
 
-**Today:** each sandbox sync worker reports healthy only while its scan cursor
-is less than 45 seconds old. The Playwright tests register names during the
-run and wait until all three operators' copies show them. Two parts of the
-accepted check were removed with the M1 lab and have not been rebuilt for the
-sandbox: the rollback test, and the comparison of each operator's stored
-cursor hash and registry rows with the chain's block hash and the saved
-reducer state. The workers still write through the database function that
-both exercised, `apply_operator_registry_scan`.
+**Today:** both checks are the sandbox's `sync-checks` tool. CI runs it after
+the Playwright tests; by hand, on a running sandbox:
+
+```bash
+docker compose -f compose.sandbox.yaml --profile tools run --rm sync-checks
+```
+
+It prints the same two `PASS` lines. The first check no longer requires a
+revoked name, because a new sandbox has none. Each sandbox sync worker also
+reports healthy only while its scan cursor is less than 45 seconds old.
 
 **Business meaning:** no operator should silently move its synchronization
 checkpoint past a partially applied revocation/authorization event. Recovery
@@ -129,9 +131,8 @@ and independent aggregator/client credentials.`, with these cases:
 
 **Today:** `tests/e2e/api/sms-matrix.spec.ts` checks the allowed case, both
 authorisation blocks and an unregistered name at all three operators, and the
-forged body field at LMT, each through both adapters. The unauthenticated
-cases run only in the offline tests of section A: no test sends a missing or
-unknown key to a running sandbox.
+forged body field at LMT, each through both adapters. It also sends a missing
+and an unknown key of each kind to all three operators through both adapters.
 
 ```bash
 pnpm e2e:install

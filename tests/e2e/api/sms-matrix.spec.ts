@@ -68,6 +68,27 @@ for (const row of rows) {
   });
 }
 
+// The two identities are proven only by their keys. The seeded name is active
+// with an authorised aggregator, so the decision gets as far as each key.
+const unauthenticated = [
+  { title: "no aggregator key", keys: { client: "clientGood" }, reason: "AGGREGATOR_UNAUTHENTICATED" },
+  { title: "an unknown aggregator key", keys: { aggregator: "unknown", client: "clientGood" }, reason: "AGGREGATOR_UNAUTHENTICATED" },
+  { title: "no client key", keys: { aggregator: "aggregatorA" }, reason: "CLIENT_UNAUTHENTICATED" },
+  { title: "an unknown client key", keys: { aggregator: "aggregatorA", client: "unknown" }, reason: "CLIENT_UNAUTHENTICATED" },
+] as const;
+
+test("a missing or unknown key is blocked as unauthenticated, at every operator, through both adapters", async ({ request }) => {
+  for (const row of unauthenticated) {
+    for (const operator of OPERATORS) {
+      for (const adapter of ["api", "gateway"] as const) {
+        const response = await smsCheck(request, adapter, operator, { senderId: seededSender() }, row.keys);
+        const decision = await json(response, 200);
+        expect(decision, `${row.title}: ${adapter} at ${operator}`).toMatchObject({ action: "BLOCK", reason: row.reason, operatorId: operator });
+      }
+    }
+  }
+});
+
 test("@smoke malformed SMS checks are refused by both adapters", async ({ request }) => {
   const keys = { aggregator: "aggregatorA", client: "clientGood" } as const;
   for (const adapter of ["api", "gateway"] as const) {

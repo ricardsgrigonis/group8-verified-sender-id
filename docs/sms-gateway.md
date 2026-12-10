@@ -94,8 +94,8 @@ Against a running test sandbox, the Playwright test
 [sms-matrix.spec.ts](../tests/e2e/api/sms-matrix.spec.ts) sends the allowed
 case, both authorisation blocks and an unregistered name to all three
 operators through **both** adapters, and fails if the two adapters decide
-differently. It also sends malformed requests to each adapter. The two
-unauthenticated cases in the table run only in the offline suite.
+differently. It sends a missing and an unknown key of each kind the same way,
+and malformed requests to each adapter.
 [Playwright tests](../tests/e2e/README.md)
 
 ## Live revocation, propagation delay, stale-cache and recovery

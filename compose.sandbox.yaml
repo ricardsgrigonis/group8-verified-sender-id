@@ -42,8 +42,9 @@
 # Do this when a first start failed at sms-seed: the seed refuses to run a
 # second time over a half-finished attempt, by design.
 #
-# The revocation demonstration is the other tool; its three stages are listed
-# at the "revocation" service near the end of this file.
+# Two more tools are described at their services near the end of this file:
+# "revocation", the revocation demonstration in stages, and "sync-checks",
+# which compares the operators' copies with the chain and tests a rollback.
 #
 # This file is self-contained: it is the only Compose file in the repository.
 # It keeps all state in its own Docker volumes, images and chain subnet.
@@ -652,6 +653,30 @@ services:
       - sms-fixture:/fixture/api
     networks: [backend, chain]
     entrypoint: [node, --experimental-strip-types, apps/sms-gateway/revocation-smoke.mjs]
+
+  # Two checks of the operators' registry copies, on a running sandbox:
+  #   docker compose -f compose.sandbox.yaml --profile tools run --rm sync-checks
+  # 1. Each operator's stored cursor hash is the chain's block hash, and its
+  #    relational rows agree with the saved reducer state. Read-only.
+  # 2. A deliberately invalid update is rejected and leaves the event log, the
+  #    registry rows and the cursor unchanged. It writes nothing that stays.
+  sync-checks:
+    <<: *sync-image
+    profiles: [tools]
+    restart: "no"
+    environment:
+      <<: [*app-database, *chain]
+    volumes:
+      - deployment:/deployment:ro
+      - db-app-secret:/run/secrets/db-app:ro
+      - ./infra/postgres/rollback-smoke.sql:/checks/rollback-smoke.sql:ro
+    networks: [backend, chain]
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        node --experimental-strip-types apps/registry-sync/besu-db-sync-smoke.mjs
+        PGPASSWORD="$$(cat "$$PGPASSWORD_FILE")" psql -X -v ON_ERROR_STOP=1 -f /checks/rollback-smoke.sql
 
 # --- embedded files -----------------------------------------------------------
 # Compose substitutes variables in these, so a literal dollar sign is written $$.

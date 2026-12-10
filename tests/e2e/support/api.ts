@@ -86,17 +86,25 @@ export async function waitForOperators(
   }
 }
 
-/** An SMS check at one operator, through NestJS ("api") or the Node gateway ("gateway"). */
+/** A well-formed SMS key that belongs to no aggregator or client account. */
+const UNKNOWN_SMS_KEY = "e2e-unknown-key-0000000000000000000000000000000000";
+
+/**
+ * An SMS check at one operator, through NestJS ("api") or the Node gateway
+ * ("gateway"). A key left out sends no header; "unknown" sends a key that no
+ * participant owns.
+ */
 export function smsCheck(
   request: APIRequestContext,
   adapter: "api" | "gateway",
   operator: string,
   body: unknown,
-  keys: { aggregator?: SmsKey; client?: SmsKey } = {},
+  keys: { aggregator?: SmsKey | "unknown"; client?: SmsKey | "unknown" } = {},
 ) {
   const sms = tokens().sms;
+  const bearer = (key: SmsKey | "unknown") => `Bearer ${key === "unknown" ? UNKNOWN_SMS_KEY : sms[key]}`;
   const headers: Record<string, string> = {};
-  if (keys.aggregator) headers.Authorization = `Bearer ${sms[keys.aggregator]}`;
-  if (keys.client) headers["X-Client-Authorization"] = `Bearer ${sms[keys.client]}`;
+  if (keys.aggregator) headers.Authorization = bearer(keys.aggregator);
+  if (keys.client) headers["X-Client-Authorization"] = bearer(keys.client);
   return request.post(`/${adapter}/v1/operators/${operator}/sms-check`, { headers, data: body });
 }

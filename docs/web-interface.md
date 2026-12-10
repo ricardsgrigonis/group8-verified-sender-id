@@ -95,7 +95,7 @@ The server is dependency-free Node in [server.mjs](../apps/web/server.mjs) and r
 
 ## Credentials
 
-The demo bearer tokens identify individual synthetic actors. They are never part of the source code or the browser bundle. Tokens are entered at runtime on `/loma`, and a Playwright test fails if any of them reaches cookies or browser storage ([security.spec.ts](../tests/e2e/browser/security.spec.ts)). The verifier signing key never reaches the browser or the web server: it is mounted only into the NestJS container, the one-time seed job and the `revocation` tool.
+The demo bearer tokens identify individual synthetic actors. They are never part of the source code or the browser bundle. Tokens are entered at runtime on `/loma`, and Playwright tests fail if any of them reaches cookies or browser storage ([security.spec.ts](../tests/e2e/browser/security.spec.ts)) or appears in a file the web server serves ([served-files.spec.ts](../tests/e2e/api/served-files.spec.ts)). The verifier signing key never reaches the browser or the web server: it is mounted only into the NestJS container, the one-time seed job and the `revocation` tool.
 
 ## Language
 
@@ -134,6 +134,6 @@ Review the lockfile difference and run `pnpm audit` before committing.
 | [senderId.test.ts](../apps/web/src/senderId.test.ts) | The form's sender-name hints match the contract profile. |
 | [smsSecrets.test.ts](../apps/web/src/smsSecrets.test.ts) | SMS key verification: an aggregator or client key is accepted only in the row of the participant it belongs to; swapped and unknown keys. |
 | [application-list.test.mjs](../integrations/nest-api/test/application-list.test.mjs) | List query rules: status filters, page size, unknown parameters and tampered cursors. |
-| [Playwright tests](../tests/e2e/README.md) | Against a running test sandbox, through the API and in Chromium: the proxy and `/api/readyz`, 401 for anonymous reads, applicants listing only their own submissions, filters and pages, fresh operator copies without client data, SMS checks at all three operators, each screen's main flow, language, accessibility, and no token in browser storage. |
+| [Playwright tests](../tests/e2e/README.md) | Against a running test sandbox, through the API and in Chromium: the proxy and `/api/readyz`, 401 for anonymous reads, applicants listing only their own submissions, filters and pages, fresh operator copies without client data, SMS checks at all three operators, each screen's main flow, language, accessibility, and no token in browser storage or in a served file. |
 
 CI runs the unit tests in the [M3 workflow](../.github/workflows/m3-web.yml) and the Playwright tests on a new sandbox in the [sandbox workflow](../.github/workflows/m4-sandbox-e2e.yml).
