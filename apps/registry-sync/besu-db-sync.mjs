@@ -10,6 +10,7 @@
  * Its only npm dependency is ethers, declared in this folder's package.json.
  * The container also carries the psql CLI, used to reach PostgreSQL.
  */
+import { headNotifications } from "./head-notifications.mjs";
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { Interface, JsonRpcProvider, keccak256, toUtf8Bytes } from "ethers";
@@ -27,6 +28,7 @@ const HEX32 = /^0x[0-9a-fA-F]{64}$/;
 const ADDR = /^0x[0-9a-fA-F]{40}$/;
 const OPERATOR = process.env.OPERATOR_ID;
 const RPC = process.env.BESU_RPC_URL ?? "http://besu-lmt:8545";
+const WS_URL = process.env.BESU_WS_URL;
 const CHAIN = Number(process.env.BESU_EXPECTED_CHAIN_ID ?? "13378");
 const DEPLOYMENT = process.env.BESU_DEPLOYMENT_FILE ?? "/deployment/deployment.json";
 const BATCH_BLOCKS = Number(process.env.SYNC_BATCH_SIZE ?? "500");
@@ -36,11 +38,13 @@ const ONCE = process.env.SYNC_ONCE === "1";
 function check(condition, message) {
   if (!condition) throw new Error(message);
 }
-const sleep = (ms) => new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
 
 let databasePassword;
 
 function configCheck() {
+  if (WS_URL) {
+    check(["ws:", "wss:"].includes(new URL(WS_URL).protocol), "BESU_WS_URL must use ws or wss");
+  }
   check(OPERATORS.has(OPERATOR), "OPERATOR_ID must be LMT, Tele2 or Bite");
   check(Number.isSafeInteger(CHAIN) && CHAIN > 0, "Invalid expected chain ID");
   check(Number.isSafeInteger(BATCH_BLOCKS) && BATCH_BLOCKS > 0 && BATCH_BLOCKS <= 2000,
@@ -195,7 +199,7 @@ async function main() {
   const deployment = JSON.parse(await readFile(DEPLOYMENT, "utf8"));
   check(deployment.chainId === CHAIN && ADDR.test(deployment.contractAddress),
     "Deployment record is invalid or for a different chain");
-  const provider = new JsonRpcProvider(RPC);
+  const provider = new JsonRpcProvider(RPC, undefined, { cacheTimeout: -1 });
   check(Number((await provider.getNetwork()).chainId) === CHAIN, "Wrong Besu chain");
   check(await provider.getCode(deployment.contractAddress) !== "0x",
     "Deployed SenderRegistry bytecode not found");
@@ -208,12 +212,24 @@ async function main() {
   // one 500-block batch, a long-running chain could never pass the smoke test.
   const fixedTarget = ONCE ? await provider.getBlockNumber() : null;
   let stopped = false;
-  process.once("SIGTERM", () => { stopped = true; });
-  process.once("SIGINT", () => { stopped = true; });
-  while (!stopped && (fixedTarget === null || state.lastScannedBlock < fixedTarget)) {
-    const next = await scanOne(provider, iface, registryAddress, state, fixedTarget);
-    if (next) state = next;
-    if (!ONCE && !stopped) await sleep(next ? 100 : INTERVAL_MS);
+  const heads = headNotifications(ONCE ? undefined : WS_URL, {
+    report: (message) => console.log(`[${OPERATOR}] ${message}`),
+  });
+  const stop = () => { stopped = true; heads.close(); };
+  process.once("SIGTERM", stop);
+  process.once("SIGINT", stop);
+  try {
+    while (!stopped && (fixedTarget === null || state.lastScannedBlock < fixedTarget)) {
+      const next = await scanOne(provider, iface, registryAddress, state, fixedTarget);
+      if (next) state = next;
+      // Drain outstanding batches before waiting on a head or the HTTP timer.
+      if (!ONCE && !stopped && !next) await heads.wait(INTERVAL_MS);
+    }
+  } finally {
+    heads.close();
+    provider.destroy();
+    process.off("SIGTERM", stop);
+    process.off("SIGINT", stop);
   }
   console.log(`[${OPERATOR}] stopped at committed block ${state.lastScannedBlock}`);
 }

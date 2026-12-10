@@ -16,7 +16,7 @@
     "e2e": "pnpm --dir tests/e2e e2e",
     "e2e:fresh": "pnpm --dir tests/e2e e2e:fresh",
     "test:all":"pnpm test:unit && pnpm --dir apps/sms-gateway test && pnpm --dir apps/web test && pnpm --dir integrations/nest-api test && pnpm contracts:test",
-    "test:unit": "node --experimental-strip-types --test packages/sms-policy/test/*.test.mts packages/application-review/test/*.test.mts packages/sms-gateway-core/test/*.test.mjs packages/postgres-password/test/*.test.mjs apps/sms-gateway/*.test.mjs scripts/m2-fixture.test.mjs",
+    "test:unit": "node --experimental-strip-types --test packages/sms-policy/test/*.test.mts packages/application-review/test/*.test.mts packages/sms-gateway-core/test/*.test.mjs packages/postgres-password/test/*.test.mjs apps/sms-gateway/*.test.mjs apps/registry-sync/*.test.mjs scripts/m2-fixture.test.mjs",
     "policy:test": "node --experimental-strip-types --test packages/sms-policy/test/*.test.mts",
     "policy:typecheck": "pnpm --dir packages/contracts exec tsc --project ../../packages/sms-policy/tsconfig.json",
     "policy:demo": "node --experimental-strip-types packages/sms-policy/demo/demo.mts",
