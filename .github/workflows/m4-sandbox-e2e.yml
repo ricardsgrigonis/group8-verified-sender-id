@@ -117,6 +117,8 @@ jobs:
           SANDBOX_HTTP_PORT: "18080"
           SANDBOX_CHAIN_PREFIX: "172.29.190"
         run: docker compose -p tsr-e2e -f compose.sandbox.yaml --profile tools run --rm sync-checks
+      - name: Restart the whole test sandbox and verify retained state
+        run: node tests/e2e/restart-check.ts
       - name: Save container logs if a step failed
         if: ${{ failure() }}
         env:
