@@ -56,3 +56,7 @@ The `all-tests` job in the same workflow runs `pnpm test:all`, every suite that 
 - **In the browser, move with `goInApp()`.** Tokens live only in the tab's memory, so `page.goto()` after `connect()` logs everyone out.
 - **Use the interface's own text.** Labels come from `apps/web/src/i18n/lv.ts` through `lv` in `support/browser.ts`.
 - **One worker.** Several tests sign chain transactions with the single verifier key.
+
+## Full sandbox restart
+
+After a default `pnpm e2e` run, use `node tests/e2e/restart-check.ts` from the repository root. This check targets the running `tsr-e2e` project on port 18080 with its default subnet and saved demo tokens. It registers a new synthetic sender, stops the project and starts it using the same volumes. It compares the application, audit history and Besu transaction receipt before and after restart, then checks the same allowed and blocked SMS routes at LMT, Tele2 and Bite. CI runs this after the revocation and database checks.
