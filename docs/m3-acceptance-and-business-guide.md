@@ -1,10 +1,12 @@
 # M3 web interface: acceptance and demonstration
 
+**Already opened the sandbox from the README?** Keep that tab open. Go straight to [Prepare the browser](#prepare-the-browser), then follow [actions A–E](#demonstration-sequence) in the running sandbox. Only [action F](#f-revocation-and-resynchronisation) needs the older script-based lab on port 13080.
+
 M3 adds a browser interface to the accepted M2 lab, in Latvian with an English option. An organisation applies for a sender name, a verifier reviews and registers it on the blockchain, and the simulated operators LMT, Tele2 and Bite decide on SMS from their own local registry copies. This guide gives the setup, the automated check, and a browser walkthrough of the six demonstration actions, with what each one shows in business terms. Screens and technical details are in the [web interface guide](web-interface.md).
 
 All identities, companies, evidence and SMS traffic are synthetic. Nothing connects to real operators or registers.
 
-## Start the lab
+## Start the older script-based lab (port 13080)
 
 Use the same prerequisites as the [M2 guide](m2-acceptance-and-business-guide.md).
 

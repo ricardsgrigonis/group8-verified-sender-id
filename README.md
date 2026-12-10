@@ -22,7 +22,7 @@ The interface asks for synthetic demo keys on its **Darbojas kā / Acting as** p
 docker compose -f compose.sandbox.yaml --profile tools run --rm tokens
 ```
 
-Paste each review token into its actor's row and each SMS key into the row of the same name. The output also names the seeded demo sender, the one name that an SMS company may already send with. Then follow the browser walkthrough in the [M3 acceptance and demonstration guide](docs/m3-acceptance-and-business-guide.md). Its revocation demonstration (section F) still uses the older lab scripts below.
+Paste each review token into its actor's row and each SMS key into the row of the same name. The output also names the seeded demo sender, the one name that an SMS company may already send with. With the sandbox open, continue at [Prepare the browser](docs/m3-acceptance-and-business-guide.md#prepare-the-browser) and follow actions A–E in the same tab. [Action F: revocation and resynchronisation](docs/m3-acceptance-and-business-guide.md#f-revocation-and-resynchronisation) uses the older script-based lab.
 
 | Task | Command |
 | --- | --- |
