@@ -61,7 +61,7 @@ Registered names stay reserved on the chain permanently, also after revocation. 
 3. Switch to `reviewer-a`. Open **Pieteikumu rinda** → **Gaida lēmumu** and the new application. **Apstiprināt** explains that it is blocked until the company check has passed.
 4. Run the company check with **Demo A — aktīvs uzņēmums**. Both checks show ✓. Approve with a reason.
 5. The status is **Apstiprināts, gaida ķēdi**: approved, but not yet on the chain. Open **Reģistrācija ķēdē** → **Gaida ķēdi** and press **Reģistrēt blokķēdē**. Wait for **Aktīvs**. In the verifier’s registration panel, find the transaction hash next to the confirmation.
-6. Switch back to `applicant-a` and open the same application. Its timeline ends in **Aktīvs** and the application details show the transaction hash.
+6. Switch back to `applicant-a`. In the sidebar under **Pieteicējs**, open **Mani pieteikumi** and select the sender name you registered in step 5. Its timeline ends in **Aktīvs** and the application details show the transaction hash.
 
 **Business meaning:** the verifier's approval and the chain registration are separate steps. The name becomes active only after the blockchain confirms the matching registration event, and every step is in the audit history. The company check is simulated: the blockchain records the decision, not proof of the company's identity.
 
