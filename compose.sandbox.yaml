@@ -1,6 +1,6 @@
 # The whole lab in one file, behind one address.
 #
-#   docker compose -f compose.sandbox.yaml up -d --wait
+#   docker compose -f compose.sandbox.yaml up -d --wait --build
 #
 # Then open http://localhost/ for the web interface. Nothing else is published:
 #
@@ -15,8 +15,11 @@
 # PostgreSQL, the four Besu validators and the sync workers are reachable only
 # from other services, never from the host.
 #
-# Images: a plain "up" uses each image if it already exists and builds it only
-# when it is missing. Add --build to rebuild from the Dockerfiles.
+# Images: the sandbox builds its own images, tagged :sandbox, so it never reuses
+# the :dev images that the older lab scripts build from the same Dockerfiles.
+# A plain "up" still reuses an image that already exists, even after a git
+# pull; --build rebuilds from the checked-out code, which takes under a minute
+# when the Docker layer cache is current, so the command above includes it.
 #
 # Start order, enforced by depends_on:
 #   1. setup-*          generate passwords, chain identities, signing keys and
@@ -37,10 +40,12 @@
 #
 # Reset everything, including chain history and all generated secrets:
 #   docker compose -f compose.sandbox.yaml --profile tools down --volumes
+# Do this when a first start failed at sms-seed: the seed refuses to run a
+# second time over a half-finished attempt, by design.
 #
 # This file is self-contained and separate from the other compose.*.yaml files
 # and the lab scripts; they keep working as before. It keeps all state in its
-# own Docker volumes and its own chain subnet, so it can sit next to them.
+# own Docker volumes, images and chain subnet, so it can sit next to them.
 # A second sandbox (the Playwright tests' tsr-e2e project) needs its own
 # project name, port and chain subnet: -p tsr-e2e with SANDBOX_HTTP_PORT and
 # SANDBOX_CHAIN_PREFIX (default 172.29.189, the first three address bytes).
@@ -53,25 +58,25 @@ name: trusted-sender-sandbox
 # --- images -------------------------------------------------------------------
 
 x-sync-image: &sync-image
-  image: trusted-sender-sync:dev
+  image: trusted-sender-sync:sandbox
   build:
     context: .
     dockerfile: infra/docker/sync.Dockerfile
 
 x-contracts-image: &contracts-image
-  image: trusted-sender-contracts:dev
+  image: trusted-sender-contracts:sandbox
   build:
     context: .
     dockerfile: infra/docker/contracts.Dockerfile
 
 x-nest-image: &nest-image
-  image: trusted-sender-nest:dev
+  image: trusted-sender-nest:sandbox
   build:
     context: .
     dockerfile: infra/docker/nest-api.Dockerfile
 
 x-web-image: &web-image
-  image: trusted-sender-web:dev
+  image: trusted-sender-web:sandbox
   build:
     context: .
     dockerfile: infra/docker/web.Dockerfile
@@ -292,7 +297,7 @@ services:
       start_period: 25s
 
   db-migrate:
-    image: trusted-sender-evolve:dev
+    image: trusted-sender-evolve:sandbox
     # Evolve ships its Linux CLI for x86-64 only. On ARM hosts (Apple silicon)
     # this makes Docker run the image under emulation instead of failing.
     platform: linux/amd64

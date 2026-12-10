@@ -2,7 +2,35 @@
 
 University of Latvia, Blockchain for Business, Group 8. This academic prototype lets an organisation request an alphanumeric SMS Sender ID. A verifier reviews the request, a permissioned blockchain reserves the approved name, and simulated operators use local copies of the registry to check SMS routes.
 
-**M2 is accepted.** `main` includes the M0 contract, M1 operator/SMS checks and M2 application review and appeals. It is the starting point for M3. [M2 pull request](https://github.com/ricardsgrigonis/group8-verified-sender-id/pull/4) · [Roadmap](docs/roadmap.md)
+**M3 is merged.** `main` includes the M0 contract, M1 operator/SMS checks, M2 application review and appeals, the M3 web interface, and the M4 single-command sandbox and Playwright tests. [M3 pull request](https://github.com/ricardsgrigonis/group8-verified-sender-id/pull/13) · [Roadmap](docs/roadmap.md)
+
+## Quick start: the whole lab with one command
+
+You need Git and Docker with Compose v2 (Docker Desktop on Windows or macOS). No Bash, Node.js or other tools are required.
+
+```bash
+git clone https://github.com/ricardsgrigonis/group8-verified-sender-id.git
+cd group8-verified-sender-id
+docker compose -f compose.sandbox.yaml up -d --wait --build
+```
+
+The first start builds the images and takes several minutes; later starts take under a minute. Then open <http://localhost/>. In GitHub Codespaces, open the forwarded port 80 from the **Ports** view. If port 80 is already taken (common on Windows), create a file named `.env` in the repository folder containing `SANDBOX_HTTP_PORT=8080`, start again, and open <http://localhost:8080/>.
+
+The interface asks for synthetic demo keys on its **Darbojas kā / Acting as** page. Print them with:
+
+```bash
+docker compose -f compose.sandbox.yaml --profile tools run --rm tokens
+```
+
+Paste each review token into its actor's row and each SMS key into the row of the same name. The output also names the seeded demo sender, the one name that an SMS company may already send with. Then follow the browser walkthrough in the [M3 acceptance and demonstration guide](docs/m3-acceptance-and-business-guide.md). Its revocation demonstration (section F) still uses the older lab scripts below.
+
+| Task | Command |
+| --- | --- |
+| Stop, keeping all data | `docker compose -f compose.sandbox.yaml stop` |
+| Start again | the same `up -d --wait --build` command |
+| Reset: delete the sandbox's chain, database and generated keys | `docker compose -f compose.sandbox.yaml --profile tools down --volumes` |
+
+Keep `--build`: without it Docker reuses images built from an older checkout. If the first start fails at `sms-seed`, reset and start again: the seed deliberately refuses to repeat a half-finished attempt. The sandbox has its own images, volumes and chain subnet, so it runs next to the older lab without touching it. [Playwright tests against a separate test sandbox](tests/e2e/README.md)
 
 ## Run M2 application review and appeals
 
@@ -21,7 +49,7 @@ For an **existing, deployed and seeded M1 lab**, use its original checkout on `m
 
 ## Run the M3 web interface
 
-The React interface, in Latvian with an English option (LV | EN switch), runs on top of the M2 lab: applicant, verifier and operator/SMS screens. Replace `m2-lab.sh` with `m3-lab.sh` in the commands above, or add the interface to an M2 lab that is already running:
+The React interface, in Latvian with an English option (LV | EN switch), is part of the sandbox above. It also runs on top of the older M2 lab: applicant, verifier and operator/SMS screens. Replace `m2-lab.sh` with `m3-lab.sh` in the commands above, or add the interface to an M2 lab that is already running:
 
 ```bash
 bash scripts/m3-lab.sh web

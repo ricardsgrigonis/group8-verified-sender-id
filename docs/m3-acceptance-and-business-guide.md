@@ -37,6 +37,8 @@ The interface opens in Latvian. Use **LV | EN** in the top bar to switch the who
 
 Open **Darbojas kā** (English: **Acting as**) at the bottom of the sidebar (or `/loma`).
 
+The key files below belong to the older lab scripts. In the single-command sandbox, print all keys with `docker compose -f compose.sandbox.yaml --profile tools run --rm tokens` instead ([quick start](../README.md#quick-start-the-whole-lab-with-one-command)); the seeded sender is the `senderId` in that output.
+
 - **Actors:** paste each token from `infra/besu/generated/m2/tokens.json` into its row: `applicant-a`, `applicant-b`, `reviewer-a`, `reviewer-b`. The interface checks that the token belongs to that actor. **Izmantot** switches between connected actors.
 - **SMS participants:** paste `aggregatorA`, `aggregatorB`, `clientGood` and `clientOther` from `infra/besu/generated/api/secrets.json`. Each key is checked against the aggregator or client account it belongs to, and a key in the wrong row is refused.
 - Copy each value completely. The keys can contain `-`, and double-clicking in many editors stops at a hyphen and selects only part of the key.
@@ -49,7 +51,7 @@ Open **Darbojas kā** (English: **Acting as**) at the bottom of the sidebar (or 
 | A | Register a sender name | Jauns pieteikums → Pieteikumu rinda → Reģistrācija ķēdē | `ACTIVE` with a transaction hash |
 | B | A duplicate is rejected | Jauns pieteikums, verifier detail | "Jau aizņemts", approval blocked |
 | C | A look-alike goes to human review and appeal | Jauns pieteikums → verifier → applicant appeal → second verifier | Flagged, rejected, appeal upheld by another verifier |
-| D | Route authorisation | Reģistra kopijas, SMS pārbaude | Only the seeded sender has an authorised aggregator |
+| D | Route authorisation | Verifier detail, Reģistra kopijas, SMS pārbaude | The verifier allows an SMS company for the name; all operators copy it |
 | E | Simulated SMS | SMS pārbaude | ALLOW or BLOCK per operator, with reason and snapshot block |
 | F | Revocation and resynchronisation | Reģistra kopijas, SMS pārbaude, terminal | Tele2 lags, goes stale, then catches up |
 
