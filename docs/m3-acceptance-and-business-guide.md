@@ -76,7 +76,7 @@ Registered names stay reserved on the chain permanently, also after revocation. 
 ### C. A look-alike goes to human review and appeal
 
 1. As `applicant-a`, submit `Swedbnk`. It is flagged **Līdzīgs aizsargātam vārdam** (one character away from the protected `Swedbank`).
-2. As `reviewer-a`, run the company check and reject with a reason, for example "Tiesības uz vārdu nav pierādītas".
+2. As `reviewer-a`, run the company check. Approval of this flagged name would require checking the rights confirmation box after reviewing the evidence. For this scenario, select **Noraidīt** and enter a reason, for example "Tiesības uz vārdu nav pierādītas".
 3. As `applicant-a`, open the application and submit an appeal.
 4. As `reviewer-a`, open the appeal from **Pieteikumu rinda** → **Apelācijas**. The decision is locked: the appeal must be decided by another verifier.
 5. As `reviewer-b`, reject again. The applicant's timeline ends in **Apelācija: noraidījums atstāts spēkā**.
