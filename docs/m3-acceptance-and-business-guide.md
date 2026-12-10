@@ -35,7 +35,7 @@ Open **Darbojas kā** (English: **Acting as**) at the bottom of the sidebar (or 
 
 Print all keys with `docker compose -f compose.sandbox.yaml --profile tools run --rm tokens`. The seeded sender, the one name an SMS company may already send with, is the `senderId` in that output.
 
-- For [action A](#a-register-a-sender-name), paste the `applicant-a` and `reviewer-a` tokens from `review` into their matching rows. Use **Izmantot** to select `applicant-a`. You can now submit your first application.
+- For [action A](#a-register-a-sender-name), paste the `applicant-a` token from `review` into its row and click **Pieslēgt**. Repeat in the `reviewer-a` row with its own token. Connecting the reviewer makes that role active. In the `applicant-a` row, click **Izmantot** to switch back to the applicant. You can now submit your first application.
 - When you reach [action B](#b-a-duplicate-is-rejected), connect `applicant-b` for the duplicate application. Connect `reviewer-b` in [action C](#c-a-look-alike-goes-to-human-review-and-appeal) for the independent appeal decision.
 - For the SMS checks in actions D and E, paste `aggregatorA`, `aggregatorB`, `clientGood` and `clientOther` from the `sms` part. Each key is checked against the aggregator or client account it belongs to, and a key in the wrong row is refused.
 - Copy each value completely. The keys can contain `-`, and double-clicking in many editors stops at a hyphen and selects only part of the key.
