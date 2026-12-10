@@ -8,8 +8,8 @@ From the repository root, with Node 26 and pnpm 12:
 
 ```bash
 pnpm e2e:install   # once: Playwright and its Chromium
-pnpm e2e:fresh     # new test sandbox (new chain, database and tokens), then all tests
-pnpm e2e           # reuse the running test sandbox, then all tests
+pnpm e2e           # start or reuse the test sandbox and run all tests
+# Optional reset: pnpm e2e:fresh deletes the test sandbox volumes before rebuilding
 ```
 
 Arguments after `--` go to Playwright, for example:
@@ -22,7 +22,7 @@ pnpm e2e -- --ui                   # Playwright's UI mode
 pnpm --dir tests/e2e report        # open the last HTML report
 ```
 
-`node tests/e2e/run.mjs --down` removes the test sandbox after the run. A first start builds the images and takes several minutes; later runs take seconds before the tests start.
+`node tests/e2e/run.mjs --down` removes the test sandbox and its volumes after the run. A first start builds the images and takes several minutes; later runs take seconds before the tests start.
 
 | | Developer sandbox | Test sandbox |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ If a run fails, Playwright keeps traces, screenshots and videos in `test-results
 
 ## In CI
 
-The `e2e` job in [.github/workflows/m4-sandbox-e2e.yml](../../.github/workflows/m4-sandbox-e2e.yml) runs `node tests/e2e/run.mjs --fresh` on every pull request and on pushes to `main` and `milestone/**`: it builds the sandbox from the checkout and runs all tests. A failed test is retried once. The job then runs two sandbox tools that cannot be Playwright tests: `revocation`, which needs an operator's worker stopped, and `sync-checks`, which reads the database and the chain directly. The run's `playwright-report` artifact holds the HTML report and, after a failure, the traces and the container logs; download it from the run's summary page and open `playwright-report/index.html`.
+The `e2e` job in [.github/workflows/m4-sandbox-e2e.yml](../../.github/workflows/m4-sandbox-e2e.yml) runs `node tests/e2e/run.mjs --fresh` on pull requests targeting `main` or `milestone/**`, or when started manually. It builds the sandbox from the checkout and runs all tests. A failed test is retried once. The job then runs two sandbox tools that cannot be Playwright tests: `revocation`, which needs an operator's worker stopped, and `sync-checks`, which reads the database and the chain directly. Finally it exercises the [full sandbox restart](#full-sandbox-restart). The run's `playwright-report` artifact holds the HTML report and, after a failure, the traces and the container logs; download it from the run's summary page and open `playwright-report/index.html`.
 
 The `all-tests` job in the same workflow runs `pnpm test:all`, every suite that needs no running service.
 
