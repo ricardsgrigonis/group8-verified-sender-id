@@ -1,8 +1,6 @@
 name: M3 web interface
 
 on:
-  push:
-    branches: [main, 'milestone/**', 'feature/m3-*']
   pull_request:
     branches: [main, 'milestone/**']
   workflow_dispatch:

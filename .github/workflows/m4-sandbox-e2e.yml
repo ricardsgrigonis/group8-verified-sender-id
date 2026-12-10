@@ -1,8 +1,6 @@
 name: M4 sandbox and Playwright tests
 
 on:
-  push:
-    branches: [main, 'milestone/**']
   pull_request:
     branches: [main, 'milestone/**']
   workflow_dispatch:
