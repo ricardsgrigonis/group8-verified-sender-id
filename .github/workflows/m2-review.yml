@@ -1,8 +1,6 @@
 name: M2 application review and appeals
 
 on:
-  push:
-    branches: [main, 'milestone/**', 'feature/m2-*']
   pull_request:
     branches: [main, 'milestone/**']
   workflow_dispatch:
