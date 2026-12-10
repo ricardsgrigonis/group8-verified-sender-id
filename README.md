@@ -22,7 +22,7 @@ The interface asks for synthetic demo keys on its **Darbojas kā / Acting as** p
 docker compose -f compose.sandbox.yaml --profile tools run --rm tokens
 ```
 
-Paste each review token into its actor's row and each SMS key into the row of the same name. The output also names the seeded demo sender, the one name that an SMS company may already send with. Then follow the browser walkthrough in the [M3 acceptance and demonstration guide](docs/m3-acceptance-and-business-guide.md).
+For a first registration, keep the sandbox open in the same browser tab. [Prepare the browser](docs/m3-acceptance-and-business-guide.md#prepare-the-browser) with the `applicant-a` and `reviewer-a` tokens, then [register a sender name](docs/m3-acceptance-and-business-guide.md#a-register-a-sender-name). The walkthrough ends when you see **Aktīvs / Active** and the blockchain transaction hash. The `sms` keys and the seeded `senderId` are for the later SMS scenarios.
 
 | Task | Command |
 | --- | --- |

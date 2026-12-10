@@ -1,5 +1,7 @@
 # M3 web interface: acceptance and demonstration
 
+**Already opened the sandbox from the README?** Go straight to [Prepare the browser](#prepare-the-browser). Use the same tab for [actions A–E](#demonstration-sequence) so the demo keys stay connected. For [action F](#f-revocation-and-resynchronisation), keep that sandbox running and open a terminal in the repository directory alongside it.
+
 M3 adds a browser interface to the accepted M2 lab, in Latvian with an English option. An organisation applies for a sender name, a verifier reviews and registers it on the blockchain, and the simulated operators LMT, Tele2 and Bite decide on SMS from their own local registry copies. This guide gives the setup, the automated check, and a browser walkthrough of the six demonstration actions, with what each one shows in business terms. Screens and technical details are in the [web interface guide](web-interface.md).
 
 All identities, companies, evidence and SMS traffic are synthetic. Nothing connects to real operators or registers.
@@ -33,8 +35,9 @@ Open **Darbojas kā** (English: **Acting as**) at the bottom of the sidebar (or 
 
 Print all keys with `docker compose -f compose.sandbox.yaml --profile tools run --rm tokens`. The seeded sender, the one name an SMS company may already send with, is the `senderId` in that output.
 
-- **Actors:** paste each token from the `review` part of the output into its row: `applicant-a`, `applicant-b`, `reviewer-a`, `reviewer-b`. The interface checks that the token belongs to that actor. **Izmantot** switches between connected actors.
-- **SMS participants:** paste `aggregatorA`, `aggregatorB`, `clientGood` and `clientOther` from the `sms` part. Each key is checked against the aggregator or client account it belongs to, and a key in the wrong row is refused.
+- For [action A](#a-register-a-sender-name), paste the `applicant-a` and `reviewer-a` tokens from `review` into their matching rows. Use **Izmantot** to select `applicant-a`. You can now submit your first application.
+- When you reach [action B](#b-a-duplicate-is-rejected), connect `applicant-b` for the duplicate application. Connect `reviewer-b` in [action C](#c-a-look-alike-goes-to-human-review-and-appeal) for the independent appeal decision.
+- For the SMS checks in actions D and E, paste `aggregatorA`, `aggregatorB`, `clientGood` and `clientOther` from the `sms` part. Each key is checked against the aggregator or client account it belongs to, and a key in the wrong row is refused.
 - Copy each value completely. The keys can contain `-`, and double-clicking in many editors stops at a hyphen and selects only part of the key.
 - Keys stay in the tab's memory only. Reloading the page clears them. Do not paste keys into chat, screenshots or issue reports.
 
@@ -57,8 +60,8 @@ Registered names stay reserved on the chain permanently, also after revocation. 
 2. The detail view shows **Iesniegts** and the name assessment **Pieejams**.
 3. Switch to `reviewer-a`. Open **Pieteikumu rinda** → **Gaida lēmumu** and the new application. **Apstiprināt** explains that it is blocked until the company check has passed.
 4. Run the company check with **Demo A — aktīvs uzņēmums**. Both checks show ✓. Approve with a reason.
-5. The status is **Apstiprināts, gaida ķēdi**: approved, but not yet on the chain. Open **Reģistrācija ķēdē** → **Gaida ķēdi** and press **Reģistrēt blokķēdē**. After a few seconds the status is **Aktīvs** with the transaction hash.
-6. As `applicant-a`, the timeline ends in **Aktīvs**.
+5. The status is **Apstiprināts, gaida ķēdi**: approved, but not yet on the chain. Open **Reģistrācija ķēdē** → **Gaida ķēdi** and press **Reģistrēt blokķēdē**. Wait for **Aktīvs**. In the verifier’s registration panel, find the transaction hash next to the confirmation.
+6. Switch back to `applicant-a` and open the same application. Its timeline ends in **Aktīvs** and the application details show the transaction hash.
 
 **Business meaning:** the verifier's approval and the chain registration are separate steps. The name becomes active only after the blockchain confirms the matching registration event, and every step is in the audit history. The company check is simulated: the blockchain records the decision, not proof of the company's identity.
 
