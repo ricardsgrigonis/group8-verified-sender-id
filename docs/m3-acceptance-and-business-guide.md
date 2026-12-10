@@ -150,6 +150,8 @@ While Tele2 is stopped, the comparison row is highlighted because the copies dis
 
 ## Verified
 
+The M4 sandbox workflow passed on PR #22, including Playwright, revocation and restart with retained data. The independent first-time walkthrough of the merged sandbox is still pending. [CI run](https://github.com/ricardsgrigonis/group8-verified-sender-id/actions/runs/48658866788)
+
 On 2026-12-10 on a local Docker Desktop: the revocation sequence in section F passed all three stages with the `revocation` tool. It ran on the Playwright test sandbox, so each command had `-p tsr-e2e` and that sandbox's port and subnet settings added. The table of operator copies in section F was observed on the earlier lab.
 
 On 2026-11-21 in a 4-core GitHub Codespace, with the lab scripts of that time, which the sandbox has since replaced:

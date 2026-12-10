@@ -2,11 +2,11 @@
 
 University of Latvia, Blockchain for Business, Group 8. This academic prototype lets an organisation request an alphanumeric SMS Sender ID. A verifier reviews the request, a permissioned blockchain reserves the approved name, and simulated operators use local copies of the registry to check SMS routes.
 
-**M3 is merged.** `main` includes the M0 contract, M1 operator/SMS checks, M2 application review and appeals, the M3 web interface, and the M4 single-command sandbox and Playwright tests. [M3 pull request](https://github.com/ricardsgrigonis/group8-verified-sender-id/pull/13) · [Roadmap](docs/roadmap.md)
+The sandbox includes the registration and appeals workflow, the web interface and three operators that check SMS routes against their own registry copies. M4 automated checks cover WebSocket recovery and a full sandbox restart. [Roadmap](docs/roadmap.md)
 
 ## Quick start: the whole lab with one command
 
-You need Git and Docker with Compose v2 (Docker Desktop on Windows or macOS). No Bash, Node.js or other tools are required. Give Docker  at least 4–6 GB of memory: the lab runs four Besu validators.
+You need Git and Docker with Compose v2 (Docker Desktop on Windows or macOS). No Bash, Node.js or other tools are required. Give Docker at least 4–6 GB of memory: the lab runs four Besu validators.
 
 ```bash
 git clone https://github.com/ricardsgrigonis/group8-verified-sender-id.git
@@ -14,7 +14,7 @@ cd group8-verified-sender-id
 docker compose -f compose.sandbox.yaml up -d --wait --build
 ```
 
-The first start builds the images and takes several minutes; later starts take under a minute. Then open <http://localhost/>. In GitHub Codespaces, open the forwarded port 80 from the **Ports** view. If port 80 is already taken (common on Windows), create a file named `.env` in the repository folder containing `SANDBOX_HTTP_PORT=8080`, start again, and open <http://localhost:8080/>.
+The first start builds images and waits for four validators to agree on the chain. Allow several minutes. Then open <http://localhost/>. In GitHub Codespaces, open the forwarded port 80 from the **Ports** view. If port 80 is already taken (common on Windows), create a file named `.env` in the repository folder containing `SANDBOX_HTTP_PORT=8080`, start again, and open <http://localhost:8080/>.
 
 The interface asks for synthetic demo keys on its **Darbojas kā / Acting as** page. Print them with:
 
@@ -30,7 +30,7 @@ For a first registration, keep the sandbox open in the same browser tab. [Prepar
 | Start again | the same `up -d --wait --build` command |
 | Reset: delete the sandbox's chain, database and generated keys | `docker compose -f compose.sandbox.yaml --profile tools down --volumes` |
 
-Keep `--build`: without it Docker reuses images built from an older checkout. If the first start fails at `sms-seed`, reset and start again: the seed deliberately refuses to repeat a half-finished attempt. The sandbox is the only Compose file in the repository. It generates every key, password and token on first start and keeps them, with the chain and the database, in its own Docker volumes.
+Keep `--build`: without it Docker reuses images built from an older checkout. If startup stops at `sms-seed`, inspect `docker compose -f compose.sandbox.yaml logs sms-seed` first. The seed can reuse a complete fixture and stops on a partial one. Use the reset command only for a disposable sandbox whose data you intend to erase. The sandbox is the only Compose file in the repository. It generates every key, password and token on first start and keeps them, with the chain and the database, in its own Docker volumes.
 
 ## What the prototype checks
 
@@ -42,7 +42,7 @@ Keep `--build`: without it Docker reuses images built from an older checkout. If
 | Chain registration | Approval leaves the application in `APPROVED_PENDING_CHAIN`. A reviewer then requests registration. The application becomes `ACTIVE` only after confirmation of the matching `SenderRegistered` event. The contract enforces its verifier role and permanently reserves canonical names, including after revocation. |
 | SMS admission | Each operator listens for new Besu blocks over WebSocket and reconciles its PostgreSQL snapshot over HTTP. Each SMS admission checks snapshot freshness, active/unexpired registration, aggregator authorisation and a separate client grant. The message text is outside the policy. |
 
-The lab uses synthetic identities and simulated telecom participants. The M3 React interface covers the applicant, verifier and operator/SMS screens. WebSocket notifications are planned for M4. [Architecture and source map](docs/architecture.md) · [M2 rules and business implications](docs/m2-acceptance-and-business-guide.md)
+The lab uses synthetic identities and simulated telecom participants. The M3 React interface covers the applicant, verifier and operator/SMS screens. [Architecture and source map](docs/architecture.md) · [M2 rules and business implications](docs/m2-acceptance-and-business-guide.md)
 
 ## Guides
 
@@ -72,10 +72,10 @@ The Playwright tests also need Docker. They start a separate test sandbox and ru
 
 ```bash
 pnpm e2e:install
-pnpm e2e:fresh
+pnpm e2e
 ```
 
-CI runs all of these on every pull request. [Playwright tests](tests/e2e/README.md) · [Workflows](.github/workflows)
+Use `pnpm e2e:fresh` only to replace the test sandbox and its volumes. CI runs the full suites on pull requests targeting `main` or `milestone/**`. Merging into `main` does not start a duplicate run. [Playwright tests](tests/e2e/README.md) · [Workflows](.github/workflows)
 
 The interface uses the NestJS application routes. [API and responses](docs/m2-acceptance-and-business-guide.md#work-with-the-api) · [Request sequence as a test](tests/e2e/api/lifecycle.spec.ts) · [Source map](docs/architecture.md)
 
