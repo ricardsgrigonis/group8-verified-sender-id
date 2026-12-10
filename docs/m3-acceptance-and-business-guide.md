@@ -59,7 +59,7 @@ Registered names stay reserved on the chain permanently, also after revocation. 
 1. As `applicant-a`, open **Jauns pieteikums** and enter an unused name. The four rules tick off while typing, and the canonical lower-case form is shown. Submit.
 2. The detail view shows **Iesniegts** and the name assessment **Pieejams**.
 3. Switch to `reviewer-a`. Open **Pieteikumu rinda** → **Gaida lēmumu** and the new application. **Apstiprināt** explains that it is blocked until the company check has passed.
-4. Run the company check with **Demo A — aktīvs uzņēmums**. Both checks show ✓. Approve with a reason.
+4. Choose the active company record for the applicant: **Demo A — aktīvs uzņēmums, pārstāvis applicant-a**. Click **Veikt pārbaudi**. Both checks show ✓. Approve with a reason.
 5. The status is **Apstiprināts, gaida ķēdi**: approved, but not yet on the chain. Open **Reģistrācija ķēdē** → **Gaida ķēdi** and press **Reģistrēt blokķēdē**. Wait for **Aktīvs**. In the verifier’s registration panel, find the transaction hash next to the confirmation.
 6. Switch back to `applicant-a`. In the sidebar under **Pieteicējs**, open **Mani pieteikumi** and select the sender name you registered in step 5. Its timeline ends in **Aktīvs** and the application details show the transaction hash.
 
@@ -69,14 +69,14 @@ Registered names stay reserved on the chain permanently, also after revocation. 
 
 1. As `applicant-b`, submit the name from A in different letter case.
 2. The assessment is **Jau aizņemts** with the warning **Jau reģistrēts ķēdē**.
-3. Switch to a verifier, for example `reviewer-a`. Open **Pieteikumu rinda** → **Gaida lēmumu**, select the duplicate application submitted by `applicant-b` in step 1, and run the company check with **Demo B**. **Apstiprināt** then explains that the name is already registered and cannot be approved.
+3. Switch to a verifier, for example `reviewer-a`. Open **Pieteikumu rinda** → **Gaida lēmumu**, select the duplicate application submitted by `applicant-b` in step 1, and choose **Demo B — aktīvs uzņēmums, pārstāvis applicant-b** and click **Veikt pārbaudi**. **Apstiprināt** then explains that the name is already registered and cannot be approved.
 
 **Business meaning:** upper and lower case count as the same name, so `CSDD` and `csdd` cannot belong to two organisations. The smart contract enforces this uniqueness for every participant, independently of the interface.
 
 ### C. A look-alike goes to human review and appeal
 
 1. As `applicant-a`, submit `Swedbnk`. It is flagged **Līdzīgs aizsargātam vārdam** (one character away from the protected `Swedbank`).
-2. As `reviewer-a`, run the company check. Approval of this flagged name would require checking the rights confirmation box after reviewing the evidence. For this scenario, select **Noraidīt** and enter a reason, for example "Tiesības uz vārdu nav pierādītas".
+2. As `reviewer-a`, open the `Swedbnk` application submitted by `applicant-a`. In **Uzņēmuma pārbaude**, choose **Demo A — aktīvs uzņēmums, pārstāvis applicant-a** and click **Veikt pārbaudi**. Both company checks should pass. Approval of this flagged name would require checking the rights confirmation box after reviewing the evidence. For this scenario, select **Noraidīt** and enter a reason, for example "Tiesības uz vārdu nav pierādītas".
 3. As `applicant-a`, open the application and submit an appeal.
 4. As `reviewer-a`, open the appeal from **Pieteikumu rinda** → **Apelācijas**. The decision is locked: the appeal must be decided by another verifier.
 5. As `reviewer-b`, reject again. The applicant's timeline ends in **Apelācija: noraidījums atstāts spēkā**.
