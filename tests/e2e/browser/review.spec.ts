@@ -49,7 +49,15 @@ test("a look-alike is rejected, appealed and decided by a second verifier", asyn
   await goInApp(page, `/verificetajs/pieteikumi/${id}`);
   await page.getByRole("button", { name: lv.review.kyb.run }).click();
   await expect(statusTag(page)).toContainText(lv.application.statuses.UNDER_REVIEW);
+  const decisionForm = page.locator(".decision-form");
+  const warning = decisionForm.getByText(lv.application.risks.LOOKALIKE, { exact: true });
+  await expect(warning).toBeVisible();
+  await decisionForm.locator("label.segment", { hasText: decision.approve }).click();
   await page.locator("#decision-reason").fill("Rights to the name not shown");
+  await expect(warning).toBeVisible();
+  await expect(decisionForm.getByRole("checkbox")).not.toBeChecked();
+  await expect(decisionForm.getByRole("button", { name: `${decision.submit}: ${decision.approve}` })).toBeDisabled();
+  await decisionForm.locator("label.segment", { hasText: decision.reject }).click();
   await page.getByRole("button", { name: `${decision.submit}: ${decision.reject}` }).click();
   await expect(statusTag(page)).toContainText(lv.application.statuses.REJECTED);
 
