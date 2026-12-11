@@ -6,7 +6,7 @@ export const en: Dictionary = {
     // Product name: not translated.
     title: "Trusted Sender Names",
     tagline: "SMS sender name registry",
-    version: "M3 · v0.1",
+    version: "v0.1",
     academicNotice:
       "Academic prototype with synthetic data. Not connected to real mobile network operators.",
   },
