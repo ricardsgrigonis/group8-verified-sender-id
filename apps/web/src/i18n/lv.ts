@@ -7,7 +7,7 @@ export const lv = {
     // Product name: not translated.
     title: "Trusted Sender Names",
     tagline: "SMS sūtītāju vārdu reģistrs",
-    version: "M3 · v0.1",
+    version: "v0.1",
     academicNotice:
       "Akadēmisks prototips ar sintētiskiem datiem. Nav savienots ar reāliem mobilo sakaru operatoriem.",
   },
