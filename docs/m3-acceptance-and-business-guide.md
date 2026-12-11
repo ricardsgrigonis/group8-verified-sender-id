@@ -91,7 +91,7 @@ The sandbox's seeded sender (`senderId` in the `tokens` tool's output) was regis
 
 1. As `reviewer-a`, open the name from action A (**Reģistrācija ķēdē** → **Aktīvie**). In **SMS uzņēmumi ar atļauju**, enter a reason and press **Atļaut** for **Academic demo aggregator A**. After a few seconds the row shows **Atļauts**.
 2. In **Reģistra kopijas** the name now lists aggregator A at all three operators.
-3. On **SMS pārbaude**, that name with **Agregators A** and **Klients ar atļauju** is now blocked with **Klientam nav atļaujas šim vārdam** instead of the aggregator reason: the SMS company may send it, but none of its client accounts has permission yet.
+3. Open **SMS pārbaude** and enter the name you registered in action A. Select **Agregators A** and **Klients ar atļauju** in the two menus. If either option is disabled, open **Darbojas kā** in the same tab, paste the matching `aggregatorA` and `clientGood` values from the `sms` output and click **Saglabāt** in each row. Return to **SMS pārbaude**, select both participants and click **Nosūtīt visiem operatoriem**. Expect **BLOĶĒT** with **Klientam nav atļaujas šim vārdam** at all three operators. This client has a grant for the seeded sender only.
 4. **Atsaukt atļauju** withdraws it again; the copies and the SMS result follow.
 
 **Business meaning:** registering a name does not let anyone send with it. The verifier separately authorises which SMS companies may use it, and the operators check that permission.
