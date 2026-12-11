@@ -322,7 +322,7 @@ export const en: Dictionary = {
       reason: "Reason",
       reasonPlaceholder: "Briefly describe the reason for the decision. The applicant will see it.",
       rights: "I have reviewed the applicant's right to use this name",
-      rightsHelp: "The name has warnings, so approval requires an explicit rights review.",
+      rightsHelp: "To approve this name, you must check this box after reviewing the applicant’s rights.",
       submit: "Save decision",
       submitting: "Saving…",
       needKyb: "Approval is possible only after a successful company check.",

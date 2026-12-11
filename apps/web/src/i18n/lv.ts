@@ -323,7 +323,7 @@ export const lv = {
       reason: "Pamatojums",
       reasonPlaceholder: "Īsi aprakstiet lēmuma iemeslu. Pieteicējs to redzēs.",
       rights: "Esmu pārbaudījis pieteicēja tiesības izmantot šo vārdu",
-      rightsHelp: "Vārdam ir brīdinājumi, tāpēc apstiprināšanai nepieciešama skaidra tiesību pārbaude.",
+      rightsHelp: "Lai apstiprinātu šo vārdu, pēc tiesību pārbaudes obligāti atzīmē šo rūtiņu.",
       submit: "Saglabāt lēmumu",
       submitting: "Saglabā…",
       needKyb: "Apstiprināt var tikai pēc veiksmīgas uzņēmuma pārbaudes.",

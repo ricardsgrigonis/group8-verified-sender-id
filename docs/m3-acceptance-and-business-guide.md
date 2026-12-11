@@ -35,10 +35,10 @@ Open **Darbojas kā** (English: **Acting as**) at the bottom of the sidebar (or 
 
 Print all keys with `docker compose -f compose.sandbox.yaml --profile tools run --rm tokens`. The seeded sender, the one name an SMS company may already send with, is the `senderId` in that output.
 
-- For [action A](#a-register-a-sender-name), paste the `applicant-a` and `reviewer-a` tokens from `review` into their matching rows. Use **Izmantot** to select `applicant-a`. You can now submit your first application.
+- For [action A](#a-register-a-sender-name), paste the `applicant-a` token from `review` into its row and click **Pieslēgt**. Repeat in the `reviewer-a` row with its own token. Connecting the reviewer makes that role active. In the `applicant-a` row, click **Izmantot** to switch back to the applicant. You can now submit your first application.
 - When you reach [action B](#b-a-duplicate-is-rejected), connect `applicant-b` for the duplicate application. Connect `reviewer-b` in [action C](#c-a-look-alike-goes-to-human-review-and-appeal) for the independent appeal decision.
 - For the SMS checks in actions D and E, paste `aggregatorA`, `aggregatorB`, `clientGood` and `clientOther` from the `sms` part. Each key is checked against the aggregator or client account it belongs to, and a key in the wrong row is refused.
-- Copy each value completely. The keys can contain `-`, and double-clicking in many editors stops at a hyphen and selects only part of the key.
+- In the browser, paste only the value inside the JSON quotes. Leave out the quotes and the word `Bearer`. The interface adds `Bearer` when it sends the request. Copy each value completely. The keys can contain `-`, and double-clicking in many editors stops at a hyphen and selects only part of the key.
 - Keys stay in the tab's memory only. Reloading the page clears them. Do not paste keys into chat, screenshots or issue reports.
 
 ## Demonstration sequence
@@ -59,9 +59,9 @@ Registered names stay reserved on the chain permanently, also after revocation. 
 1. As `applicant-a`, open **Jauns pieteikums** and enter an unused name. The four rules tick off while typing, and the canonical lower-case form is shown. Submit.
 2. The detail view shows **Iesniegts** and the name assessment **Pieejams**.
 3. Switch to `reviewer-a`. Open **Pieteikumu rinda** → **Gaida lēmumu** and the new application. **Apstiprināt** explains that it is blocked until the company check has passed.
-4. Run the company check with **Demo A — aktīvs uzņēmums**. Both checks show ✓. Approve with a reason.
+4. Choose the active company record for the applicant: **Demo A — aktīvs uzņēmums, pārstāvis applicant-a**. Click **Veikt pārbaudi**. Both checks show ✓. Approve with a reason.
 5. The status is **Apstiprināts, gaida ķēdi**: approved, but not yet on the chain. Open **Reģistrācija ķēdē** → **Gaida ķēdi** and press **Reģistrēt blokķēdē**. Wait for **Aktīvs**. In the verifier’s registration panel, find the transaction hash next to the confirmation.
-6. Switch back to `applicant-a` and open the same application. Its timeline ends in **Aktīvs** and the application details show the transaction hash.
+6. Switch back to `applicant-a`. In the sidebar under **Pieteicējs**, open **Mani pieteikumi** and select the sender name you registered in step 5. Its timeline ends in **Aktīvs** and the application details show the transaction hash.
 
 **Business meaning:** the verifier's approval and the chain registration are separate steps. The name becomes active only after the blockchain confirms the matching registration event, and every step is in the audit history. The company check is simulated: the blockchain records the decision, not proof of the company's identity.
 
@@ -69,14 +69,14 @@ Registered names stay reserved on the chain permanently, also after revocation. 
 
 1. As `applicant-b`, submit the name from A in different letter case.
 2. The assessment is **Jau aizņemts** with the warning **Jau reģistrēts ķēdē**.
-3. As a verifier, run the company check with **Demo B**. **Apstiprināt** then explains that the name is already registered and cannot be approved.
+3. Switch to a verifier, for example `reviewer-a`. Open **Pieteikumu rinda** → **Gaida lēmumu**, select the duplicate application submitted by `applicant-b` in step 1, and choose **Demo B — aktīvs uzņēmums, pārstāvis applicant-b** and click **Veikt pārbaudi**. **Apstiprināt** then explains that the name is already registered and cannot be approved.
 
 **Business meaning:** upper and lower case count as the same name, so `CSDD` and `csdd` cannot belong to two organisations. The smart contract enforces this uniqueness for every participant, independently of the interface.
 
 ### C. A look-alike goes to human review and appeal
 
 1. As `applicant-a`, submit `Swedbnk`. It is flagged **Līdzīgs aizsargātam vārdam** (one character away from the protected `Swedbank`).
-2. As `reviewer-a`, run the company check and reject with a reason, for example "Tiesības uz vārdu nav pierādītas".
+2. As `reviewer-a`, open the `Swedbnk` application submitted by `applicant-a`. In **Uzņēmuma pārbaude**, choose **Demo A — aktīvs uzņēmums, pārstāvis applicant-a** and click **Veikt pārbaudi**. Both company checks should pass. Approval of this flagged name would require checking the rights confirmation box after reviewing the evidence. For this scenario, select **Noraidīt** and enter a reason, for example "Tiesības uz vārdu nav pierādītas".
 3. As `applicant-a`, open the application and submit an appeal.
 4. As `reviewer-a`, open the appeal from **Pieteikumu rinda** → **Apelācijas**. The decision is locked: the appeal must be decided by another verifier.
 5. As `reviewer-b`, reject again. The applicant's timeline ends in **Apelācija: noraidījums atstāts spēkā**.
@@ -91,7 +91,7 @@ The sandbox's seeded sender (`senderId` in the `tokens` tool's output) was regis
 
 1. As `reviewer-a`, open the name from action A (**Reģistrācija ķēdē** → **Aktīvie**). In **SMS uzņēmumi ar atļauju**, enter a reason and press **Atļaut** for **Academic demo aggregator A**. After a few seconds the row shows **Atļauts**.
 2. In **Reģistra kopijas** the name now lists aggregator A at all three operators.
-3. On **SMS pārbaude**, that name with **Agregators A** and **Klients ar atļauju** is now blocked with **Klientam nav atļaujas šim vārdam** instead of the aggregator reason: the SMS company may send it, but none of its client accounts has permission yet.
+3. Open **SMS pārbaude** and enter the name you registered in action A. Select **Agregators A** and **Klients ar atļauju** in the two menus. If either option is disabled, open **Darbojas kā** in the same tab, paste the matching `aggregatorA` and `clientGood` values from the `sms` output and click **Saglabāt** in each row. Return to **SMS pārbaude**, select both participants and click **Nosūtīt visiem operatoriem**. Expect **BLOĶĒT** with **Klientam nav atļaujas šim vārdam** at all three operators. This client has a grant for the seeded sender only.
 4. **Atsaukt atļauju** withdraws it again; the copies and the SMS result follow.
 
 **Business meaning:** registering a name does not let anyone send with it. The verifier separately authorises which SMS companies may use it, and the operators check that permission.

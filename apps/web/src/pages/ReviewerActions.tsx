@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { apiRequest, type ApiError, type ApplicationRecord, type HistoryEntry } from "../api.ts";
-import { ErrorNotice, Hex } from "../components.tsx";
+import { ErrorNotice, Hex, RiskFlags } from "../components.tsx";
 import { useT } from "../i18n/index.tsx";
 
 const EVIDENCE = ["fixture:demo-a", "fixture:demo-b", "fixture:inactive"] as const;
@@ -122,6 +122,7 @@ function DecisionStep({ app, token, reviewerId, onChange }: Props) {
         <div className="notice notice-warn" role="status"><p>{d.sameReviewer(app.appeal!.originalReviewerId)}</p></div>
       ) : (
         <form className="decision-form" onSubmit={submit}>
+          {app.nameAssessment.reasons.length > 0 && <RiskFlags assessment={app.nameAssessment} showHelp />}
           <fieldset className="segmented">
             <legend className="visually-hidden">{d.title}</legend>
             {(["APPROVE", "REJECT"] as const).map((value) => (
