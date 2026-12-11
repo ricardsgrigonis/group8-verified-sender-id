@@ -56,7 +56,7 @@ Registered names stay reserved on the chain permanently, also after revocation. 
 
 ### A. Register a sender name
 
-1. As `applicant-a`, open **Jauns pieteikums** and enter an unused name. The four rules tick off while typing, and the canonical lower-case form is shown. Submit.
+1. As `applicant-a`, open **Jauns pieteikums** and enter a made-up sender name, for example `ZilaPaka37` (change the digits if it is already taken). Choose a name unrelated to a protected organisation so the assessment in step 2 is **Pieejams**. `CSDD` triggers an additional rights check. The four rules tick off while typing, and the canonical lower-case form is shown. Submit.
 2. The detail view shows **Iesniegts** and the name assessment **Pieejams**.
 3. Switch to `reviewer-a`. Open **Pieteikumu rinda** → **Gaida lēmumu** and the new application. **Apstiprināt** explains that it is blocked until the company check has passed.
 4. Choose the active company record for the applicant: **Demo A — aktīvs uzņēmums, pārstāvis applicant-a**. Click **Veikt pārbaudi**. Both checks show ✓. Approve with a reason.
