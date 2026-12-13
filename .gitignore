@@ -38,3 +38,7 @@ tests/e2e/playwright-report/
 # that an old checkout never commits them.
 infra/besu/generated/
 .env.besu
+
+# Presentation-only generated media and intermediate capture frames
+tests/e2e/presentation-artifacts/
+tests/e2e/presentation-work/
