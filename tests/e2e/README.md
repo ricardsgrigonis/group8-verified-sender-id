@@ -60,3 +60,7 @@ The `all-tests` job in the same workflow runs `pnpm test:all`, every suite that 
 ## Full sandbox restart
 
 After a default `pnpm e2e` run, use `node tests/e2e/restart-check.ts` from the repository root. This check targets the running `tsr-e2e` project on port 18080 with its default subnet and saved demo tokens. It registers a new synthetic sender, stops the project and starts it using the same volumes. It compares the application, audit history and Besu transaction receipt before and after restart, then checks the same allowed and blocked SMS routes at LMT, Tele2 and Bite. CI runs this after the revocation and database checks.
+
+## Presentation captures
+
+The optional [presentation capture workflow](presentation/README.md) records the English interface and produces slide-specific video and evidence. It is not part of the ordinary E2E suite.

@@ -1,0 +1,61 @@
+name: Presentation demo artifacts
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/presentation-demo.yml'
+      - 'tests/e2e/playwright.presentation.config.ts'
+      - 'tests/e2e/presentation/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: presentation-demo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.18.0
+          run_install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: tests/e2e/pnpm-lock.yaml
+      - name: Install browser and video encoder
+        run: |
+          pnpm --dir tests/e2e install --frozen-lockfile
+          pnpm --dir tests/e2e exec playwright install --with-deps chromium
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+      - name: Capture the registration, SMS and revocation demonstrations
+        run: node tests/e2e/run.mjs --fresh --config=playwright.presentation.config.ts
+      - name: Verify the full restart and capture its evidence
+        run: |
+          set -o pipefail
+          node tests/e2e/restart-check.ts | tee /tmp/presentation-restart.log
+          cd tests/e2e
+          node presentation/restart-evidence.mjs /tmp/presentation-restart.log
+      - name: Validate presentation artifacts
+        run: |
+          cd tests/e2e/presentation-artifacts
+          for file in slide-04-demo.mp4 slide-04-04-active-transaction.png slide-04-06-sms-allow.png slide-04-07-sms-block.png slide-05-01-tele2-lagging-allow.png slide-05-02-tele2-stale-block.png slide-05-04-tele2-recovered-block.png slide-06-restart-evidence.png; do
+            test -s "$file"
+          done
+          ffprobe -v error -show_entries stream=codec_name,width,height -show_entries format=duration slide-04-demo.mp4
+      - name: Upload presentation-ready media
+        uses: actions/upload-artifact@v6
+        with:
+          name: trusted-sender-presentation
+          path: tests/e2e/presentation-artifacts/
+          if-no-files-found: error
+          retention-days: 14
